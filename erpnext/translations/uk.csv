@@ -18309,3 +18309,19 @@ Vacation cannot start before the employee joined ({0}).,Відпустка не 
 Vacation cannot end after the employee was relieved ({0}).,Відпустка не може закінчуватися після звільнення працівника ({0}).
 The employee already has an official vacation in these dates: {0},У працівника вже є офіційна відпустка в ці дати: {0}
 Only HR can work with the vacation schedule.,Лише кадри можуть працювати з табелем відпусток.
+May (month name),Травень
+Work Years,Робочі роки
+"Annual vacation must be given by the end of the work year, at the latest 12 months after it (Law on Vacations, art. 12).","Щорічну відпустку треба надати до кінця робочого року, не пізніше ніж за 12 місяців після нього (Закон про відпустки, ст. 12)."
+Work Year,Робочий рік
+Paid Before ERP,Оплачено до ERP
+"Paid before ERP, year not set","Оплачено до ERP, рік не вказано"
+Used (total),Використано (всього)
+Use Not Later Than,Використати не пізніше
+"Days Used and Paid Before ERP — work year {0}",Дні використані й оплачені до ERP — робочий рік {0}
+"Days Used and Paid Before ERP — year not set","Дні використані й оплачені до ERP — рік не вказано"
+Vacation Opening,Вхідний залишок відпусток
+Work Year Starting In,Робочий рік починається в
+Calendar year in which the work year starts (it starts on the hire date anniversary).,Календарний рік початку робочого року (він починається в річницю прийому на роботу).
+Days Already Used and Paid,Дні вже використані й оплачені
+The days already paid cannot be negative.,Оплачені дні не можуть бути від'ємними.
+The employee already has an opening balance for this work year: {0},У працівника вже є вхідний залишок за цей робочий рік: {0}

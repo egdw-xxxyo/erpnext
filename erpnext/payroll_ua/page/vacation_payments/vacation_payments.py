@@ -33,6 +33,7 @@ def get_data(company, horizon=DEFAULT_HORIZON):
 	)
 	names = [employee.name for employee in employees]
 	absences = vacation_schedule.official_days(names, EARLIEST, until)
+	openings = vacation_schedule.opening_days(names)
 	paid = _paid_through_sheets(names)
 	rows = []
 
@@ -42,7 +43,7 @@ def get_data(company, horizon=DEFAULT_HORIZON):
 		if not days:
 			continue
 
-		covered = int(flt(employee.get(vacation_rules.OPENING_FIELD))) + paid.get(employee.name, 0)
+		covered = int(flt(openings.get(employee.name))) + paid.get(employee.name, 0)
 		remaining = vacation_rules.split_unpaid(days, covered)
 
 		for start, end in _runs(remaining):

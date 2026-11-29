@@ -6,11 +6,14 @@
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, date_diff, flt, get_last_day, getdate
+from frappe.utils import add_days, add_months, cint, date_diff, flt, get_last_day, getdate, nowdate
 
 from erpnext.payroll_ua import vacation_rules
 
 DOCTYPE = "Official Vacation"
+OPENING = "Vacation Opening"
+# Закон «Про відпустки», ст. 12: невикористана частина — не пізніше 12 місяців після робочого року.
+GRACE_MONTHS = 12
 ROLES = ("HR Manager", "HR User", "System Manager")
 
 
@@ -38,6 +41,24 @@ def official_days(employees: list, start, end) -> dict:
 	return {employee: sorted(set(days)) for employee, days in result.items()}
 
 
+def opening_days(employees: list) -> dict:
+	"""Скільки днів кожному вже оплачено до ERP: суми за робочі роки плюс загальна цифра з картки."""
+	if not employees:
+		return {}
+
+	result = {
+		row.name: flt(row.get(vacation_rules.OPENING_FIELD))
+		for row in frappe.get_all(
+			"Employee", filters={"name": ("in", employees)}, fields=["name", vacation_rules.OPENING_FIELD]
+		)
+	}
+
+	for row in frappe.get_all(OPENING, filters={"employee": ("in", employees)}, fields=["employee", "days"]):
+		result[row.employee] = result.get(row.employee, 0) + flt(row.days)
+
+	return result
+
+
 @frappe.whitelist()
 def get_year(company, year, employee=None):
 	_check("read")
@@ -45,11 +66,14 @@ def get_year(company, year, employee=None):
 	year = cint(year)
 	employees = _employees(company, employee)
 	vacations = _vacations(employees, getdate(f"{year}-12-31"))
+	everything = _vacations(employees, getdate("2100-01-01"))
+	openings = opening_days([person.name for person in employees])
+	by_year = _opening_by_year(employees)
 	rows = []
 
 	for person in employees:
 		own = vacations.get(person.name, [])
-		opening = flt(person.get(vacation_rules.OPENING_FIELD))
+		opening = openings.get(person.name, 0)
 		months = []
 		previous_accrued = vacation_rules.entitled_days(person.date_of_joining, add_days(f"{year}-01-01", -1))
 
@@ -70,7 +94,22 @@ def get_year(company, year, employee=None):
 			)
 			previous_accrued = accrued
 
-		rows.append(_person(person) | {"months": months, "opening": opening})
+		years = _work_years(
+			person,
+			by_year.get(person.name, {}),
+			flt(person.get(vacation_rules.OPENING_FIELD)),
+			sum(_days_until([row], getdate("2100-01-01")) for row in everything.get(person.name, [])),
+		)
+		rows.append(
+			_person(person)
+			| {
+				"months": months,
+				"opening": opening,
+				"work_years": years,
+				"overdue": sum(year_row["overdue"] for year_row in years),
+				"legacy_opening": flt(person.get(vacation_rules.OPENING_FIELD)),
+			}
+		)
 
 	return {"year": year, "rows": rows}
 
@@ -83,11 +122,12 @@ def get_month(company, year, month, employee=None):
 	last = get_last_day(first)
 	employees = _employees(company, employee)
 	vacations = _vacations(employees, last)
+	openings = opening_days([person.name for person in employees])
 	rows = []
 
 	for person in employees:
 		own = vacations.get(person.name, [])
-		opening = flt(person.get(vacation_rules.OPENING_FIELD))
+		opening = openings.get(person.name, 0)
 		accrued = vacation_rules.entitled_days(person.date_of_joining, last)
 		spent = opening + _days_until(own, last)
 		rows.append(
@@ -134,6 +174,32 @@ def save_vacation(employee, from_date, to_date, note=None, name=None):
 		).insert()
 
 	return doc.name
+
+
+@frappe.whitelist()
+def save_opening(employee, days, work_year=None):
+	"""Вхідний залишок: за робочий рік (`work_year`) або загальна цифра без року (картка працівника)."""
+	_check("write")
+
+	days = flt(days)
+
+	if days < 0:
+		frappe.throw(_("The days already paid cannot be negative."))
+
+	if work_year in (None, "", "null"):
+		frappe.db.set_value("Employee", employee, vacation_rules.OPENING_FIELD, days)
+		return
+
+	name = frappe.db.get_value(OPENING, {"employee": employee, "work_year": cint(work_year)})
+
+	if name and not days:
+		frappe.delete_doc(OPENING, name)
+	elif name:
+		frappe.db.set_value(OPENING, name, "days", days)
+	elif days:
+		frappe.get_doc(
+			{"doctype": OPENING, "employee": employee, "work_year": cint(work_year), "days": days}
+		).insert()
 
 
 @frappe.whitelist()
@@ -208,3 +274,77 @@ def _person(person) -> dict:
 		"department": person.department,
 		"date_of_joining": person.date_of_joining,
 	}
+
+
+def _opening_by_year(employees) -> dict:
+	names = [person.name for person in employees]
+	result = {}
+
+	if not names:
+		return result
+
+	for row in frappe.get_all(
+		OPENING, filters={"employee": ("in", names)}, fields=["employee", "work_year", "days"]
+	):
+		result.setdefault(row.employee, {})[cint(row.work_year)] = flt(row.days)
+
+	return result
+
+
+def _full_months(start, until) -> int:
+	months = 0
+
+	while months < 12 and getdate(add_months(start, months + 1)) <= add_days(until, 1):
+		months += 1
+
+	return months
+
+
+def _work_years(person, opening_by_year, legacy, vacation_days, today=None) -> list:
+	"""Робочі роки працівника: нараховано, використано, залишок і строк, до якого дні треба дати.
+
+	Дні відпусток і загальний вхідний залишок списуються найстаршим роком першими (FIFO), після
+	вхідного залишку, заданого для конкретного року.
+	"""
+	if not person.date_of_joining:
+		return []
+
+	today = getdate(today or nowdate())
+	joined = getdate(person.date_of_joining)
+	last_index = max(today.year - joined.year, max(opening_by_year, default=0) - joined.year, 0)
+
+	if getdate(add_months(joined, 12 * last_index)) > today:
+		last_index = max(last_index - 1, 0)
+
+	years = []
+	pool = flt(legacy) + flt(vacation_days)
+
+	for index in range(last_index + 1):
+		start = getdate(add_months(joined, 12 * index))
+		end = add_days(getdate(add_months(joined, 12 * (index + 1))), -1)
+		explicit = flt(opening_by_year.get(start.year, 0))
+		room = max(vacation_rules.ANNUAL_DAYS - explicit, 0)
+		last = index == last_index
+		taken = pool if last else min(pool, room)
+		pool -= taken
+		accrued = (
+			_full_months(start, min(end, today)) * vacation_rules.ACCRUAL_PER_MONTH if start <= today else 0
+		)
+		used = explicit + taken
+		deadline = getdate(add_months(end, GRACE_MONTHS))
+		balance = accrued - used
+		years.append(
+			{
+				"work_year": start.year,
+				"from_date": start,
+				"to_date": end,
+				"accrued": accrued,
+				"explicit": explicit,
+				"used": used,
+				"balance": balance,
+				"deadline": deadline,
+				"overdue": max(balance, 0) if deadline < today else 0,
+			}
+		)
+
+	return years

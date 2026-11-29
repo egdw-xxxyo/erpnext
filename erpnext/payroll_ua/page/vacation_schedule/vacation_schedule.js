@@ -16,7 +16,7 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 		__("February"),
 		__("March"),
 		__("April"),
-		__("May"),
+		__("May (month name)"),
 		__("June"),
 		__("July"),
 		__("August"),
@@ -173,6 +173,14 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 				value: (row) => row.months[11].balance,
 				html: (row) => balance_cell(row.months[11].balance),
 			},
+			{
+				key: "overdue",
+				label: __("Overdue"),
+				align: "right",
+				value: (row) => row.overdue,
+				html: (row) =>
+					row.overdue ? `<span class="indicator-pill red">${flt(row.overdue, 0)}</span>` : "",
+			},
 		];
 
 		$body.empty();
@@ -189,7 +197,14 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 	}
 
 	function render_year_person(row) {
-		$body.html(`<div style="margin-bottom: 12px">${person_html(row)}</div><div class="vs-table"></div>`);
+		$body.html(`<div style="margin-bottom: 12px">${person_html(row)}</div>
+			<div class="vs-table"></div>
+			<h5 style="margin: 24px 0 4px">${__("Work Years")}</h5>
+			<p class="text-muted">${__(
+				"Annual vacation must be given by the end of the work year, at the latest 12 months after it (Law on Vacations, art. 12)."
+			)}</p>
+			<div class="vs-years"></div>`);
+		render_work_years(row);
 		new erpnext.DataTable({
 			parent: $body.find(".vs-table"),
 			storage_key: "vacation-schedule-person",
@@ -233,6 +248,116 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 			month.set_value(String($(event.currentTarget).data("month")));
 			set_view("month");
 		});
+	}
+
+	function render_work_years(row) {
+		const rows = [...row.work_years].reverse();
+
+		if (cint(row.legacy_opening) || !rows.length) {
+			rows.push({ legacy: true, used: row.legacy_opening });
+		}
+
+		new erpnext.DataTable({
+			parent: $body.find(".vs-years"),
+			storage_key: "vacation-schedule-work-years",
+			rows,
+			columns: [
+				{
+					key: "work_year",
+					label: __("Work Year"),
+					pin: true,
+					value: (y) => (y.legacy ? 0 : y.work_year),
+					html: (y) =>
+						y.legacy
+							? `<i>${__("Paid before ERP, year not set")}</i>`
+							: `${frappe.datetime.str_to_user(y.from_date)} – ${frappe.datetime.str_to_user(
+									y.to_date
+							  )}`,
+				},
+				{
+					key: "accrued",
+					label: __("Accrued"),
+					align: "right",
+					html: (y) => (y.legacy ? "" : y.accrued),
+				},
+				{
+					key: "explicit",
+					label: __("Paid Before ERP"),
+					align: "right",
+					html: (y) =>
+						`${
+							y.legacy ? flt(y.used) : flt(y.explicit)
+						} <a href="#" class="vs-edit-opening" data-year="${
+							y.legacy ? "" : y.work_year
+						}" data-days="${y.legacy ? flt(y.used) : flt(y.explicit)}" title="${__(
+							"Edit"
+						)}"><i class="fa fa-pencil"></i></a>`,
+				},
+				{
+					key: "used",
+					label: __("Used (total)"),
+					align: "right",
+					html: (y) => (y.legacy ? "" : flt(y.used)),
+				},
+				{
+					key: "balance",
+					label: __("Balance"),
+					align: "right",
+					html: (y) => (y.legacy ? "" : balance_cell(y.balance)),
+				},
+				{
+					key: "deadline",
+					label: __("Use Not Later Than"),
+					html: (y) => (y.legacy ? "" : frappe.datetime.str_to_user(y.deadline)),
+				},
+				{
+					key: "overdue",
+					label: __("Overdue"),
+					align: "right",
+					html: (y) =>
+						y.overdue ? `<span class="indicator-pill red">${flt(y.overdue, 0)}</span>` : "",
+				},
+			],
+		});
+		$body.find(".vs-edit-opening").on("click", (event) => {
+			event.preventDefault();
+			const $link = $(event.currentTarget);
+
+			edit_opening(row, $link.data("year"), flt($link.data("days")));
+		});
+	}
+
+	function edit_opening(row, work_year, days) {
+		const dialog = new frappe.ui.Dialog({
+			title: work_year
+				? __("Days Used and Paid Before ERP — work year {0}", [work_year])
+				: __("Days Used and Paid Before ERP — year not set"),
+			fields: [
+				{
+					fieldname: "employee_name",
+					fieldtype: "Data",
+					label: __("Employee"),
+					read_only: 1,
+					default: row.employee_name,
+				},
+				{ fieldname: "days", fieldtype: "Float", label: __("Days"), reqd: 1, default: days },
+			],
+			primary_action_label: __("Save"),
+			primary_action: (values) => {
+				frappe
+					.call({
+						method: `${VACATION_SCHEDULE}.save_opening`,
+						args: { employee: row.employee, days: values.days, work_year: work_year || null },
+						freeze: true,
+					})
+					.then(() => {
+						dialog.hide();
+						load();
+					});
+			},
+		});
+
+		dialog.show();
 	}
 
 	function sum(list, key) {

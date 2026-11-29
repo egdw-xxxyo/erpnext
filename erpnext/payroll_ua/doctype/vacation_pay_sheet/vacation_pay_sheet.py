@@ -75,12 +75,13 @@ class VacationPaySheet(Document):
 		)
 		names = [employee.name for employee in employees]
 		absences = vacation_schedule.official_days(names, EARLIEST, self.period_end)
+		openings = vacation_schedule.opening_days(names)
 		paid_before = self._paid_through_sheets(names)
 		rows = []
 
 		for employee in employees:
 			days = absences.get(employee.name) or []
-			opening = flt(employee.get(vacation_rules.OPENING_FIELD))
+			opening = flt(openings.get(employee.name))
 			paid_total = paid_before.get(employee.name, 0)
 
 			if not days:
