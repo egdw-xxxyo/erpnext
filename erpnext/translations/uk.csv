@@ -18291,3 +18291,21 @@ Already Superseded,Вже замінена
 "Revision is entered as history: on submit it becomes superseded right away and the document's revision in force stays as it is","Редакцію вносять як історію: після проведення вона одразу стає «Замінена», а чинна редакція документа не змінюється"
 Expiry Date,Дата завершення,Technical Document Revision
 Revision,Редакція,Technical Document Revision
+Vacation Schedule,Табель відпусток
+Official Vacation,Офіційна відпустка
+Official Vacation {0},Офіційна відпустка {0}
+New Official Vacation,Нова офіційна відпустка
+Taken,Взято
+Spent,Використано
+Vacation Days,Днів відпустки
+Earned in Month,Нараховано за місяць
+Accrued (total),Накопичено (всього)
+Spent (total),Використано (всього)
+No employees.,Немає працівників.
+Delete this vacation?,Видалити цю відпустку?
+"Select days in an employee row to register an official vacation; click a vacation to edit it.","Виділіть дні в рядку працівника, щоб зареєструвати офіційну відпустку; клікніть на відпустці, щоб змінити її."
+The first day cannot be later than the last day.,Перший день не може бути пізнішим за останній.
+Vacation cannot start before the employee joined ({0}).,Відпустка не може починатися раніше прийому працівника на роботу ({0}).
+Vacation cannot end after the employee was relieved ({0}).,Відпустка не може закінчуватися після звільнення працівника ({0}).
+The employee already has an official vacation in these dates: {0},У працівника вже є офіційна відпустка в ці дати: {0}
+Only HR can work with the vacation schedule.,Лише кадри можуть працювати з табелем відпусток.

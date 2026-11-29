@@ -4,7 +4,7 @@
 (одна з частин щорічної відпустки — від 14 календарних днів). Тому відомість не платить за
 кожною заявкою: вона веде баланс днів і дає оплатити накопичене одним рухом.
 
-* **взято** — календарні дні відпустки з табеля й заявок за весь час (`average_pay.absence_calendar`);
+* **взято** — календарні дні офіційних відпусток з табеля відпусток за весь час (`vacation_schedule.official_days`);
 * **оплачено** — дні, відмічені в картці працівника як уже оплачені офіційно (`custom_vacation_paid_opening`),
   плюс дні, оплачені цією відомістю раніше;
 * **баланс** — перше мінус друге; оплата закриває найстаріші неоплачені дні (FIFO).
@@ -19,8 +19,7 @@ from frappe.model.document import Document
 from frappe.utils import cint, flt, get_last_day, getdate, nowdate
 
 from erpnext.hr import average_pay, payroll_accounts, payroll_tax
-from erpnext.hr.salary_advance import _holiday_dates, _holiday_list
-from erpnext.payroll_ua import enforcement, vacation_rules
+from erpnext.payroll_ua import enforcement, vacation_rules, vacation_schedule
 
 # Далі цієї дати табель не дивимось — відпусток раніше за ERP не буде.
 EARLIEST = "2000-01-01"
@@ -75,19 +74,12 @@ class VacationPaySheet(Document):
 			order_by="department asc, employee_name asc",
 		)
 		names = [employee.name for employee in employees]
-		holiday_cache = {}
-		holiday_lists = {employee.name: _holiday_list(employee, self.company) for employee in employees}
-		absences = average_pay.absence_calendar(
-			names,
-			EARLIEST,
-			self.period_end,
-			lambda name: _holiday_dates(holiday_lists.get(name), EARLIEST, self.period_end, holiday_cache),
-		)
+		absences = vacation_schedule.official_days(names, EARLIEST, self.period_end)
 		paid_before = self._paid_through_sheets(names)
 		rows = []
 
 		for employee in employees:
-			days = sorted((absences.get(employee.name) or {}).get(average_pay.VACATION) or [])
+			days = absences.get(employee.name) or []
 			opening = flt(employee.get(vacation_rules.OPENING_FIELD))
 			paid_total = paid_before.get(employee.name, 0)
 

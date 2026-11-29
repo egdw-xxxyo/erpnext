@@ -100,6 +100,17 @@
    "dependencies": "",
    "hidden": 0,
    "is_query_report": 0,
+   "label": "Vacation Schedule",
+   "link_count": 0,
+   "link_to": "vacation-schedule",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "Incapacity Case",
    "link_count": 0,
    "link_to": "Incapacity Case",
@@ -347,6 +358,11 @@
   {
    "label": "Vacation Payments",
    "link_to": "vacation-payments",
+   "type": "Page"
+  },
+  {
+   "label": "Vacation Schedule",
+   "link_to": "vacation-schedule",
    "type": "Page"
   },
   {

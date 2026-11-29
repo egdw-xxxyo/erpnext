@@ -6,8 +6,7 @@ from frappe import _
 from frappe.utils import add_days, cint, date_diff, flt, getdate, nowdate
 
 from erpnext.hr import average_pay, payroll_tax
-from erpnext.hr.salary_advance import _holiday_dates, _holiday_list
-from erpnext.payroll_ua import vacation_rules
+from erpnext.payroll_ua import vacation_rules, vacation_schedule
 from erpnext.payroll_ua.doctype.vacation_pay_sheet.vacation_pay_sheet import EARLIEST
 
 DEFAULT_HORIZON = 60
@@ -33,19 +32,12 @@ def get_data(company, horizon=DEFAULT_HORIZON):
 		order_by="employee_name asc",
 	)
 	names = [employee.name for employee in employees]
-	cache = {}
-	holiday_lists = {employee.name: _holiday_list(employee, company) for employee in employees}
-	absences = average_pay.absence_calendar(
-		names,
-		EARLIEST,
-		until,
-		lambda name: _holiday_dates(holiday_lists.get(name), EARLIEST, until, cache),
-	)
+	absences = vacation_schedule.official_days(names, EARLIEST, until)
 	paid = _paid_through_sheets(names)
 	rows = []
 
 	for employee in employees:
-		days = sorted((absences.get(employee.name) or {}).get(average_pay.VACATION) or [])
+		days = absences.get(employee.name) or []
 
 		if not days:
 			continue
