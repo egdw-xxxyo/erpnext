@@ -138,6 +138,13 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 		return balance_cell(y.balance);
 	}
 
+	// the table takes all the room below it, down to the bottom of the window
+	function fit_height($element) {
+		const top = $element.length ? $element.offset().top : 0;
+
+		return `${Math.max(320, Math.floor(window.innerHeight - top - 24))}px`;
+	}
+
 	function difference_cell(value) {
 		if (!cint(value)) return `<span class="text-muted">·</span>`;
 
@@ -228,13 +235,15 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 			},
 		];
 
-		$body.html(`<p class="text-muted">${__(
-			"OV — official vacation (this schedule); UV — vacation per the attendance sheet."
-		)}</p><div class="vs-all"></div>`);
+		$body.html(
+			`<p class="text-muted">${__(
+				"OV — official vacation (this schedule); UV — vacation per the attendance sheet."
+			)}</p><div class="vs-all"></div>`
+		);
 		new erpnext.DataTable({
 			parent: $body.find(".vs-all"),
 			storage_key: "vacation-schedule-year-v2",
-			max_height: "70vh",
+			max_height: fit_height($body.find(".vs-all")),
 			rows,
 			columns,
 			on_row_click: (row) => {
@@ -332,19 +341,19 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 				},
 				...(can_edit
 					? [
-				{
-					key: "explicit",
-					label: __("Initial Used Days"),
-					align: "right",
-					html: (y) =>
-						`${
-							y.legacy ? flt(y.used) : flt(y.explicit)
-						} <a href="#" class="vs-edit-opening" data-year="${
-							y.legacy ? "" : y.work_year
-						}" data-days="${y.legacy ? flt(y.used) : flt(y.explicit)}" title="${__(
-							"Edit"
-						)}"><i class="fa fa-pencil"></i></a>`,
-				}
+							{
+								key: "explicit",
+								label: __("Initial Used Days"),
+								align: "right",
+								html: (y) =>
+									`${
+										y.legacy ? flt(y.used) : flt(y.explicit)
+									} <a href="#" class="vs-edit-opening" data-year="${
+										y.legacy ? "" : y.work_year
+									}" data-days="${y.legacy ? flt(y.used) : flt(y.explicit)}" title="${__(
+										"Edit"
+									)}"><i class="fa fa-pencil"></i></a>`,
+							},
 					  ]
 					: []),
 				{
@@ -485,6 +494,7 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 			</table></div>`);
 
 		bind_grid();
+		$body.find(".vs-scroll").css("max-height", fit_height($body.find(".vs-scroll")));
 	}
 
 	function bind_grid() {
