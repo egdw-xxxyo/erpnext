@@ -11,7 +11,7 @@ frappe.ui.form.on("Firmware", {
 		frappe.db
 			.get_list("Firmware Version", {
 				filters: { firmware: frm.doc.name },
-				fields: ["name", "version", "status", "released_on", "sha256", "image_size"],
+				fields: ["name", "version", "status", "released_on", "sha256", "image_size", "source_tag"],
 				order_by: "creation desc",
 				limit: 100,
 			})
@@ -30,6 +30,7 @@ frappe.ui.form.on("Firmware", {
 							label: __("Released On"),
 							html: (r) => (r.released_on ? frappe.datetime.str_to_user(r.released_on) : ""),
 						},
+						{ key: "source_tag", label: __("Release Tag"), html: (r) => esc(r.source_tag || "") },
 						{ key: "sha256", label: "SHA-256", html: (r) => esc((r.sha256 || "").slice(0, 12)) },
 					],
 					on_row_click: (r) => frappe.set_route("Form", "Firmware Version", r.name),

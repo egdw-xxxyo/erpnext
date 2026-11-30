@@ -12,6 +12,7 @@
   "fw_col",
   "attribute_name",
   "latest_version",
+  "versions_section",
   "versions_html"
  ],
  "fields": [
@@ -62,9 +63,14 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "versions_section",
+   "fieldtype": "Section Break",
+   "label": "Versions"
+  },
+  {
    "fieldname": "versions_html",
    "fieldtype": "HTML",
-   "label": "Versions"
+   "label": ""
   }
  ],
  "index_web_pages_for_search": 1,
