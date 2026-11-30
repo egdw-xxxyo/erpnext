@@ -71,7 +71,7 @@
    "fieldtype": "Data",
    "label": "Serial Record Offset",
    "reqd": 1,
-   "default": "0x7F000",
+   "default": "0x1FF000",
    "description": "Offset from the flash base, a sector the firmware never writes"
   },
   {
