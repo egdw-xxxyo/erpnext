@@ -27,7 +27,6 @@ class FirmwareSource(Document):
 		include_prereleases: DF.Check
 		last_error: DF.SmallText | None
 		last_synced_on: DF.Datetime | None
-		mobile_apk_pattern: DF.Data | None
 		repository_url: DF.Data
 		source_name: DF.Data
 		token: DF.Password | None
@@ -58,17 +57,20 @@ class FirmwareSource(Document):
 		except Exception as e:
 			return self.finish(created, [f"{type(e).__name__}: {e}"])
 
-		if self.mobile_apk_pattern:
-			from erpnext.devices.doctype.mobile_app_release.mobile_app_release import mirror_apk
+		from erpnext.devices.doctype.mobile_app_release.mobile_app_release import mirror_apk
 
-			error = mirror_apk(self, releases)
-			if error:
-				errors.append(error)
+		for row in self.assets:
+			if row.target_type == "Mobile App":
+				error = mirror_apk(self, releases, row)
+				if error:
+					errors.append(error)
 
 		for release in reversed(releases):
 			if release.get("draft") or (release.get("prerelease") and not self.include_prereleases):
 				continue
 			for row in self.assets:
+				if row.target_type == "Mobile App":
+					continue
 				try:
 					name = self.import_asset(release, row)
 					if name:
@@ -134,6 +136,43 @@ class FirmwareSource(Document):
 		self.db_set({"last_synced_on": now_datetime(), "last_error": message}, update_modified=False)
 		frappe.db.commit()
 		return {"created": created, "error": message}
+
+
+def match_asset(release, row):
+	"""The release file a table row picks, or None."""
+	pattern = row.asset_pattern.strip().lower()
+	return next(
+		(a for a in release.get("assets") or [] if fnmatch.fnmatch((a.get("name") or "").lower(), pattern)),
+		None,
+	)
+
+
+@frappe.whitelist()
+def preview_files(name, releases=5):
+	"""What the latest releases contain and which table row picks each file, for tuning patterns."""
+	frappe.only_for(("System Manager", "Manufacturing Manager"))
+	source = frappe.get_doc("Firmware Source", name)
+	rows = []
+	for release in source.fetch_releases()[: int(releases)]:
+		picked = {}
+		for row in source.assets:
+			asset = match_asset(release, row)
+			if asset:
+				picked[asset["name"]] = row.firmware if row.target_type == "Firmware" else row.app
+		state = (
+			_("Draft") if release.get("draft") else _("Pre-release") if release.get("prerelease") else _("Stable")
+		)
+		for asset in release.get("assets") or [{"name": ""}]:
+			rows.append(
+				{
+					"release": release.get("tag_name"),
+					"state": state,
+					"file": asset["name"],
+					"size": asset.get("size"),
+					"target": picked.get(asset["name"], ""),
+				}
+			)
+	return rows
 
 
 @frappe.whitelist()

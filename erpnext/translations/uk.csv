@@ -18437,3 +18437,14 @@ Board is flashed,Плата прошита
 Choose a released version of {0},Виберіть випущену версію {0}
 Firmware {0} is disabled,Прошивку {0} вимкнено
 "This flash writes no serial, so there is nothing to read back from the console","Це прошивання не записує номер, тож у консолі нічого перевіряти"
+Repository the Android app is published to (add a Mobile App row to its Firmwares table). It is checked once an hour together with the firmware releases,"Репозиторій, у який публікується Android-застосунок (додайте рядок «Мобільний застосунок» у таблицю прошивок). Перевіряється раз на годину разом із релізами прошивок"
+App,Застосунок
+Mobile app key; its newest stable release is mirrored onto this site,Ключ мобільного застосунку; його найновіший стабільний реліз копіюється на цей сайт
+"Shell-style pattern for the release file, e.g. *_gc9a01.uf2 or *.apk","Шаблон назви файлу релізу, напр. *_gc9a01.uf2 або *.apk"
+Check Files,Перевірити файли
+Reading releases…,Читання релізів…
+Files in the latest releases,Файли в останніх релізах
+Release,Реліз
+Picked For,Для чого вибрано
+Stable,Стабільний
+Pre-release,Пре-реліз
