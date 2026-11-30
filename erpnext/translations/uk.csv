@@ -18377,3 +18377,54 @@ No published release in the repository,У репозиторії немає оп
 Release {0} has no file matching {1},У релізі {0} немає файлу за шаблоном {1}
 Browser Log,Лог браузера
 Full flashing log from the operator's browser. Kept for the last 100 attempts only,Повний лог прошивання з браузера оператора. Зберігається лише для останніх 100 спроб
+How Many Can We Make,Скільки можна зібрати
+"How Many Can We Make: {0}","Скільки можна зібрати: {0}"
+From {0},Зі складу {0}
+From all warehouses,З усіх складів
+"Units of {0}, counted from components already in stock","Одиниць {0}, рахуємо з комплектуючих, які вже є на складі"
+In Warehouse,На складі
+Can Make Here,Можна зібрати тут
+Can Make Total,Можна зібрати всього
+In {0},На {0}
+All warehouses,Усі склади
+Check Stock of Item,Перевірити залишок номенклатури
+Limited by {0},Обмежує: {0}
+Sub-assembly,Підзбірка
+Can Build Here,Можна дозібрати тут
+Can Build Total,Можна дозібрати всього
+Deduct Reservations,Вирахувати резерви
+"Subtract stock already reserved for sales orders, work orders, subcontracting and production plans","Відняти залишок, уже зарезервований під замовлення клієнтів, наряди на роботу, субпідряд і плани виробництва"
+Include Rejected Warehouses,Враховувати склади браку
+Include Sub-assemblies,Враховувати підзбірки
+"Use finished sub-assemblies first, then build the missing ones from their components, on every level","Спершу беремо готові підзбірки, а яких бракує — збираємо з їхніх комплектуючих, на всіх рівнях"
+Item and Qty in BOM,Номенклатура і кількість у нормі
+Needed for {0},Потрібно на {0}
+To Build,Дозібрати
+Shortage,Не вистачає
+To Order for {0},Замовити на {0}
+Copy List,Скопіювати список
+Everything is in stock,Усе є на складі
+How Many Do We Want to Make,Скільки хочемо зібрати
+Shows what is missing and the list to order,"Покаже, чого не вистачає, і список на замовлення"
+Show Free Stock,Показати вільні залишки
+"Minus stock already reserved for sales orders, work orders, subcontracting and production plans","За мінусом уже зарезервованого під замовлення клієнтів, наряди на роботу, субпідряд і плани виробництва"
+BOM Capacity Analysis,Аналіз залишків за нормою
+Qty in BOM,Кількість у нормі
+Only Items to Order,"Лише те, що треба замовити"
+Items to Order for {0},Позицій замовити на {0}
+"{0} in {1}, {2}","{0} на {1}, {2}"
+"{0} in all warehouses, {1}","{0} на всіх складах, {1}"
+In Purchasing,У закупівлі
+Order More,Замовити ще
+Exploded Items,Розгорнутий склад
+Include Exploded Items,Враховувати розгорнутий склад
+Show exploded view,Показати розгорнутий склад
+Fetch exploded BOM (including sub-assemblies),Отримати розгорнутий склад норми (разом із підзбірками)
+BOM Explosion Item,Позиція розгорнутого складу норми
+"On expanding a row in the Items to Manufacture table, you'll see an option to 'Include Exploded Items'. Ticking this includes raw materials of the sub-assembly items in the production process.",При розгортанні рядка в таблиці «Вироби для виготовлення» ви побачите опцію «Враховувати розгорнутий склад». Встановлення цього прапорця додає у виробничий процес сировину з підзбірок.
+To add subcontracted Item's raw materials if include exploded items is disabled.,"Для додавання сировини по субпідрядних товарах, якщо вимкнено параметр «Враховувати розгорнутий склад»."
+Stock Qty,Кількість в одиницях запасу
+Qty Consumed Per Unit,Витрата на одиницю
+Sourced by Supplier,Забезпечує постачальник
+Include Item In Manufacturing,Враховувати у виробництві
+Is Sub Assembly Item,Є підзбіркою
