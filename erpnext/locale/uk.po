@@ -6514,7 +6514,7 @@ msgstr "BOM Explorer"
 #. Name of a DocType
 #: erpnext/manufacturing/doctype/bom_explosion_item/bom_explosion_item.json
 msgid "BOM Explosion Item"
-msgstr "Складова продукції згідно норм"
+msgstr "Позиція розгорнутого складу норми"
 
 #: erpnext/manufacturing/report/bom_operations_time/bom_operations_time.js:20
 #: erpnext/manufacturing/report/bom_operations_time/bom_operations_time.py:101
@@ -18228,7 +18228,7 @@ msgstr "Тривалість закінчення терміну дії (в дн
 #. Label of the exploded_items (Table) field in DocType 'BOM'
 #: erpnext/manufacturing/doctype/bom/bom.json
 msgid "Exploded Items"
-msgstr "Вибухові предмети"
+msgstr "Розгорнутий склад"
 
 #. Name of a report
 #: erpnext/manufacturing/report/exponential_smoothing_forecasting/exponential_smoothing_forecasting.json
@@ -18457,7 +18457,7 @@ msgstr "Отримати значення з"
 #: erpnext/stock/doctype/material_request/material_request.js:372
 #: erpnext/stock/doctype/stock_entry/stock_entry.js:712
 msgid "Fetch exploded BOM (including sub-assemblies)"
-msgstr "Зібрати розібрані норми (у тому числі вузлів)"
+msgstr "Отримати розгорнутий склад норми (разом із підзбірками)"
 
 #: erpnext/selling/page/point_of_sale/pos_item_details.js:457
 msgid "Fetched only {0} available serial numbers."
@@ -22258,7 +22258,7 @@ msgstr "Включити прострочені партії"
 #: erpnext/subcontracting/doctype/subcontracting_order_item/subcontracting_order_item.json
 #: erpnext/subcontracting/doctype/subcontracting_receipt_item/subcontracting_receipt_item.json
 msgid "Include Exploded Items"
-msgstr "Включити вибухнуті елементи"
+msgstr "Враховувати розгорнутий склад"
 
 #. Label of the include_item_in_manufacturing (Check) field in DocType 'BOM
 #. Explosion Item'
@@ -22272,7 +22272,7 @@ msgstr "Включити вибухнуті елементи"
 #: erpnext/manufacturing/doctype/work_order_item/work_order_item.json
 #: erpnext/stock/doctype/item/item.json
 msgid "Include Item In Manufacturing"
-msgstr "Включити предмет у виробництво"
+msgstr "Враховувати у виробництві"
 
 #. Label of the include_non_stock_items (Check) field in DocType 'Production
 #. Plan'
@@ -23956,7 +23956,7 @@ msgstr "Товар на складі"
 #: erpnext/manufacturing/doctype/bom_explosion_item/bom_explosion_item.json
 #: erpnext/manufacturing/doctype/bom_item/bom_item.json
 msgid "Is Sub Assembly Item"
-msgstr "Є позицією підвузла"
+msgstr "Є підзбіркою"
 
 #. Label of the is_subcontracted (Check) field in DocType 'Purchase Invoice'
 #. Label of the is_subcontracted (Check) field in DocType 'Purchase Order'
@@ -30174,7 +30174,7 @@ msgstr "Примітка: E-mail НЕ буде відправлено корис
 
 #: erpnext/manufacturing/doctype/bom/bom.py:754
 msgid "Note: If you want to use the finished good {0} as a raw material, then enable the 'Do Not Explode' checkbox in the Items table against the same raw material."
-msgstr "Примітка: Якщо ви хочете використовувати готовий виріб {0} як сировину, увімкніть прапорець «Не розкладати» в таблиці номенклатур для відповідної сировини."
+msgstr "Примітка: Якщо ви хочете використовувати готовий виріб {0} як сировину, увімкніть прапорець «Не розгортати» в таблиці номенклатур для відповідної сировини."
 
 #: erpnext/manufacturing/doctype/blanket_order/blanket_order.py:94
 msgid "Note: Item {0} added multiple times"
@@ -30525,7 +30525,7 @@ msgstr "При увімкненні цього параметра записи �
 
 #: erpnext/manufacturing/doctype/production_plan/production_plan.js:726
 msgid "On expanding a row in the Items to Manufacture table, you'll see an option to 'Include Exploded Items'. Ticking this includes raw materials of the sub-assembly items in the production process."
-msgstr "При розгортанні рядка в таблиці «Вироби для виготовлення» ви побачите опцію «Включити розгорнуті елементи». Встановлення цього прапорця додає в виробничий процес сировину зі складальних елементів."
+msgstr "При розгортанні рядка в таблиці «Вироби для виготовлення» ви побачите опцію «Враховувати розгорнутий склад». Встановлення цього прапорця додає у виробничий процес сировину з підзбірок."
 
 #. Description of the 'Excluded Fee' (Currency) field in DocType 'Bank
 #. Transaction'
@@ -38143,7 +38143,7 @@ msgstr "Зміна кількості"
 #: erpnext/manufacturing/doctype/bom_explosion_item/bom_explosion_item.json
 #: erpnext/manufacturing/doctype/bom_item/bom_item.json
 msgid "Qty Consumed Per Unit"
-msgstr "Кількість Споживана за одиницю"
+msgstr "Витрата на одиницю"
 
 #. Label of the actual_qty (Float) field in DocType 'Material Request Plan
 #. Item'
@@ -46603,7 +46603,7 @@ msgstr "Показати складські склади"
 #: erpnext/manufacturing/report/bom_stock_calculated/bom_stock_calculated.js:28
 #: erpnext/manufacturing/report/bom_stock_report/bom_stock_report.js:19
 msgid "Show exploded view"
-msgstr "Показати виділений вигляд"
+msgstr "Показати розгорнутий склад"
 
 #: erpnext/manufacturing/report/material_requirements_planning_report/material_requirements_planning_report.js:88
 msgid "Show in Bucket View"
@@ -46982,7 +46982,7 @@ msgstr "Вихідний склад є обов'язковим для рядка
 #: erpnext/manufacturing/doctype/bom_explosion_item/bom_explosion_item.json
 #: erpnext/manufacturing/doctype/bom_item/bom_item.json
 msgid "Sourced by Supplier"
-msgstr "Джерело постачальника"
+msgstr "Забезпечує постачальник"
 
 #. Name of a DocType
 #: erpnext/accounts/doctype/south_africa_vat_account/south_africa_vat_account.json
@@ -47639,7 +47639,7 @@ msgstr "Прогнозований складський залишок"
 #: erpnext/stock/report/stock_qty_vs_batch_qty/stock_qty_vs_batch_qty.py:34
 #: erpnext/stock/report/stock_qty_vs_serial_no_count/stock_qty_vs_serial_no_count.py:34
 msgid "Stock Qty"
-msgstr "Фото Кількість"
+msgstr "Кількість в одиницях запасу"
 
 #. Name of a report
 #: erpnext/stock/report/stock_qty_vs_batch_qty/stock_qty_vs_batch_qty.json
@@ -51771,7 +51771,7 @@ msgstr "Щоб додати операції, поставте галочку в
 
 #: erpnext/manufacturing/doctype/production_plan/production_plan.js:740
 msgid "To add subcontracted Item's raw materials if include exploded items is disabled."
-msgstr "Для додавання сировини по субпідрядних товарах, якщо вимкнено параметр \"Включати розгорнуті товари\"."
+msgstr "Для додавання сировини по субпідрядних товарах, якщо вимкнено параметр «Враховувати розгорнутий склад»."
 
 #: erpnext/controllers/status_updater.py:453
 msgid "To allow over billing, update \"Over Billing Allowance\" in Accounts Settings or the Item."
