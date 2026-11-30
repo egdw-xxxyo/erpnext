@@ -32,6 +32,7 @@ INT_SIZES = {"uint8": 1, "uint16": 2, "uint32": 4}
 ENCODINGS = ("ascii", "hex", *INT_SIZES)
 MAX_RECORD = 4096
 KEY = re.compile(r"[a-z][a-z0-9_]*")
+RESERVED_KEYS = {"firmware", "version"}
 
 
 # --- presets -------------------------------------------------------------------------------
@@ -176,6 +177,8 @@ def check_input_rows(rows):
 					frappe.bold(row.key)
 				)
 			)
+		if row.key in RESERVED_KEYS:
+			frappe.throw(_("Input key {0} is reserved").format(frappe.bold(row.key)))
 		if row.key in seen:
 			frappe.throw(_("Input key {0} is used twice").format(frappe.bold(row.key)))
 		seen.add(row.key)

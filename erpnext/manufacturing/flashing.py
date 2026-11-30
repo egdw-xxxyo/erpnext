@@ -23,7 +23,7 @@ from frappe.utils import now_datetime
 
 from erpnext.manufacturing import flash_config, uf2
 from erpnext.manufacturing.doctype.firmware.firmware import latest_released
-from erpnext.manufacturing.doctype.firmware_version.firmware_version import ATTRIBUTE, read_image_file
+from erpnext.manufacturing.doctype.firmware_version.firmware_version import read_image_file
 from erpnext.stock.additional_attributes import ROW_DOCTYPE, apply_attributes_to_serials
 
 FREE_STATUS = "Open"
@@ -476,7 +476,7 @@ def confirm(attempt, console_line=None, verified_by="Operator"):
 			from erpnext.manufacturing.doctype.production_line.production_line import _complete_job_card
 
 			_complete_job_card(card)
-		record_version(attempt.serial_no, attempt.firmware_version)
+		record_attributes(attempt)
 
 	attempt.db_set(
 		{
@@ -548,22 +548,53 @@ def _give_back(attempt, status, reason=None):
 # --- the unit remembers its firmware -------------------------------------------------------
 
 
-def record_version(serial_no, firmware_version):
-	"""Write the «Прошивка» attribute of the serial, replacing an older value on a reflash."""
-	value = frappe.db.get_value("Firmware Version", firmware_version, "attribute_value")
-	if not value:
-		frappe.throw(_("Firmware version {0} has no serial attribute value").format(firmware_version))
+def record_attributes(attempt):
+	"""Write the firmware's attribute mapping onto the unit.
 
-	existing = frappe.db.get_value(
-		ROW_DOCTYPE,
-		{"parenttype": "Serial No", "parent": serial_no, "attribute": ATTRIBUTE},
-		"name",
-	)
-	if existing:
-		frappe.db.set_value(ROW_DOCTYPE, existing, "value", value)
+	Each row of the firmware's «Attributes» turns the flashed version and the typed inputs
+	into the value of one `Additional Attribute`, replacing an older value on a reflash. A
+	template that comes out empty (an optional input left blank) leaves that attribute alone.
+	"""
+	if not attempt.serial_no:
 		return
+	firmware = frappe.get_doc("Firmware", attempt.firmware)
+	context = {
+		**json.loads(attempt.input_values or "{}"),
+		"firmware": attempt.firmware,
+		"version": frappe.db.get_value("Firmware Version", attempt.firmware_version, "version"),
+	}
 
-	apply_attributes_to_serials([serial_no], [frappe._dict(attribute=ATTRIBUTE, value=value, notes=None)])
+	new_rows = []
+	for mapping in firmware.attributes:
+		text = flash_config.render_optional(mapping.value, context)
+		if not text:
+			continue
+		value = _attribute_value(mapping.attribute, text)
+		existing = frappe.db.get_value(
+			ROW_DOCTYPE,
+			{"parenttype": "Serial No", "parent": attempt.serial_no, "attribute": mapping.attribute},
+			"name",
+		)
+		if existing:
+			frappe.db.set_value(ROW_DOCTYPE, existing, "value", value)
+		else:
+			new_rows.append(frappe._dict(attribute=mapping.attribute, value=value, notes=None))
+	if new_rows:
+		apply_attributes_to_serials([attempt.serial_no], new_rows)
+
+
+def _attribute_value(attribute, text):
+	"""The `Additional Attribute Value` for this text, created on first use."""
+	name = frappe.db.get_value("Additional Attribute Value", {"attribute": attribute, "value": text})
+	if name:
+		return name
+	return (
+		frappe.get_doc(
+			{"doctype": "Additional Attribute Value", "attribute": attribute, "value": text, "abbr": text[:10]}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
 
 
 @frappe.whitelist()

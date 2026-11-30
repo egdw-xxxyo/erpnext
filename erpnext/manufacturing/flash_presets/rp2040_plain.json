@@ -1,8 +1,20 @@
 {
  "title": "RP2040 UF2, firmware only",
- "target": {"family_id": "0xE48BFF56", "flash_base": "0x10000000", "flash_size": "0x200000"},
+ "target": {
+  "family_id": "0xE48BFF56",
+  "flash_base": "0x10000000",
+  "flash_size": "0x200000"
+ },
  "inputs": [],
  "writes": [],
- "verify": {"mode": "Operator"},
- "instructions": "<ol><li>Hold BOOT.</li><li>Plug in USB (or press RESET), release BOOT.</li><li>The RPI-RP2 drive appears.</li><li>Press Flash over USB.</li></ol>"
+ "verify": {
+  "mode": "Operator"
+ },
+ "instructions": "<ol><li>Hold BOOT.</li><li>Plug in USB (or press RESET), release BOOT.</li><li>The RPI-RP2 drive appears.</li><li>Press Flash over USB.</li></ol>",
+ "attributes": [
+  {
+   "attribute": "Прошивка",
+   "value": "{firmware} {version}"
+  }
+ ]
 }

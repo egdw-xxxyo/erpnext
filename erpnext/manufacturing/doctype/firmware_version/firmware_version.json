@@ -10,7 +10,6 @@
   "status",
   "fv_col",
   "released_on",
-  "attribute_value",
   "file_section",
   "file",
   "file_col",
@@ -61,13 +60,6 @@
    "label": "Released On",
    "read_only": 1,
    "in_list_view": 1
-  },
-  {
-   "fieldname": "attribute_value",
-   "fieldtype": "Link",
-   "label": "Serial Attribute Value",
-   "options": "Additional Attribute Value",
-   "read_only": 1
   },
   {
    "fieldname": "file_section",

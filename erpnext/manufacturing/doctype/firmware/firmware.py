@@ -11,19 +11,20 @@ class Firmware(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		from erpnext.manufacturing.doctype.firmware_attribute.firmware_attribute import FirmwareAttribute
 		from erpnext.manufacturing.doctype.firmware_input.firmware_input import FirmwareInput
 
-		attribute_name: DF.Data | None
 		description: DF.SmallText | None
 		disabled: DF.Check
 		firmware_name: DF.Data
 		flash_config: DF.Code | None
 		inputs: DF.Table[FirmwareInput]
 		latest_version: DF.Link | None
+		attributes: DF.Table[FirmwareAttribute]
 
 	def validate(self):
-		self.attribute_name = "Прошивка"
 		keys = flash_config.check_input_rows(self.inputs)
+		self.check_attributes(keys)
 		if not (self.flash_config or "").strip():
 			return
 		config = flash_config.parse(self.flash_config)
@@ -34,6 +35,21 @@ class Firmware(Document):
 					frappe.bold(", ".join(sorted(unknown)))
 				)
 			)
+
+	def check_attributes(self, keys):
+		for row in self.attributes:
+			unknown = flash_config.placeholders(row.value) - keys - flash_config.RESERVED_KEYS
+			if unknown:
+				frappe.throw(
+					_("Row {0}: the value uses inputs that do not exist: {1}").format(
+						row.idx, frappe.bold(", ".join(sorted(unknown)))
+					)
+				)
+			# A mapping to an attribute that was never created is a one-line job, not an error.
+			if row.attribute and not frappe.db.exists("Additional Attribute", row.attribute):
+				frappe.get_doc({"doctype": "Additional Attribute", "attribute_name": row.attribute}).insert(
+					ignore_permissions=True
+				)
 
 	def config(self):
 		"""The parsed flash configuration; throws when none is set."""
@@ -74,9 +90,14 @@ def get_preset(name):
 	preset = flash_config.load_preset(name)
 	inputs = preset.pop("inputs", [])
 	preset.pop("title", None)
+	attributes = preset.pop("attributes", [])
 	import json
 
-	return {"flash_config": json.dumps(preset, indent=1, ensure_ascii=False), "inputs": inputs}
+	return {
+		"flash_config": json.dumps(preset, indent=1, ensure_ascii=False),
+		"inputs": inputs,
+		"attributes": attributes,
+	}
 
 
 @frappe.whitelist()

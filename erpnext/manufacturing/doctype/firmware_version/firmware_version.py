@@ -6,8 +6,6 @@ from frappe.utils import now_datetime
 from erpnext.manufacturing import flash_config, uf2
 from erpnext.manufacturing.doctype.firmware.firmware import update_latest_version
 
-ATTRIBUTE = "Прошивка"
-
 
 class FirmwareVersion(Document):
 	from typing import TYPE_CHECKING
@@ -15,7 +13,6 @@ class FirmwareVersion(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
-		attribute_value: DF.Link | None
 		block_count: DF.Int
 		file: DF.Attach
 		firmware: DF.Link
@@ -59,8 +56,6 @@ class FirmwareVersion(Document):
 		return read_image_file(self.file)
 
 	def on_update(self):
-		if self.status == "Released":
-			self.ensure_attribute_value()
 		update_latest_version(self.firmware)
 
 	def on_trash(self):
@@ -72,35 +67,6 @@ class FirmwareVersion(Document):
 
 	def after_delete(self):
 		update_latest_version(self.firmware)
-
-	def ensure_attribute_value(self):
-		"""The value written to `Serial No` as «Прошивка» once a unit is flashed with this version."""
-		if not frappe.db.exists("Additional Attribute", ATTRIBUTE):
-			frappe.get_doc(
-				{
-					"doctype": "Additional Attribute",
-					"attribute_name": ATTRIBUTE,
-					"description": "Версія прошивки, встановлена на конкретному екземплярі",
-				}
-			).insert(ignore_permissions=True)
-
-		value = f"{self.firmware} {self.version}"
-		name = frappe.db.get_value("Additional Attribute Value", {"attribute": ATTRIBUTE, "value": value})
-		if not name:
-			name = (
-				frappe.get_doc(
-					{
-						"doctype": "Additional Attribute Value",
-						"attribute": ATTRIBUTE,
-						"value": value,
-						"abbr": self.version[:10],
-					}
-				)
-				.insert(ignore_permissions=True)
-				.name
-			)
-		if self.attribute_value != name:
-			self.db_set("attribute_value", name, update_modified=False)
 
 
 def read_image_file(file_url):

@@ -67,6 +67,11 @@ function load_preset(frm) {
 							frm.clear_table("inputs");
 							(preset.inputs || []).forEach((row) => frm.add_child("inputs", row));
 							frm.refresh_field("inputs");
+							frm.clear_table("attributes");
+							(preset.attributes || []).forEach((row) =>
+								frm.add_child("attributes", row)
+							);
+							frm.refresh_field("attributes");
 							frappe.show_alert({ message: __("Preset loaded. Save to keep it"), indicator: "green" });
 						},
 					});

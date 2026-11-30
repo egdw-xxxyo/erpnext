@@ -18507,3 +18507,8 @@ Firmware {0} has no flash configuration,Для прошивки {0} не зад�
 Configure flashing on the Firmware first,Спочатку налаштуйте прошивання в самій прошивці
 This flash has nothing to read back from the console,У цього прошивання немає чого перевіряти в консолі
 "The firmware reaches 0x{0}, overlapping the record at 0x{1}",Прошивка сягає 0x{0} і перекриває запис за адресою 0x{1}
+Firmware Attribute,Атрибут прошивки
+"Written onto the produced unit (its Serial No) when a board from the queue is flashed. Add any attribute: firmware version, hardware revision, variant ...","Записується на виготовлену одиницю (її Serial No) після прошивання плати з черги. Можна додати будь-який атрибут: версію прошивки, ревізію плати, варіант тощо"
+"Template: {firmware}, {version} and any input key, e.g. {firmware} {version} or {revision}. An empty result leaves the attribute untouched","Шаблон: {firmware}, {version} і будь-який ключ поля вводу, напр. {firmware} {version} або {revision}. Порожній результат не змінює атрибут"
+Input key {0} is reserved,Ключ поля {0} зарезервований
+Row {0}: the value uses inputs that do not exist: {1},"Рядок {0}: значення використовує поля, яких немає: {1}"
