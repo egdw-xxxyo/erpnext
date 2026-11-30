@@ -6,11 +6,13 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 
-from erpnext.payroll_ua import vacation_rules
+from erpnext.payroll_ua import vacation_rules, vacation_schedule
 
 
 class VacationOpening(Document):
 	def validate(self):
+		vacation_schedule.check_initial_edit()
+
 		if flt(self.days) < 0:
 			frappe.throw(_("The days already paid cannot be negative."))
 
@@ -32,3 +34,6 @@ class VacationOpening(Document):
 			frappe.throw(
 				_("The employee already has an opening balance for this work year: {0}").format(clash)
 			)
+
+	def on_trash(self):
+		vacation_schedule.check_initial_edit()

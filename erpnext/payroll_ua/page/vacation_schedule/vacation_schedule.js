@@ -271,8 +271,9 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 
 	function render_work_years(row) {
 		const rows = [...row.work_years].reverse();
+		const can_edit = Boolean(state.data.can_edit_initial);
 
-		if (cint(row.legacy_opening)) {
+		if (can_edit && cint(row.legacy_opening)) {
 			rows.push({ legacy: true, used: row.legacy_opening });
 		}
 
@@ -299,6 +300,8 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 					align: "right",
 					html: (y) => (y.legacy ? "" : y.accrued),
 				},
+				...(can_edit
+					? [
 				{
 					key: "explicit",
 					label: __("Initial Used Days"),
@@ -311,7 +314,9 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 						}" data-days="${y.legacy ? flt(y.used) : flt(y.explicit)}" title="${__(
 							"Edit"
 						)}"><i class="fa fa-pencil"></i></a>`,
-				},
+				}
+					  ]
+					: []),
 				{
 					key: "used",
 					label: __("Used (total)"),

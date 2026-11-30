@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, add_months, cint, date_diff, flt, get_last_day, getdate, nowdate
 
+from erpnext.hr import payroll_tax
 from erpnext.payroll_ua import vacation_rules
 
 DOCTYPE = "Official Vacation"
@@ -39,6 +40,21 @@ def official_days(employees: list, start, end) -> dict:
 			day = add_days(day, 1)
 
 	return {employee: sorted(set(days)) for employee, days in result.items()}
+
+
+def initial_edit_allowed() -> bool:
+	"""Чи можна вносити початково використані дні (потрібно раз під час міграції)."""
+	value = payroll_tax._setting("allow_initial_vacation_edit")
+
+	return True if value is None else bool(cint(value))
+
+
+def check_initial_edit():
+	if not initial_edit_allowed():
+		frappe.throw(
+			_("Editing the initial vacation days is turned off in Payroll Tax Settings."),
+			frappe.PermissionError,
+		)
 
 
 def opening_days(employees: list) -> dict:
@@ -109,7 +125,7 @@ def get_year(company, year, employee=None):
 			}
 		)
 
-	return {"year": year, "rows": rows}
+	return {"year": year, "rows": rows, "can_edit_initial": initial_edit_allowed()}
 
 
 @frappe.whitelist()
@@ -178,6 +194,7 @@ def save_vacation(employee, from_date, to_date, note=None, name=None):
 def save_opening(employee, days, work_year=None):
 	"""Вхідний залишок: за робочий рік (`work_year`) або загальна цифра без року (картка працівника)."""
 	_check("write")
+	check_initial_edit()
 
 	days = flt(days)
 

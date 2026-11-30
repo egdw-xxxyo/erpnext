@@ -18334,3 +18334,6 @@ More than the annual {0} days,Більше ніж {0} днів на рік
 Taken in advance of accrual,Взято наперед нарахування
 {0} days is more than the annual {1} days for one work year.,{0} днів — більше ніж {1} днів на рік за один робочий рік.
 as of {0},станом на {0}
+Allow Editing Initial Vacation Days,Дозволити редагувати початково використані дні відпусток
+"Lets HR enter the initial used vacation days in the Vacation Schedule. Needed once during migration, then turn it off.","Дозволяє кадрам вносити початково використані дні відпусток у Табелі відпусток. Потрібно один раз під час міграції; потім вимкніть."
+Editing the initial vacation days is turned off in Payroll Tax Settings.,Редагування початково використаних днів відпусток вимкнено в Налаштуваннях податків на зарплату.

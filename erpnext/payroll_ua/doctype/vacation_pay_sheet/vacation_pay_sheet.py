@@ -212,6 +212,7 @@ class VacationPaySheet(Document):
 	def set_opening(self, employee, days):
 		"""Скільки днів відпустки працівнику вже оплачено офіційно — швидка міграція."""
 		frappe.has_permission("Employee", "write", throw=True)
+		vacation_schedule.check_initial_edit()
 		days = flt(days)
 
 		if days < 0:
