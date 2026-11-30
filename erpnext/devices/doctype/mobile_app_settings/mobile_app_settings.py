@@ -7,31 +7,24 @@ from frappe.model.document import Document
 
 
 class MobileAppSettings(Document):
-	def validate(self):
-		repo = (self.github_repo or "").strip().strip("/")
-		if repo and repo.count("/") != 1:
-			frappe.throw(_("Repository must be written as owner/name"))
-		self.github_repo = repo
-
-	def token(self):
-		"""Token for the GitHub API: the one stored here, else site_config's github_token."""
-		return self.get_password("github_token", raise_exception=False) or frappe.conf.get("github_token")
+	pass
 
 
 @frappe.whitelist()
 def poll_now():
-	"""Run the hourly GitHub poll on demand, from the button on this settings page.
+	"""Sync the linked Firmware Source on demand, from the button on this settings page.
 
 	The scheduler is the normal path; this exists because after changing the token or
 	publishing a release nobody wants to wait up to an hour to see whether it worked.
-	`poll_github_releases` never raises — it records failures on the Single — so read the
-	result back off the document and let the client show it.
+	`mirror_apk` never raises — it records failures on the Single — so read the result back
+	off the document and let the client show it.
 	"""
 	frappe.only_for("System Manager")
 
-	from erpnext.devices.doctype.mobile_app_release.mobile_app_release import poll_github_releases
-
-	poll_github_releases()
+	source = frappe.db.get_single_value("Mobile App Settings", "release_source")
+	if not source:
+		frappe.throw(_("Choose a Release Source first"))
+	frappe.get_doc("Firmware Source", source).sync()
 	settings = frappe.get_single("Mobile App Settings")
 	return {
 		"latest_version": settings.latest_version,

@@ -1105,7 +1105,6 @@ scheduler_events = {
 		"erpnext.crm.notification_channels.sync_all",
 		"erpnext.projects.doctype.project.project.hourly_reminder",
 		"erpnext.devices.doctype.scanner.scanner.cleanup_scan_logs",
-		"erpnext.devices.doctype.mobile_app_release.mobile_app_release.poll_github_releases",
 		"erpnext.manufacturing.doctype.firmware_source.firmware_source.poll_sources",
 		"erpnext.correspondence.doctype.mail_forward_settings.mail_forward_settings.sync_all_mailboxes",
 		"erpnext.correspondence.mail_forward.check_forwarding_health",

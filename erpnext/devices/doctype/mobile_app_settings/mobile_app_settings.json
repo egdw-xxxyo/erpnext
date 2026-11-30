@@ -10,10 +10,7 @@
   "instance_name",
   "public_url",
   "github_section",
-  "enabled",
-  "github_repo",
-  "column_break_github",
-  "github_token",
+  "release_source",
   "version_section",
   "required_android_version",
   "min_android_version",
@@ -43,30 +40,14 @@
   {
    "fieldname": "github_section",
    "fieldtype": "Section Break",
-   "label": "GitHub Releases"
+   "label": "Release Source"
   },
   {
-   "default": "1",
-   "description": "Mirror the newest GitHub Release's APK onto this site once an hour",
-   "fieldname": "enabled",
-   "fieldtype": "Check",
-   "label": "Poll GitHub For New Releases"
-  },
-  {
-   "default": "egdw-xxxyo/erpnext-mobile-kalheon",
-   "fieldname": "github_repo",
-   "fieldtype": "Data",
-   "label": "Repository (owner/name)"
-  },
-  {
-   "fieldname": "column_break_github",
-   "fieldtype": "Column Break"
-  },
-  {
-   "description": "Personal access token with read access to the repository. Falls back to github_token in site_config.json when empty.",
-   "fieldname": "github_token",
-   "fieldtype": "Password",
-   "label": "GitHub Token"
+   "fieldname": "release_source",
+   "fieldtype": "Link",
+   "label": "Release Source",
+   "options": "Firmware Source",
+   "description": "Repository the Android app is published to (set an APK File Pattern on it). It is checked once an hour together with the firmware releases"
   },
   {
    "fieldname": "version_section",

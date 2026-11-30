@@ -18367,3 +18367,11 @@ Sync finished with errors: {0},Синхронізацію завершено з 
 Repository URL must look like https://host/owner/name,URL репозиторію має виглядати як https://host/owner/name
 Row {0}: invalid version regex: {1},Рядок {0}: некоректний regex версії: {1}
 Firmwares,Прошивки
+Release Source,Джерело релізів
+APK File Pattern,Шаблон файлу APK
+Repository the Android app is published to (set an APK File Pattern on it). It is checked once an hour together with the firmware releases,"Репозиторій, у який публікується Android-застосунок (на ньому має бути вказано шаблон файлу APK). Перевіряється раз на годину разом із релізами прошивок"
+"Set when this repository also publishes the Android app, e.g. *.apk. The newest stable release's APK is mirrored onto this site (see Mobile App Settings)","Вкажіть, якщо репозиторій також публікує Android-застосунок, напр. *.apk. APK найновішого стабільного релізу копіюється на цей сайт (див. «Налаштування мобільного застосунку»)"
+Checking the repository for a new release...,Перевіряємо репозиторій на новий реліз...
+Choose a Release Source first,Спочатку виберіть джерело релізів
+No published release in the repository,У репозиторії немає опублікованого релізу
+Release {0} has no file matching {1},У релізі {0} немає файлу за шаблоном {1}

@@ -14,7 +14,9 @@
   "last_synced_on",
   "last_error",
   "assets_section",
-  "assets"
+  "assets",
+  "mobile_section",
+  "mobile_apk_pattern"
  ],
  "fields": [
   {
@@ -78,6 +80,17 @@
    "fieldtype": "Table",
    "label": "Firmwares",
    "options": "Firmware Source Asset"
+  },
+  {
+   "fieldname": "mobile_section",
+   "fieldtype": "Section Break",
+   "label": "Mobile App"
+  },
+  {
+   "fieldname": "mobile_apk_pattern",
+   "fieldtype": "Data",
+   "label": "APK File Pattern",
+   "description": "Set when this repository also publishes the Android app, e.g. *.apk. The newest stable release's APK is mirrored onto this site (see Mobile App Settings)"
   }
  ],
  "index_web_pages_for_search": 1,

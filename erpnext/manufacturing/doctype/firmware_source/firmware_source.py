@@ -1,18 +1,15 @@
 import fnmatch
 import logging
 import re
-from urllib.parse import urlparse
 
 import frappe
-import requests
 from frappe import _
 from frappe.model.document import Document
 from frappe.utils import md_to_html, now_datetime
 
-log = logging.getLogger(__name__)
+from erpnext.devices import release_client
 
-TIMEOUT = 60
-PAGE_SIZE = 50
+log = logging.getLogger(__name__)
 
 
 class FirmwareSource(Document):
@@ -30,58 +27,28 @@ class FirmwareSource(Document):
 		include_prereleases: DF.Check
 		last_error: DF.SmallText | None
 		last_synced_on: DF.Datetime | None
+		mobile_apk_pattern: DF.Data | None
 		repository_url: DF.Data
 		source_name: DF.Data
 		token: DF.Password | None
 
 	def validate(self):
-		self.repository_url = (self.repository_url or "").strip().rstrip("/")
-		self.repository_url = re.sub(r"/releases(/.*)?$", "", self.repository_url)
-		self.repository()
+		self.repository_url = release_client.normalize_url(self.repository_url)
+		release_client.parse_repository(self.repository_url)
 		for row in self.assets:
 			try:
 				re.compile(row.version_regex or "")
 			except re.error as e:
 				frappe.throw(_("Row {0}: invalid version regex: {1}").format(row.idx, e))
 
-	def repository(self):
-		"""(api_root, owner/name, is_github) from the pasted repository page URL."""
-		parsed = urlparse(self.repository_url)
-		parts = [p for p in parsed.path.split("/") if p]
-		if not parsed.scheme or not parsed.netloc or len(parts) < 2:
-			frappe.throw(_("Repository URL must look like https://host/owner/name"))
-		repo = "/".join(parts[-2:])
-		root = f"{parsed.scheme}://{parsed.netloc}" + ("/" + "/".join(parts[:-2]) if parts[:-2] else "")
-		if parsed.netloc.lower() in ("github.com", "www.github.com"):
-			return "https://api.github.com", repo, True
-		return f"{root}/api/v1", repo, False
-
-	def headers(self, github, download=False):
-		token = self.get_password("token", raise_exception=False)
-		headers = {}
-		if token:
-			headers["Authorization"] = f"Bearer {token}" if github else f"token {token}"
-		if github:
-			headers["Accept"] = "application/octet-stream" if download else "application/vnd.github+json"
-		return headers
+	def access_token(self):
+		return self.get_password("token", raise_exception=False) or frappe.conf.get("github_token")
 
 	def fetch_releases(self):
-		api, repo, github = self.repository()
-		resp = requests.get(
-			f"{api}/repos/{repo}/releases",
-			params={"limit": PAGE_SIZE, "per_page": PAGE_SIZE},
-			headers=self.headers(github),
-			timeout=TIMEOUT,
-		)
-		resp.raise_for_status()
-		return resp.json()
+		return release_client.fetch_releases(self.repository_url, self.access_token())
 
 	def download(self, asset):
-		_api, _repo, github = self.repository()
-		url = asset.get("url") if github else asset.get("browser_download_url")
-		resp = requests.get(url, headers=self.headers(github, download=True), timeout=TIMEOUT)
-		resp.raise_for_status()
-		return resp.content
+		return release_client.download_asset(self.repository_url, self.access_token(), asset)
 
 	def sync(self):
 		"""Import every mapped release file that has no Firmware Version yet, as a Draft."""
@@ -90,6 +57,13 @@ class FirmwareSource(Document):
 			releases = self.fetch_releases()
 		except Exception as e:
 			return self.finish(created, [f"{type(e).__name__}: {e}"])
+
+		if self.mobile_apk_pattern:
+			from erpnext.devices.doctype.mobile_app_release.mobile_app_release import mirror_apk
+
+			error = mirror_apk(self, releases)
+			if error:
+				errors.append(error)
 
 		for release in reversed(releases):
 			if release.get("draft") or (release.get("prerelease") and not self.include_prereleases):
