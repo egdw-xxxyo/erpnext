@@ -18,7 +18,7 @@ class FlashAttempt(Document):
 		firmware_version: DF.Link | None
 		flashing_profile: DF.Link | None
 		image_sha256: DF.Data | None
-		job_card: DF.Link
+		job_card: DF.Link | None
 		serial_no: DF.Data | None
 		started_on: DF.Datetime | None
 		status: DF.Literal["In Progress", "Done", "Failed", "Released"]

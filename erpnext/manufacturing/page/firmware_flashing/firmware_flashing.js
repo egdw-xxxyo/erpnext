@@ -568,6 +568,69 @@ class FirmwareFlashing {
 			</div>
 		`).appendTo(this.$root);
 		$box.find(".btn-next").on("click", () => this.next_board());
+		this.render_simple(data);
+	}
+
+	render_simple(data) {
+		const esc = frappe.utils.escape_html;
+		const firmwares = data.firmwares || [];
+		const $box = $(`
+			<div class="frappe-card" style="padding:20px;margin-bottom:15px;">
+				<div class="text-muted" style="margin-bottom:10px;">
+					${__("Without a work order")}
+				</div>
+				${
+					firmwares.length
+						? `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+								<div><label class="control-label">${__("Firmware")}</label>
+									<select class="form-control sf-firmware"></select></div>
+								<div><label class="control-label">${__("Version")}</label>
+									<select class="form-control sf-version"></select></div>
+								<div><label class="control-label">${__("Board Serial")}</label>
+									<input class="form-control sf-serial" maxlength="12"
+										placeholder="${esc(__("empty: keep the board's own"))}"></div>
+								<button class="btn btn-primary btn-simple">
+									<i class="fa fa-microchip"></i> ${__("Flash")}
+								</button>
+							</div>`
+						: `<div class="text-muted">${__("No firmware has a released version")}</div>`
+				}
+			</div>
+		`).appendTo(this.$root);
+		if (!firmwares.length) return;
+
+		const $firmware = $box.find(".sf-firmware");
+		const $version = $box.find(".sf-version");
+		firmwares.forEach((f) => $firmware.append($("<option></option>").val(f.firmware).text(f.firmware)));
+		const fill_versions = () => {
+			const row = firmwares.find((f) => f.firmware === $firmware.val());
+			$version.empty();
+			((row && row.versions) || []).forEach((v) =>
+				$version.append($("<option></option>").val(v.name).text(v.version))
+			);
+		};
+		const saved = localStorage.getItem("firmware_flashing_firmware");
+		if (saved && firmwares.some((f) => f.firmware === saved)) $firmware.val(saved);
+		fill_versions();
+		$firmware.on("change", () => {
+			localStorage.setItem("firmware_flashing_firmware", $firmware.val());
+			fill_versions();
+		});
+		$box.find(".btn-simple").on("click", () =>
+			this.start_simple($firmware.val(), $version.val(), $box.find(".sf-serial").val())
+		);
+	}
+
+	start_simple(firmware, firmware_version, board_serial) {
+		frappe.call({
+			method: FLASH_API + ".start_simple",
+			args: { firmware, firmware_version, board_serial, workplace: this.workplace || null },
+			freeze: true,
+			callback: (r) => {
+				this.current = r.message;
+				this.refresh();
+			},
+		});
 	}
 
 	next_board() {
@@ -589,9 +652,16 @@ class FirmwareFlashing {
 		const can_serial = !!navigator.serial && c.verify_mode === "Console";
 		const $box = $(`
 			<div class="frappe-card" style="padding:20px;margin-bottom:15px;">
-				<div class="text-muted">${esc(c.item_name || c.item_code)} · ${__("Job Card")} ${esc(c.job_card)}</div>
-				<div style="font-size:32px;font-weight:600;letter-spacing:1px;margin:6px 0;">${esc(c.board_serial)}</div>
-				<div class="text-muted" style="margin-bottom:6px;">${__("Serial No")}: ${esc(c.serial_no)}</div>
+				<div class="text-muted">${
+					c.job_card
+						? `${esc(c.item_name || c.item_code)} · ${__("Job Card")} ${esc(c.job_card)}`
+						: __("Without a work order")
+				}</div>
+				<div style="font-size:32px;font-weight:600;letter-spacing:1px;margin:6px 0;">${esc(
+					c.board_serial || `${c.firmware} ${c.version}`
+				)}</div>
+				${c.serial_no ? `<div class="text-muted" style="margin-bottom:6px;">${__("Serial No")}: ${esc(c.serial_no)}</div>` : ""}
+				${c.board_serial ? "" : `<div class="text-muted" style="margin-bottom:6px;">${__("No serial is written: the board keeps its own")}</div>`}
 				<div style="margin-bottom:12px;">
 					<i class="fa fa-file-code-o"></i> ${esc(c.firmware)} <b>${esc(c.version)}</b>
 					<span class="text-muted" style="margin-left:8px;">SHA-256 ${esc((c.sha256 || "").slice(0, 12))}…</span>
@@ -620,9 +690,9 @@ class FirmwareFlashing {
 							  )}</button>`
 							: ""
 					}
-					<button class="btn btn-success btn-confirm"><i class="fa fa-check"></i> ${__(
-						"Board shows this serial"
-					)}</button>
+					<button class="btn btn-success btn-confirm"><i class="fa fa-check"></i> ${
+						c.board_serial ? __("Board shows this serial") : __("Board is flashed")
+					}</button>
 					<button class="btn btn-danger btn-fail"><i class="fa fa-times"></i> ${__("Failed")}</button>
 					<button class="btn btn-default btn-release">${__("Put back")}</button>
 				</div>
@@ -822,9 +892,9 @@ class FirmwareFlashing {
 					key: "board_serial",
 					label: __("Board Serial"),
 					pin: true,
-					html: (r) => esc(r.board_serial || ""),
+					html: (r) => esc(r.board_serial || r.name),
 				},
-				{ key: "serial_no", label: __("Serial No"), html: (r) => esc(r.serial_no) },
+				{ key: "serial_no", label: __("Serial No"), html: (r) => esc(r.serial_no || "") },
 				{ key: "status", label: __("Status"), html: (r) => esc(__(r.status)) },
 				{ key: "firmware_version", label: __("Version"), html: (r) => esc(r.firmware_version || "") },
 				{

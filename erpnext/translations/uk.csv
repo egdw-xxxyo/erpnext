@@ -18428,3 +18428,12 @@ Qty Consumed Per Unit,Витрата на одиницю
 Sourced by Supplier,Забезпечує постачальник
 Include Item In Manufacturing,Враховувати у виробництві
 Is Sub Assembly Item,Є підзбіркою
+Without a work order,Без наряду на роботу
+empty: keep the board's own,порожньо: залишити власний номер плати
+Flash,Прошити
+No firmware has a released version,Немає прошивки з випущеною версією
+No serial is written: the board keeps its own,Номер не записується: плата залишає свій
+Board is flashed,Плата прошита
+Choose a released version of {0},Виберіть випущену версію {0}
+Firmware {0} is disabled,Прошивку {0} вимкнено
+"This flash writes no serial, so there is nothing to read back from the console","Це прошивання не записує номер, тож у консолі нічого перевіряти"

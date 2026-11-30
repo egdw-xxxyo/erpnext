@@ -110,3 +110,10 @@ def build_image(firmware, serial, family_id, record_address, magic, max_length):
 		_pack_block(flags, address, family, chunk, number, total)
 		for number, (flags, address, family, chunk) in enumerate(blocks)
 	)
+
+
+def build_plain_image(firmware, family_id, record_address):
+	"""The firmware alone, checked, with no serial block: the board keeps the serial it has,
+	because the firmware never reaches the serial sector."""
+	check_firmware(firmware, family_id, record_address)
+	return firmware
