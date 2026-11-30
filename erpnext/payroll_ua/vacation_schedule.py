@@ -65,8 +65,8 @@ def get_year(company, year, employee=None):
 
 	year = cint(year)
 	employees = _employees(company, employee)
-	vacations = _vacations(employees, getdate(f"{year}-12-31"))
-	everything = _vacations(employees, getdate("2100-01-01"))
+	year_end = getdate(f"{year}-12-31")
+	vacations = _vacations(employees, year_end)
 	openings = opening_days([person.name for person in employees])
 	by_year = _opening_by_year(employees)
 	rows = []
@@ -74,6 +74,8 @@ def get_year(company, year, employee=None):
 	for person in employees:
 		own = vacations.get(person.name, [])
 		opening = openings.get(person.name, 0)
+		explicit = by_year.get(person.name, {})
+		legacy = flt(person.get(vacation_rules.OPENING_FIELD))
 		months = []
 		previous_accrued = vacation_rules.entitled_days(person.date_of_joining, add_days(f"{year}-01-01", -1))
 
@@ -81,7 +83,7 @@ def get_year(company, year, employee=None):
 			first = getdate(f"{year}-{month:02d}-01")
 			last = get_last_day(first)
 			accrued = vacation_rules.entitled_days(person.date_of_joining, last)
-			spent = opening + _days_until(own, last)
+			spent = legacy + _initial_until(person, explicit, last) + _days_until(own, last)
 			months.append(
 				{
 					"month": month,
@@ -94,12 +96,7 @@ def get_year(company, year, employee=None):
 			)
 			previous_accrued = accrued
 
-		years = _work_years(
-			person,
-			by_year.get(person.name, {}),
-			flt(person.get(vacation_rules.OPENING_FIELD)),
-			sum(_days_until([row], getdate("2100-01-01")) for row in everything.get(person.name, [])),
-		)
+		years = _work_years(person, explicit, legacy, _days_until(own, year_end), year_end)
 		rows.append(
 			_person(person)
 			| {
@@ -107,7 +104,8 @@ def get_year(company, year, employee=None):
 				"opening": opening,
 				"work_years": years,
 				"overdue": sum(year_row["overdue"] for year_row in years),
-				"legacy_opening": flt(person.get(vacation_rules.OPENING_FIELD)),
+				"legacy_opening": legacy,
+				"as_of": year_end,
 			}
 		)
 
@@ -300,20 +298,25 @@ def _full_months(start, until) -> int:
 	return months
 
 
-def _work_years(person, opening_by_year, legacy, vacation_days, today=None) -> list:
+def _work_years(person, opening_by_year, legacy, vacation_days, as_of, today=None) -> list:
 	"""Робочі роки працівника: нараховано, використано, залишок і строк, до якого дні треба дати.
 
 	Дні відпусток і загальний вхідний залишок списуються найстаршим роком першими (FIFO), після
-	вхідного залишку, заданого для конкретного року.
+	вхідного залишку, заданого для конкретного року. Нараховане й використане — станом на `as_of`,
+	а прострочення — відносно сьогодні.
 	"""
 	if not person.date_of_joining:
 		return []
 
+	as_of = getdate(as_of)
 	today = getdate(today or nowdate())
 	joined = getdate(person.date_of_joining)
-	last_index = max(today.year - joined.year, max(opening_by_year, default=0) - joined.year, 0)
+	opening_by_year = {
+		year: days for year, days in opening_by_year.items() if _work_year_start(joined, year) <= as_of
+	}
+	last_index = max(as_of.year - joined.year, max(opening_by_year, default=0) - joined.year, 0)
 
-	if getdate(add_months(joined, 12 * last_index)) > today:
+	if getdate(add_months(joined, 12 * last_index)) > as_of:
 		last_index = max(last_index - 1, 0)
 
 	years = []
@@ -328,7 +331,7 @@ def _work_years(person, opening_by_year, legacy, vacation_days, today=None) -> l
 		taken = pool if last else min(pool, room)
 		pool -= taken
 		accrued = (
-			_full_months(start, min(end, today)) * vacation_rules.ACCRUAL_PER_MONTH if start <= today else 0
+			_full_months(start, min(end, as_of)) * vacation_rules.ACCRUAL_PER_MONTH if start <= as_of else 0
 		)
 		used = explicit + taken
 		deadline = getdate(add_months(end, GRACE_MONTHS))
@@ -349,3 +352,22 @@ def _work_years(person, opening_by_year, legacy, vacation_days, today=None) -> l
 		)
 
 	return years
+
+
+def _work_year_start(joined, year):
+	"""Початок робочого року, що починається в календарному `year` (річниця прийому)."""
+	joined = getdate(joined)
+
+	return max(getdate(add_months(joined, 12 * (cint(year) - joined.year))), joined)
+
+
+def _initial_until(person, opening_by_year, last) -> float:
+	"""Початково використані дні за робочі роки, що вже почалися до `last`."""
+	if not person.date_of_joining:
+		return 0
+
+	return sum(
+		flt(days)
+		for year, days in opening_by_year.items()
+		if _work_year_start(person.date_of_joining, year) <= getdate(last)
+	)

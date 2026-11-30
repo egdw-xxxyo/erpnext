@@ -216,7 +216,9 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 	function render_year_person(row) {
 		$body.html(`<div style="margin-bottom: 12px">${person_html(row)}</div>
 			<div class="vs-table"></div>
-			<h5 style="margin: 24px 0 4px">${__("Work Years")}</h5>
+			<h5 style="margin: 24px 0 4px">${__("Work Years")} <small class="text-muted">${__("as of {0}", [
+			frappe.datetime.str_to_user(row.as_of),
+		])}</small></h5>
 			<p class="text-muted">${__(
 				"Annual vacation must be given by the end of the work year, at the latest 12 months after it (Law on Vacations, art. 12)."
 			)}</p>
