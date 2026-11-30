@@ -6,7 +6,11 @@ SOURCE = "Kalheon Android"
 
 def _old_value(field):
 	"""The fields left the doctype, so `get_single_value` would refuse them; read the row."""
-	return frappe.db.get_value("Singles", {"doctype": "Mobile App Settings", "field": field}, "value")
+	rows = frappe.db.sql(
+		"select value from `tabSingles` where doctype = %s and field = %s",
+		("Mobile App Settings", field),
+	)
+	return rows[0][0] if rows else None
 
 
 def execute():
