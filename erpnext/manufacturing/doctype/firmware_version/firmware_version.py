@@ -108,7 +108,7 @@ class FirmwareVersion(Document):
 
 def read_image_file(file_url):
 	if not file_url:
-		frappe.throw(_("Attach the UF2 file first"))
+		frappe.throw(_("Attach the firmware file first"))
 	name = frappe.db.get_value("File", {"file_url": file_url})
 	if not name:
 		frappe.throw(_("File {0} not found").format(file_url))

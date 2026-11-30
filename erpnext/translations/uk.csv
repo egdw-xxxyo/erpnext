@@ -18448,3 +18448,8 @@ Release,Реліз
 Picked For,Для чого вибрано
 Stable,Стабільний
 Pre-release,Пре-реліз
+Firmware Image,Образ прошивки
+Firmware File,Файл прошивки
+Built firmware image. Locked once released,Зібраний образ прошивки. Після випуску блокується
+Image Blocks,Блоків образу
+Attach the firmware file first,Спочатку прикріпіть файл прошивки
