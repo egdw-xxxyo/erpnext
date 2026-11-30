@@ -102,9 +102,10 @@ class FirmwareSource(Document):
 			return None
 
 		content = self.download(asset)
-		file_doc = frappe.get_doc(
-			{"doctype": "File", "file_name": asset["name"], "content": content, "is_private": 1}
-		).insert(ignore_permissions=True)
+		with release_client.unlimited_file_size():
+			file_doc = frappe.get_doc(
+				{"doctype": "File", "file_name": asset["name"], "content": content, "is_private": 1}
+			).insert(ignore_permissions=True)
 		version_doc = frappe.get_doc(
 			{
 				"doctype": "Firmware Version",

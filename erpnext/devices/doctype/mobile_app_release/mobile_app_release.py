@@ -18,6 +18,7 @@ from frappe.model.document import Document
 from frappe.utils import get_datetime, now_datetime
 from frappe.utils.file_manager import save_file
 
+from erpnext.devices import release_client
 from erpnext.devices.app_version import _version_tuple
 
 log = logging.getLogger(__name__)
@@ -118,7 +119,8 @@ def _upsert_release(name, version, release, asset, content):
 
 	# Public on purpose: the device downloads the APK before it has any session with the
 	# file, and the installer follows redirects a login page would break.
-	file_doc = save_file(asset["name"], content, doc.doctype, doc.name, is_private=0)
+	with release_client.unlimited_file_size():
+		file_doc = save_file(asset["name"], content, doc.doctype, doc.name, is_private=0)
 	doc.db_set("apk", file_doc.file_url, update_modified=False)
 	doc.db_set("apk_size", len(content), update_modified=False)
 	doc.reload()
