@@ -18337,3 +18337,11 @@ as of {0},станом на {0}
 Allow Editing Initial Vacation Days,Дозволити редагувати початково використані дні відпусток
 "Lets HR enter the initial used vacation days in the Vacation Schedule. Needed once during migration, then turn it off.","Дозволяє кадрам вносити початково використані дні відпусток у Табелі відпусток. Потрібно один раз під час міграції; потім вимкніть."
 Editing the initial vacation days is turned off in Payroll Tax Settings.,Редагування початково використаних днів відпусток вимкнено в Налаштуваннях податків на зарплату.
+Taken OV,Взято ОВ
+Taken UV,Взято УВ
+UV − OV,УВ − ОВ
+Spent OV,Використано ОВ
+Balance OV,Баланс ОВ
+Was on vacation per the attendance sheet but no official vacation,"У табелі відвідуваності є відпустка, а офіційної немає"
+More official vacation days than the attendance sheet shows,"Офіційних днів відпустки більше, ніж у табелі відвідуваності"
+OV — official vacation (this schedule); UV — vacation per the attendance sheet.,ОВ — офіційна відпустка (цей табель); УВ — відпустка за табелем відвідуваності.

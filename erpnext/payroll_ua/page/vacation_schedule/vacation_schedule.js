@@ -138,6 +138,20 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 		return balance_cell(y.balance);
 	}
 
+	function difference_cell(value) {
+		if (!cint(value)) return `<span class="text-muted">·</span>`;
+
+		if (value > 0) {
+			return `<span class="indicator-pill red" title="${__(
+				"Was on vacation per the attendance sheet but no official vacation"
+			)}">${cint(value)}</span>`;
+		}
+
+		return `<span class="indicator-pill orange" title="${__(
+			"More official vacation days than the attendance sheet shows"
+		)}">${cint(value)}</span>`;
+	}
+
 	function render_year() {
 		const rows = state.data.rows || [];
 
@@ -163,11 +177,25 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 				html: (row) => days_cell(row.months[index].taken),
 			})),
 			{
-				key: "taken",
-				label: __("Taken"),
+				key: "taken_official",
+				label: __("Taken OV"),
 				align: "right",
-				value: (row) => sum(row.months, "taken"),
-				html: (row) => `<b>${sum(row.months, "taken")}</b>`,
+				value: (row) => row.official_taken,
+				html: (row) => `<b>${cint(row.official_taken)}</b>`,
+			},
+			{
+				key: "taken_unofficial",
+				label: __("Taken UV"),
+				align: "right",
+				value: (row) => row.unofficial_taken,
+				html: (row) => `<b>${cint(row.unofficial_taken)}</b>`,
+			},
+			{
+				key: "difference",
+				label: __("UV − OV"),
+				align: "right",
+				value: (row) => row.difference,
+				html: (row) => difference_cell(row.difference),
 			},
 			{
 				key: "accrued",
@@ -178,14 +206,14 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 			},
 			{
 				key: "spent",
-				label: __("Spent"),
+				label: __("Spent OV"),
 				align: "right",
 				value: (row) => row.months[11].spent,
 				html: (row) => row.months[11].spent,
 			},
 			{
 				key: "balance",
-				label: __("Balance"),
+				label: __("Balance OV"),
 				align: "right",
 				value: (row) => row.months[11].balance,
 				html: (row) => balance_cell(row.months[11].balance),
@@ -200,10 +228,12 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 			},
 		];
 
-		$body.empty();
+		$body.html(`<p class="text-muted">${__(
+			"OV — official vacation (this schedule); UV — vacation per the attendance sheet."
+		)}</p><div class="vs-all"></div>`);
 		new erpnext.DataTable({
-			parent: $body,
-			storage_key: "vacation-schedule-year",
+			parent: $body.find(".vs-all"),
+			storage_key: "vacation-schedule-year-v2",
 			max_height: "70vh",
 			rows,
 			columns,

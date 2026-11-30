@@ -8,7 +8,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, add_months, cint, date_diff, flt, get_last_day, getdate, nowdate
 
-from erpnext.hr import payroll_tax
+from erpnext.hr import average_pay, payroll_tax
+from erpnext.hr.salary_advance import _holiday_dates, _holiday_list
 from erpnext.payroll_ua import vacation_rules
 
 DOCTYPE = "Official Vacation"
@@ -85,11 +86,13 @@ def get_year(company, year, employee=None):
 	vacations = _vacations(employees, year_end)
 	openings = opening_days([person.name for person in employees])
 	by_year = _opening_by_year(employees)
+	unofficial = _attendance_vacation_days(company, employees, getdate(f"{year}-01-01"), year_end)
 	rows = []
 
 	for person in employees:
 		own = vacations.get(person.name, [])
 		opening = openings.get(person.name, 0)
+		official_taken = _days_between(own, getdate(f"{year}-01-01"), year_end)
 		explicit = by_year.get(person.name, {})
 		legacy = flt(person.get(vacation_rules.OPENING_FIELD))
 		months = []
@@ -122,6 +125,9 @@ def get_year(company, year, employee=None):
 				"overdue": sum(year_row["overdue"] for year_row in years),
 				"legacy_opening": legacy,
 				"as_of": year_end,
+				"official_taken": official_taken,
+				"unofficial_taken": unofficial.get(person.name, 0),
+				"difference": unofficial.get(person.name, 0) - official_taken,
 			}
 		)
 
@@ -241,7 +247,14 @@ def _employees(company, employee=None) -> list:
 	return frappe.get_all(
 		"Employee",
 		filters=filters,
-		fields=["name", "employee_name", "department", "date_of_joining", vacation_rules.OPENING_FIELD],
+		fields=[
+			"name",
+			"employee_name",
+			"department",
+			"holiday_list",
+			"date_of_joining",
+			vacation_rules.OPENING_FIELD,
+		],
 		order_by="department asc, employee_name asc",
 	)
 
@@ -388,3 +401,20 @@ def _initial_until(person, opening_by_year, last) -> float:
 		for year, days in opening_by_year.items()
 		if _work_year_start(person.date_of_joining, year) <= getdate(last)
 	)
+
+
+def _attendance_vacation_days(company, employees, start, end) -> dict:
+	"""Календарні дні відпустки за табелем відвідуваності (неофіційні) за період: `{працівник: дні}`."""
+	names = [person.name for person in employees]
+	cache = {}
+	holiday_lists = {person.name: _holiday_list(person, company) for person in employees}
+	absences = average_pay.absence_calendar(
+		names,
+		start,
+		end,
+		lambda name: _holiday_dates(holiday_lists.get(name), start, end, cache),
+	)
+
+	return {
+		name: len((kinds or {}).get(average_pay.VACATION) or {}) for name, kinds in absences.items()
+	}
