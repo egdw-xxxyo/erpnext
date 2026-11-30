@@ -584,3 +584,4 @@ erpnext.patches.v16_0.fix_rp2040_serial_offset
 erpnext.patches.v16_0.move_apk_pattern_into_firmware_source_table
 erpnext.patches.v16_0.move_flashing_profiles_into_firmware
 erpnext.patches.v16_0.map_firmware_version_attribute
+erpnext.patches.v16_0.release_imported_firmware_versions

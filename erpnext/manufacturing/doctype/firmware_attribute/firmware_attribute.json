@@ -6,7 +6,8 @@
  "engine": "InnoDB",
  "field_order": [
   "attribute",
-  "value"
+  "value",
+  "apply_to"
  ],
  "fields": [
   {
@@ -24,6 +25,14 @@
    "reqd": 1,
    "in_list_view": 1,
    "description": "Template: {firmware}, {version} and any input key, e.g. {firmware} {version} or {revision}. An empty result leaves the attribute untouched"
+  },
+  {
+   "fieldname": "apply_to",
+   "fieldtype": "Select",
+   "label": "Apply To",
+   "options": "Serial No and Item\nSerial No\nItem",
+   "default": "Serial No and Item",
+   "in_list_view": 1
   }
  ],
  "index_web_pages_for_search": 1,

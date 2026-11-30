@@ -43,6 +43,7 @@ def execute():
 	create_unit_route_fields()
 	remove_flight_test_status_from_serial_no()
 	create_additional_attributes_on_serial_no()
+	create_additional_attributes_on_item()
 	create_additional_attributes_on_intake()
 	seed_firmware_additional_attribute()
 	seed_packing_additional_attribute()
@@ -4362,6 +4363,22 @@ def create_additional_attributes_on_serial_no():
 			"options": "Additional Attribute Row",
 			"insert_after": "inspection_status",
 			"description": "Per-unit metadata (firmware build, and anything added later)",
+		},
+	]
+	_create_custom_fields(fields)
+
+
+def create_additional_attributes_on_item():
+	"""The same table on Item: what a firmware's «Attributes» mapping writes for the product."""
+	fields = [
+		{
+			"dt": "Item",
+			"fieldname": "additional_attributes",
+			"fieldtype": "Table",
+			"label": "Additional Attributes",
+			"options": "Additional Attribute Row",
+			"insert_after": "serial_no_series",
+			"description": "Per-product metadata (the firmware last flashed, and anything added later)",
 		},
 	]
 	_create_custom_fields(fields)

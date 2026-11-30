@@ -24,7 +24,7 @@ from frappe.utils import now_datetime
 from erpnext.manufacturing import flash_config, uf2
 from erpnext.manufacturing.doctype.firmware.firmware import latest_released
 from erpnext.manufacturing.doctype.firmware_version.firmware_version import read_image_file
-from erpnext.stock.additional_attributes import ROW_DOCTYPE, apply_attributes_to_serials
+from erpnext.stock.additional_attributes import ROW_DOCTYPE, copy_attribute_rows_to
 
 FREE_STATUS = "Open"
 CLAIMED_STATUS = "Work In Progress"
@@ -564,23 +564,34 @@ def record_attributes(attempt):
 		"version": frappe.db.get_value("Firmware Version", attempt.firmware_version, "version"),
 	}
 
-	new_rows = []
+	targets = {"Serial No": [attempt.serial_no]}
+	item_code = frappe.db.get_value("Serial No", attempt.serial_no, "item_code")
+	if item_code:
+		targets["Item"] = [item_code]
+
 	for mapping in firmware.attributes:
 		text = flash_config.render_optional(mapping.value, context)
 		if not text:
 			continue
 		value = _attribute_value(mapping.attribute, text)
-		existing = frappe.db.get_value(
-			ROW_DOCTYPE,
-			{"parenttype": "Serial No", "parent": attempt.serial_no, "attribute": mapping.attribute},
-			"name",
+		apply_to = mapping.apply_to or "Serial No and Item"
+		for parenttype, parents in targets.items():
+			if parenttype in apply_to:
+				for parent in parents:
+					_set_attribute(parenttype, parent, mapping.attribute, value)
+
+
+def _set_attribute(parenttype, parent, attribute, value):
+	"""Replace the value an older flash left, or add the row."""
+	existing = frappe.db.get_value(
+		ROW_DOCTYPE, {"parenttype": parenttype, "parent": parent, "attribute": attribute}, "name"
+	)
+	if existing:
+		frappe.db.set_value(ROW_DOCTYPE, existing, "value", value)
+	else:
+		copy_attribute_rows_to(
+			parenttype, parent, [frappe._dict(attribute=attribute, value=value, notes=None)]
 		)
-		if existing:
-			frappe.db.set_value(ROW_DOCTYPE, existing, "value", value)
-		else:
-			new_rows.append(frappe._dict(attribute=mapping.attribute, value=value, notes=None))
-	if new_rows:
-		apply_attributes_to_serials([attempt.serial_no], new_rows)
 
 
 def _attribute_value(attribute, text):
@@ -590,7 +601,12 @@ def _attribute_value(attribute, text):
 		return name
 	return (
 		frappe.get_doc(
-			{"doctype": "Additional Attribute Value", "attribute": attribute, "value": text, "abbr": text[:10]}
+			{
+				"doctype": "Additional Attribute Value",
+				"attribute": attribute,
+				"value": text,
+				"abbr": text[:10],
+			}
 		)
 		.insert(ignore_permissions=True)
 		.name

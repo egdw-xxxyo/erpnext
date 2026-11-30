@@ -9,6 +9,7 @@
   "enabled",
   "repository_url",
   "include_prereleases",
+  "auto_release",
   "src_col",
   "token",
   "last_synced_on",
@@ -45,6 +46,13 @@
    "fieldname": "include_prereleases",
    "fieldtype": "Check",
    "label": "Include Pre-releases"
+  },
+  {
+   "fieldname": "auto_release",
+   "fieldtype": "Check",
+   "label": "Release Imported Versions",
+   "default": "1",
+   "description": "Imported versions become Released at once. Untick to review each one as a Draft first"
   },
   {
    "fieldname": "src_col",

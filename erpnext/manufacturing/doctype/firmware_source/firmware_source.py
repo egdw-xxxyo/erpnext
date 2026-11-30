@@ -22,6 +22,7 @@ class FirmwareSource(Document):
 			FirmwareSourceAsset,
 		)
 
+		auto_release: DF.Check
 		assets: DF.Table[FirmwareSourceAsset]
 		enabled: DF.Check
 		include_prereleases: DF.Check
@@ -113,7 +114,7 @@ class FirmwareSource(Document):
 				"doctype": "Firmware Version",
 				"firmware": row.firmware,
 				"version": version,
-				"status": "Draft",
+				"status": "Released" if self.auto_release else "Draft",
 				"file": file_doc.file_url,
 				"source": self.name,
 				"source_tag": tag,
@@ -160,7 +161,11 @@ def preview_files(name, releases=5):
 			if asset:
 				picked[asset["name"]] = row.firmware if row.target_type == "Firmware" else row.app
 		state = (
-			_("Draft") if release.get("draft") else _("Pre-release") if release.get("prerelease") else _("Stable")
+			_("Draft")
+			if release.get("draft")
+			else _("Pre-release")
+			if release.get("prerelease")
+			else _("Stable")
 		)
 		for asset in release.get("assets") or [{"name": ""}]:
 			rows.append(
