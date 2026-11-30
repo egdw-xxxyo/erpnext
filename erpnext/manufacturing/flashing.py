@@ -13,6 +13,7 @@ The board is reached by the browser (see the `firmware-flashing` page); this mod
 the image, keeps the audit trail (`Flash Attempt`) and closes the card.
 """
 
+import json
 import re
 
 import frappe
@@ -20,7 +21,7 @@ from frappe import _
 from frappe.model.naming import make_autoname
 from frappe.utils import now_datetime
 
-from erpnext.manufacturing import uf2
+from erpnext.manufacturing import flash_config, uf2
 from erpnext.manufacturing.doctype.firmware.firmware import latest_released
 from erpnext.manufacturing.doctype.firmware_version.firmware_version import ATTRIBUTE, read_image_file
 from erpnext.stock.additional_attributes import ROW_DOCTYPE, apply_attributes_to_serials
@@ -99,6 +100,36 @@ def _first_serial(value):
 	return (value or "").splitlines()[0].strip() if value else None
 
 
+def _setup(firmware):
+	"""The enabled Firmware with its parsed flash configuration."""
+	doc = frappe.get_doc("Firmware", firmware)
+	if doc.disabled:
+		frappe.throw(_("Firmware {0} is disabled").format(frappe.bold(firmware)))
+	return doc, doc.config()
+
+
+def _start_attempt(doc, config, version, values, workplace, job_card=None, serial_no=None):
+	"""Open a Flash Attempt after proving the values can be turned into records."""
+	flash_config.build_writes(config, values)
+	attempt = frappe.get_doc(
+		{
+			"doctype": "Flash Attempt",
+			"job_card": job_card,
+			"serial_no": serial_no,
+			"board_serial": flash_config.identifier(doc.inputs, values),
+			"status": "In Progress",
+			"workplace": workplace,
+			"employee": _employee(),
+			"firmware": doc.name,
+			"firmware_version": version,
+			"input_values": json.dumps(values, ensure_ascii=False),
+			"image_sha256": frappe.db.get_value("Firmware Version", version, "sha256"),
+			"started_on": now_datetime(),
+		}
+	).insert(ignore_permissions=True)
+	return attempt
+
+
 def _usable_version(card):
 	"""The card's version, replaced by the newest release when the frozen one was withdrawn."""
 	version = card.firmware_version
@@ -159,7 +190,8 @@ def _free_cards(workplace=None, item_code=None, limit=50):
 
 def _payload(attempt):
 	"""What the page needs to show the operator and to flash the board."""
-	profile = frappe.get_doc("Flashing Profile", attempt.flashing_profile)
+	config = frappe.get_doc("Firmware", attempt.firmware).config()
+	values = json.loads(attempt.input_values or "{}")
 	version = frappe.db.get_value(
 		"Firmware Version",
 		attempt.firmware_version,
@@ -174,6 +206,7 @@ def _payload(attempt):
 		else frappe._dict()
 	)
 	board = attempt.board_serial or attempt.serial_no
+	pattern = flash_config.render_optional(config["verify"].get("pattern"), values)
 	return {
 		"attempt": attempt.name,
 		"simple": not attempt.job_card,
@@ -190,11 +223,12 @@ def _payload(attempt):
 		"image_size": version.image_size,
 		"release_notes": version.release_notes,
 		"file_name": f"{board or re.sub(r'[^A-Za-z0-9._-]+', '_', version.version)}.uf2",
-		"instructions": profile.instructions,
-		"verify_mode": profile.verify_mode if board else "Operator",
-		"verify_baud": profile.verify_baud,
-		"verify_timeout": profile.verify_timeout,
-		"verify_pattern": (profile.verify_pattern or "").replace("{serial}", board) if board else "",
+		"inputs": values,
+		"instructions": config["instructions"],
+		"verify_mode": config["verify"].get("mode", "Operator") if pattern else "Operator",
+		"verify_baud": config["verify"].get("baud", 115200),
+		"verify_timeout": config["verify"].get("timeout", 20),
+		"verify_pattern": pattern or "",
 	}
 
 
@@ -251,8 +285,14 @@ def _flashable_firmwares():
 			{"name": row.name, "version": row.version, "released_on": str(row.released_on or "")}
 		)
 	return [
-		{"firmware": name, "versions": by_firmware[name]}
-		for name in frappe.get_all("Firmware", filters={"disabled": 0}, pluck="name", order_by="name")
+		{
+			"firmware": name,
+			"versions": by_firmware[name],
+			"inputs": flash_config.firmware_inputs(name),
+		}
+		for name in frappe.get_all(
+			"Firmware", filters={"disabled": 0, "flash_config": ["is", "set"]}, pluck="name", order_by="name"
+		)
 		if name in by_firmware
 	]
 
@@ -329,33 +369,20 @@ def next_board(workplace=None, item_code=None):
 			continue
 
 		serial = _first_serial(card.serial_no)
-		firmware = frappe.get_doc("Firmware", card.firmware)
-		if firmware.disabled:
+		if frappe.db.get_value("Firmware", card.firmware, "disabled"):
 			continue
-
+		firmware, config = _setup(card.firmware)
 		version = _usable_version(card)
-		profile = frappe.get_doc("Flashing Profile", firmware.flashing_profile)
-		if profile.disabled:
-			frappe.throw(_("Flashing profile {0} is disabled").format(profile.name))
-		board_serial = board_serial_for(serial, card.production_item)
-		uf2.normalize_serial(board_serial, profile.serial_max_length, profile.serial_magic.encode("ascii"))
 
-		attempt = frappe.get_doc(
-			{
-				"doctype": "Flash Attempt",
-				"job_card": card.name,
-				"serial_no": serial,
-				"board_serial": board_serial,
-				"status": "In Progress",
-				"workplace": workplace,
-				"employee": _employee(),
-				"firmware": firmware.name,
-				"firmware_version": version,
-				"flashing_profile": profile.name,
-				"image_sha256": frappe.db.get_value("Firmware Version", version, "sha256"),
-				"started_on": now_datetime(),
-			}
-		).insert(ignore_permissions=True)
+		values = {}
+		for row in firmware.inputs:
+			if row.from_work_order:
+				values[row.key] = board_serial_for(serial, card.production_item)
+		values = flash_config.validate_values(firmware.inputs, values)
+
+		attempt = _start_attempt(
+			firmware, config, version, values, workplace, job_card=card.name, serial_no=serial
+		)
 		frappe.db.set_value(
 			"Job Card", card.name, {"status": CLAIMED_STATUS, "actual_start_date": now_datetime()}
 		)
@@ -370,11 +397,12 @@ def next_board(workplace=None, item_code=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def start_simple(firmware, firmware_version=None, board_serial=None, workplace=None):
+def start_simple(firmware, firmware_version=None, inputs=None, workplace=None):
 	"""Flash a chosen firmware without a work order or Job Card.
 
-	With a `board_serial` it is written into the board; without, the firmware goes on alone and the
-	board keeps whatever serial it already has. Nothing is recorded on a `Serial No`.
+	`inputs` are the values of the firmware's input fields. A firmware with no serial input, or
+	one left empty, goes on alone and the board keeps whatever it already has. Nothing is recorded
+	on a `Serial No`.
 	"""
 	_check_roles()
 	_assert_workplace(workplace)
@@ -385,39 +413,17 @@ def start_simple(firmware, firmware_version=None, board_serial=None, workplace=N
 	if open_attempt:
 		return {**_payload(frappe.get_doc("Flash Attempt", open_attempt)), "resumed": True}
 
-	doc = frappe.get_doc("Firmware", firmware)
-	if doc.disabled:
-		frappe.throw(_("Firmware {0} is disabled").format(frappe.bold(firmware)))
-	profile = frappe.get_doc("Flashing Profile", doc.flashing_profile)
-	if profile.disabled:
-		frappe.throw(_("Flashing profile {0} is disabled").format(profile.name))
-
+	doc, config = _setup(firmware)
 	version = firmware_version or latest_released(firmware)
 	if not version or frappe.db.get_value(
 		"Firmware Version", version, ["firmware", "status"], as_dict=True
 	) != frappe._dict(firmware=firmware, status="Released"):
 		frappe.throw(_("Choose a released version of {0}").format(frappe.bold(firmware)))
 
-	board_serial = (board_serial or "").strip()
-	if board_serial:
-		board_serial = uf2.normalize_serial(
-			board_serial, profile.serial_max_length, profile.serial_magic.encode("ascii")
-		)
+	supplied = json.loads(inputs) if isinstance(inputs, str) and inputs else (inputs or {})
+	values = flash_config.validate_values(doc.inputs, supplied)
 
-	attempt = frappe.get_doc(
-		{
-			"doctype": "Flash Attempt",
-			"board_serial": board_serial or None,
-			"status": "In Progress",
-			"workplace": workplace,
-			"employee": _employee(),
-			"firmware": firmware,
-			"firmware_version": version,
-			"flashing_profile": profile.name,
-			"image_sha256": frappe.db.get_value("Firmware Version", version, "sha256"),
-			"started_on": now_datetime(),
-		}
-	).insert(ignore_permissions=True)
+	attempt = _start_attempt(doc, config, version, values, workplace)
 	frappe.db.commit()
 	return {**_payload(attempt), "resumed": False}
 
@@ -427,26 +433,16 @@ def get_image(attempt):
 	"""The UF2 for this board: the frozen firmware version plus the serial record."""
 	_check_roles()
 	attempt = _own_attempt(attempt)
-	profile = frappe.get_doc("Flashing Profile", attempt.flashing_profile)
+	config = frappe.get_doc("Firmware", attempt.firmware).config()
 	file_url = frappe.db.get_value("Firmware Version", attempt.firmware_version, "file")
 	data = read_image_file(file_url)
 
 	if uf2.sha256(data) != attempt.image_sha256:
 		frappe.throw(_("Firmware file of {0} changed after release").format(attempt.firmware_version))
 
-	layout = profile.layout()
+	writes = flash_config.build_writes(config, json.loads(attempt.input_values or "{}"))
 	board = attempt.board_serial or attempt.serial_no
-	if board:
-		image = uf2.build_image(
-			data,
-			board,
-			layout["family_id"],
-			layout["record_address"],
-			layout["magic"],
-			layout["max_length"],
-		)
-	else:
-		image = uf2.build_plain_image(data, layout["family_id"], layout["record_address"])
+	image = uf2.build_image(data, writes, config["family_id"])
 	frappe.response["type"] = "download"
 	frappe.response["filename"] = f"{board or attempt.firmware_version}.uf2"
 	frappe.response["filecontent"] = image
@@ -457,14 +453,14 @@ def confirm(attempt, console_line=None, verified_by="Operator"):
 	"""The board is flashed: record how it was checked and close the Job Card."""
 	_check_roles()
 	attempt = _own_attempt(attempt)
-	profile = frappe.get_doc("Flashing Profile", attempt.flashing_profile)
+	config = frappe.get_doc("Firmware", attempt.firmware).config()
 
-	if verified_by == "Console" and not (attempt.board_serial or attempt.serial_no):
-		frappe.throw(_("This flash writes no serial, so there is nothing to read back from the console"))
 	if verified_by == "Console":
-		expected = (profile.verify_pattern or "").replace(
-			"{serial}", attempt.board_serial or attempt.serial_no
+		expected = flash_config.render_optional(
+			config["verify"].get("pattern"), json.loads(attempt.input_values or "{}")
 		)
+		if not expected:
+			frappe.throw(_("This flash has nothing to read back from the console"))
 		if not console_line or expected not in console_line:
 			frappe.throw(
 				_("The board did not report {0}. It said: {1}").format(

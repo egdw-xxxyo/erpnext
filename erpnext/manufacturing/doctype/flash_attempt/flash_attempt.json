@@ -14,8 +14,8 @@
   "fa_col",
   "firmware",
   "firmware_version",
-  "flashing_profile",
   "image_sha256",
+  "input_values",
   "result_section",
   "started_on",
   "finished_on",
@@ -91,16 +91,16 @@
    "in_list_view": 1
   },
   {
-   "fieldname": "flashing_profile",
-   "fieldtype": "Link",
-   "label": "Flashing Profile",
-   "options": "Flashing Profile",
-   "read_only": 1
-  },
-  {
    "fieldname": "image_sha256",
    "fieldtype": "Data",
    "label": "Image SHA-256",
+   "read_only": 1
+  },
+  {
+   "fieldname": "input_values",
+   "fieldtype": "Code",
+   "options": "JSON",
+   "label": "Input Values",
    "read_only": 1
   },
   {

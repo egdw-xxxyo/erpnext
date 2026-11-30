@@ -7,11 +7,14 @@
  "field_order": [
   "firmware_name",
   "disabled",
-  "flashing_profile",
   "description",
   "fw_col",
   "attribute_name",
   "latest_version",
+  "inputs_section",
+  "inputs",
+  "flash_section",
+  "flash_config",
   "versions_section",
   "versions_html"
  ],
@@ -28,14 +31,6 @@
    "fieldname": "disabled",
    "fieldtype": "Check",
    "label": "Disabled"
-  },
-  {
-   "fieldname": "flashing_profile",
-   "fieldtype": "Link",
-   "label": "Flashing Profile",
-   "options": "Flashing Profile",
-   "reqd": 1,
-   "in_list_view": 1
   },
   {
    "fieldname": "description",
@@ -61,6 +56,30 @@
    "options": "Firmware Version",
    "read_only": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "inputs_section",
+   "fieldtype": "Section Break",
+   "label": "Inputs",
+   "description": "Values the operator enters when flashing; the flash configuration turns them into what is written to the board"
+  },
+  {
+   "fieldname": "inputs",
+   "fieldtype": "Table",
+   "label": "Inputs",
+   "options": "Firmware Input"
+  },
+  {
+   "fieldname": "flash_section",
+   "fieldtype": "Section Break",
+   "label": "Flash Configuration"
+  },
+  {
+   "fieldname": "flash_config",
+   "fieldtype": "Code",
+   "label": "Flash Configuration",
+   "options": "JSON",
+   "description": "Chip family, extra records written beside the firmware, verification and operator instructions. Use Load Preset for a starting point"
   },
   {
    "fieldname": "versions_section",

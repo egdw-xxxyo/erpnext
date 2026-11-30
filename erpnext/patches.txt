@@ -582,3 +582,4 @@ erpnext.patches.v16_0.sync_technical_document_revision_status
 erpnext.patches.v16_0.move_mobile_app_repo_to_firmware_source
 erpnext.patches.v16_0.fix_rp2040_serial_offset
 erpnext.patches.v16_0.move_apk_pattern_into_firmware_source_table
+erpnext.patches.v16_0.move_flashing_profiles_into_firmware

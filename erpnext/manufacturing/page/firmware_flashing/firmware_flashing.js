@@ -590,9 +590,7 @@ class FirmwareFlashing {
 									<select class="form-control sf-firmware"></select></div>
 								<div><label class="control-label">${__("Version")}</label>
 									<select class="form-control sf-version"></select></div>
-								<div><label class="control-label">${__("Board Serial")}</label>
-									<input class="form-control sf-serial" maxlength="12"
-										placeholder="${esc(__("empty: keep the board's own"))}"></div>
+								<span class="sf-inputs" style="display:contents;"></span>
 								<button class="btn btn-primary btn-simple">
 									<i class="fa fa-microchip"></i> ${__("Flash")}
 								</button>
@@ -605,30 +603,63 @@ class FirmwareFlashing {
 
 		const $firmware = $box.find(".sf-firmware");
 		const $version = $box.find(".sf-version");
+		const $inputs = $box.find(".sf-inputs");
 		firmwares.forEach((f) => $firmware.append($("<option></option>").val(f.firmware).text(f.firmware)));
-		const fill_versions = () => {
-			const row = firmwares.find((f) => f.firmware === $firmware.val());
+		const fill = () => {
+			const row = firmwares.find((f) => f.firmware === $firmware.val()) || {};
 			$version.empty();
-			((row && row.versions) || []).forEach((v) =>
+			(row.versions || []).forEach((v) =>
 				$version.append($("<option></option>").val(v.name).text(v.version))
 			);
+			$inputs.empty();
+			(row.inputs || []).forEach((input) => {
+				const label = esc(input.label || input.key);
+				const hint = esc(input.description || "");
+				let control;
+				if (input.input_type === "Choice") {
+					const choices = (input.options || "").split("\n").filter((c) => c.trim());
+					control = `<select class="form-control" data-key="${esc(input.key)}">${
+						input.required ? "" : "<option></option>"
+					}${choices
+						.map(
+							(c) =>
+								`<option ${c.trim() === input.default ? "selected" : ""}>${esc(c.trim())}</option>`
+						)
+						.join("")}</select>`;
+				} else {
+					control = `<input class="form-control" data-key="${esc(input.key)}"
+						${input.max_length ? `maxlength="${input.max_length}"` : ""}
+						${input.input_type === "Number" ? 'inputmode="numeric"' : ""}
+						value="${esc(input.default || "")}"
+						placeholder="${esc(input.required ? "" : __("optional"))}">`;
+				}
+				$inputs.append(
+					`<div title="${hint}"><label class="control-label ${
+						input.required ? "reqd" : ""
+					}">${label}</label>${control}</div>`
+				);
+			});
 		};
 		const saved = localStorage.getItem("firmware_flashing_firmware");
 		if (saved && firmwares.some((f) => f.firmware === saved)) $firmware.val(saved);
-		fill_versions();
+		fill();
 		$firmware.on("change", () => {
 			localStorage.setItem("firmware_flashing_firmware", $firmware.val());
-			fill_versions();
+			fill();
 		});
-		$box.find(".btn-simple").on("click", () =>
-			this.start_simple($firmware.val(), $version.val(), $box.find(".sf-serial").val())
-		);
+		$box.find(".btn-simple").on("click", () => {
+			const values = {};
+			$inputs.find("[data-key]").each((_i, el) => {
+				values[el.dataset.key] = $(el).val();
+			});
+			this.start_simple($firmware.val(), $version.val(), values);
+		});
 	}
 
-	start_simple(firmware, firmware_version, board_serial) {
+	start_simple(firmware, firmware_version, inputs) {
 		frappe.call({
 			method: FLASH_API + ".start_simple",
-			args: { firmware, firmware_version, board_serial, workplace: this.workplace || null },
+			args: { firmware, firmware_version, inputs: JSON.stringify(inputs), workplace: this.workplace || null },
 			freeze: true,
 			callback: (r) => {
 				this.current = r.message;
@@ -820,7 +851,9 @@ class FirmwareFlashing {
 			freeze: !this.flashing,
 			callback: () => {
 				frappe.show_alert({
-					message: __("{0} flashed. Stick the label {0}", [c.board_serial]),
+					message: c.board_serial
+						? __("{0} flashed. Stick the label {0}", [c.board_serial])
+						: __("{0} flashed", [c.firmware]),
 					indicator: "green",
 				});
 				this.current = null;

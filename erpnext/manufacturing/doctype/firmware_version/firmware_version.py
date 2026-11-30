@@ -3,7 +3,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
-from erpnext.manufacturing import uf2
+from erpnext.manufacturing import flash_config, uf2
 from erpnext.manufacturing.doctype.firmware.firmware import update_latest_version
 
 ATTRIBUTE = "Прошивка"
@@ -49,11 +49,8 @@ class FirmwareVersion(Document):
 
 	def inspect_file(self):
 		data = self.read_image()
-		profile = frappe.get_doc(
-			"Flashing Profile", frappe.db.get_value("Firmware", self.firmware, "flashing_profile")
-		)
-		layout = profile.layout()
-		info = uf2.check_firmware(data, layout["family_id"], layout["record_address"])
+		config = frappe.get_doc("Firmware", self.firmware).config()
+		info = uf2.check_firmware(data, config["family_id"], flash_config.lowest_address(config))
 		self.sha256 = uf2.sha256(data)
 		self.image_size = len(data)
 		self.block_count = info["blocks"]

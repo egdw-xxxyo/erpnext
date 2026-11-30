@@ -18453,3 +18453,57 @@ Firmware File,Файл прошивки
 Built firmware image. Locked once released,Зібраний образ прошивки. Після випуску блокується
 Image Blocks,Блоків образу
 Attach the firmware file first,Спочатку прикріпіть файл прошивки
+Firmware Input,Поле вводу прошивки
+Values the operator enters when flashing; the flash configuration turns them into what is written to the board,"Значення, які оператор вводить під час прошивання; конфігурація прошивання перетворює їх на те, що записується в плату"
+Flash Configuration,Конфігурація прошивання
+"Chip family, extra records written beside the firmware, verification and operator instructions. Use Load Preset for a starting point","Сімейство чипа, додаткові записи поруч із прошивкою, перевірка та інструкція оператору. «Завантажити пресет» дає відправну точку"
+Lowercase name used as {key} in the flash configuration,"Назва малими літерами, що використовується як {key} у конфігурації прошивання"
+Choices,Варіанти
+One choice per line,Один варіант на рядок
+Max Length,Макс. довжина
+Allowed Pattern,Дозволений шаблон
+Regular expression the whole value must match,"Регулярний вираз, якому має відповідати все значення"
+Uppercase,Великі літери
+Names the Board,Називає плату
+Shown as the board's name on the flashing page and in the file name,Показується як назва плати на сторінці прошивання та в назві файлу
+From Work Order,З наряду на роботу
+Filled automatically from the unit's board serial when flashing from the queue,Заповнюється автоматично серійним номером плати одиниці при прошиванні з черги
+Hint,Підказка
+Choice,Вибір
+Input Values,Введені значення
+Load Preset,Завантажити пресет
+Preset,Пресет
+Load,Завантажити
+Preset loaded. Save to keep it,"Пресет завантажено. Збережіть, щоб залишити"
+Test Mapping,Перевірити відображення
+Show Bytes,Показати байти
+Written to the board,Записується в плату
+Nothing is written beside the firmware,Крім прошивки нічого не записується
+Save the firmware first: the test uses the saved configuration,Спочатку збережіть прошивку: перевірка використовує збережену конфігурацію
+Unknown preset {0},Невідомий пресет {0}
+Flash configuration is not valid JSON: {0},Конфігурація прошивання не є коректним JSON: {0}
+Flash configuration must be a JSON object,Конфігурація прошивання має бути JSON-об'єктом
+"{0} must be a number, got {1}","{0} має бути числом, а не {1}"
+{0}: from_end needs target.flash_size,{0}: для from_end потрібен target.flash_size
+{0}: give offset or from_end,{0}: вкажіть offset або from_end
+{0}: encoding must be one of {1},{0}: encoding має бути одним із {1}
+{0}: every field needs a value template,{0}: кожне поле потребує шаблону значення
+Write {0},Запис {0}
+verify.mode must be Console or Operator,verify.mode має бути Console або Operator
+verify.pattern is required for console verification,Для перевірки через консоль потрібен verify.pattern
+"Input key {0} must be lowercase letters, digits and _, starting with a letter","Ключ поля {0} має складатися з малих літер, цифр і _ та починатися з літери"
+Input key {0} is used twice,Ключ поля {0} використано двічі
+Input {0}: invalid regex: {1},Поле {0}: некоректний регулярний вираз: {1}
+{0}: at most {1} characters,{0}: щонайбільше {1} символів
+{0}: {1} has characters that cannot be written,"{0}: у значенні {1} є символи, які не можна записати"
+{0}: choose one of {1},{0}: виберіть одне з {1}
+Input {0} has no value,Поле {0} не має значення
+{0} contains characters outside ASCII,{0} містить символи поза ASCII
+{0} is longer than {1} bytes,{0} довше за {1} байт
+{0} is not a hex string,{0} не є hex-рядком
+{0} does not fit {1},{0} не вміщується в {1}
+The flash configuration uses inputs that do not exist: {0},"Конфігурація прошивання використовує поля, яких немає: {0}"
+Firmware {0} has no flash configuration,Для прошивки {0} не задано конфігурацію прошивання
+Configure flashing on the Firmware first,Спочатку налаштуйте прошивання в самій прошивці
+This flash has nothing to read back from the console,У цього прошивання немає чого перевіряти в консолі
+"The firmware reaches 0x{0}, overlapping the record at 0x{1}",Прошивка сягає 0x{0} і перекриває запис за адресою 0x{1}

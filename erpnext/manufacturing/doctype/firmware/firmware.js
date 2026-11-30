@@ -2,6 +2,10 @@ frappe.ui.form.on("Firmware", {
 	refresh(frm) {
 		const field = frm.get_field("versions_html");
 		field.$wrapper.empty();
+		frm.add_custom_button(__("Load Preset"), () => load_preset(frm), __("Flash Configuration"));
+		if (!frm.is_new() && frm.doc.flash_config) {
+			frm.add_custom_button(__("Test Mapping"), () => test_mapping(frm), __("Flash Configuration"));
+		}
 		if (frm.is_new()) return;
 
 		frm.add_custom_button(__("New Version"), () => {
@@ -38,3 +42,82 @@ frappe.ui.form.on("Firmware", {
 			});
 	},
 });
+
+function load_preset(frm) {
+	frappe.call({
+		method: "erpnext.manufacturing.doctype.firmware.firmware.get_presets",
+		callback(r) {
+			const presets = r.message || [];
+			frappe.prompt(
+				{
+					fieldname: "preset",
+					fieldtype: "Select",
+					label: __("Preset"),
+					reqd: 1,
+					options: presets.map((p) => p.name).join("\n"),
+					description: presets.map((p) => `${p.name}: ${p.title}`).join("<br>"),
+				},
+				(values) => {
+					frappe.call({
+						method: "erpnext.manufacturing.doctype.firmware.firmware.get_preset",
+						args: { name: values.preset },
+						callback(res) {
+							const preset = res.message || {};
+							frm.set_value("flash_config", preset.flash_config);
+							frm.clear_table("inputs");
+							(preset.inputs || []).forEach((row) => frm.add_child("inputs", row));
+							frm.refresh_field("inputs");
+							frappe.show_alert({ message: __("Preset loaded. Save to keep it"), indicator: "green" });
+						},
+					});
+				},
+				__("Load Preset"),
+				__("Load")
+			);
+		},
+	});
+}
+
+// Shows the bytes the configuration would write for sample input values, so a mapping can be
+// checked without a board.
+function test_mapping(frm) {
+	if (frm.is_dirty()) {
+		frappe.msgprint(__("Save the firmware first: the test uses the saved configuration"));
+		return;
+	}
+	const fields = (frm.doc.inputs || []).map((row) => ({
+		fieldname: row.key,
+		fieldtype: "Data",
+		label: row.label || row.key,
+		default: row.default,
+	}));
+	if (!fields.length) {
+		call_preview(frm, {});
+		return;
+	}
+	frappe.prompt(fields, (values) => call_preview(frm, values), __("Test Mapping"), __("Show Bytes"));
+}
+
+function call_preview(frm, values) {
+	frappe.call({
+		method: "erpnext.manufacturing.doctype.firmware.firmware.preview_writes",
+		args: { firmware: frm.doc.name, values: JSON.stringify(values) },
+		callback(r) {
+			const esc = frappe.utils.escape_html;
+			const rows = r.message || [];
+			frappe.msgprint({
+				title: __("Written to the board"),
+				wide: true,
+				message: rows.length
+					? rows
+							.map(
+								(w) =>
+									`<div><b>${esc(w.address)}</b> (${w.length} B)</div>` +
+									`<pre style="white-space:pre-wrap;">${esc(w.hex)}</pre>`
+							)
+							.join("")
+					: __("Nothing is written beside the firmware"),
+			});
+		},
+	});
+}
