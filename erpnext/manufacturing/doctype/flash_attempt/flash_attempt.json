@@ -22,7 +22,9 @@
   "res_col",
   "verified_by",
   "console_line",
-  "failure_reason"
+  "failure_reason",
+  "log_section",
+  "client_log"
  ],
  "fields": [
   {
@@ -141,6 +143,19 @@
    "fieldtype": "Small Text",
    "label": "Failure Reason",
    "read_only": 1
+  },
+  {
+   "fieldname": "log_section",
+   "fieldtype": "Section Break",
+   "label": "Browser Log",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "client_log",
+   "fieldtype": "Long Text",
+   "label": "Browser Log",
+   "read_only": 1,
+   "description": "Full flashing log from the operator's browser. Kept for the last 100 attempts only"
   }
  ],
  "index_web_pages_for_search": 1,

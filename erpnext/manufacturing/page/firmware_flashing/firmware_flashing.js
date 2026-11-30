@@ -253,6 +253,9 @@ class FirmwareFlashing {
 		this.skip_device = null;
 		this.auto = localStorage.getItem("firmware_flashing_auto") === "1";
 		this.log_lines = [];
+		this.pending_lines = [];
+		this.attempt = null;
+		this.attempt_lines = [];
 		this.setup_usb();
 
 		this.workplace_field = page.add_field({
@@ -289,12 +292,36 @@ class FirmwareFlashing {
 		const ms = String(new Date().getMilliseconds()).padStart(3, "0");
 		this.log_lines.push({ text: `${stamp}.${ms}  ${message}`, level: level || "" });
 		if (this.log_lines.length > 400) this.log_lines.shift();
+		const lines = this.attempt ? this.attempt_lines : this.pending_lines;
+		lines.push(this.log_lines[this.log_lines.length - 1].text);
+		if (lines.length > 3000) lines.shift();
 		if (!this.$log) return;
 		const el = this.$log[0];
 		const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
 		this.$log.append(this.log_line_html(this.log_lines[this.log_lines.length - 1]));
 		while (this.$log.children().length > 400) this.$log.children().first().remove();
 		if (stick) el.scrollTop = el.scrollHeight;
+	}
+
+	bind_attempt(name) {
+		if (!name || this.attempt === name) return;
+		this.flush_log();
+		this.attempt = name;
+		this.attempt_lines = this.pending_lines.splice(0);
+	}
+
+	flush_log() {
+		const name = this.attempt;
+		this.attempt = null;
+		const lines = this.attempt_lines;
+		this.attempt_lines = [];
+		if (!name || !lines.length) return;
+		frappe.call({
+			method: FLASH_API + ".save_log",
+			args: { attempt: name, log: `[${navigator.userAgent}]\n` + lines.join("\n") },
+			freeze: false,
+			silent: true,
+		});
 	}
 
 	log_line_html(line) {
@@ -443,6 +470,7 @@ class FirmwareFlashing {
 			this.skip_device = device;
 			const message = (e && (e.message || e._server_messages)) || String(e);
 			this.log(`auto flash failed: ${message}`, "error");
+			this.flush_log();
 			if (this.$status) this.set_status(message, "var(--red-600)");
 			else frappe.show_alert({ message: String(message), indicator: "red" });
 		} finally {
@@ -453,6 +481,7 @@ class FirmwareFlashing {
 	async flash_usb(c, device) {
 		if (!this.$status) await this.refresh();
 		this.skip_device = device;
+		this.bind_attempt(c.attempt);
 		this.log(
 			`flashing ${c.board_serial} (${c.serial_no}), ${c.firmware} ${c.version}, job card ${c.job_card}`
 		);
@@ -475,6 +504,7 @@ class FirmwareFlashing {
 		this.log("confirming on the server, closing the Job Card");
 		await this.confirm(c, "USB", null);
 		this.log(`${c.board_serial} done`, "ok");
+		this.flush_log();
 	}
 
 	async flash_usb_manual(c) {
@@ -493,6 +523,7 @@ class FirmwareFlashing {
 			await this.flash_usb(c, device);
 		} catch (e) {
 			this.log(`flash failed: ${e.message || e}`, "error");
+			this.flush_log();
 			this.set_status(e.message || String(e), "var(--red-600)");
 		} finally {
 			this.flashing = false;
@@ -506,6 +537,7 @@ class FirmwareFlashing {
 			callback: (r) => {
 				const data = r.message || {};
 				this.current = data.open_attempt || null;
+				if (this.current) this.bind_attempt(this.current.attempt);
 				this.render(data);
 			},
 		});
@@ -718,6 +750,7 @@ class FirmwareFlashing {
 					indicator: "green",
 				});
 				this.current = null;
+				if (!this.flashing) this.flush_log();
 				this.refresh();
 			},
 		});
@@ -730,7 +763,11 @@ class FirmwareFlashing {
 				frappe.call({
 					method: FLASH_API + ".fail",
 					args: { attempt: c.attempt, reason: values.reason },
-					callback: () => this.refresh(),
+					callback: () => {
+						this.log(`marked failed: ${values.reason}`, "error");
+						this.flush_log();
+						this.refresh();
+					},
 				});
 			},
 			__("Flashing failed"),
@@ -742,7 +779,11 @@ class FirmwareFlashing {
 		frappe.call({
 			method: FLASH_API + ".release",
 			args: { attempt: c.attempt },
-			callback: () => this.refresh(),
+			callback: () => {
+				this.log("released by the operator");
+				this.flush_log();
+				this.refresh();
+			},
 		});
 	}
 

@@ -9,6 +9,7 @@ class FlashAttempt(Document):
 		from frappe.types import DF
 
 		board_serial: DF.Data | None
+		client_log: DF.LongText | None
 		console_line: DF.SmallText | None
 		employee: DF.Link | None
 		failure_reason: DF.SmallText | None

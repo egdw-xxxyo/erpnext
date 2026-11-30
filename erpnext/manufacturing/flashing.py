@@ -195,7 +195,7 @@ def _payload(attempt):
 
 def _own_attempt(name, statuses=("In Progress",)):
 	attempt = frappe.get_doc("Flash Attempt", name)
-	if attempt.status not in statuses:
+	if statuses and attempt.status not in statuses:
 		frappe.throw(_("Flash attempt {0} is {1}").format(name, _(attempt.status)))
 	if attempt.owner != frappe.session.user and "Manufacturing Manager" not in frappe.get_roles():
 		frappe.throw(_("Flash attempt {0} belongs to another operator").format(name), frappe.PermissionError)
@@ -425,6 +425,34 @@ def release(attempt):
 	"""The operator walked away from the board: return its card to the pool."""
 	_check_roles()
 	return _give_back(attempt, "Released")
+
+
+LOG_ATTEMPTS_KEPT = 100
+LOG_MAX_CHARS = 200_000
+
+
+@frappe.whitelist(methods=["POST"])
+def save_log(attempt, log=None):
+	"""Append the browser's flashing log to the attempt; only the newest attempts keep theirs."""
+	_check_roles()
+	attempt = _own_attempt(attempt, statuses=())
+	text = ((attempt.client_log + "\n\n") if attempt.client_log else "") + (log or "")
+	attempt.db_set("client_log", text[-LOG_MAX_CHARS:], update_modified=False)
+	_trim_logs()
+	frappe.db.commit()
+
+
+def _trim_logs():
+	old = frappe.get_all(
+		"Flash Attempt",
+		filters={"client_log": ["is", "set"]},
+		order_by="creation desc",
+		limit_start=LOG_ATTEMPTS_KEPT,
+		limit_page_length=1000,
+		pluck="name",
+	)
+	for name in old:
+		frappe.db.set_value("Flash Attempt", name, "client_log", None, update_modified=False)
 
 
 def _give_back(attempt, status, reason=None):

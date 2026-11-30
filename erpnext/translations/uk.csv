@@ -18375,3 +18375,5 @@ Checking the repository for a new release...,Перевіряємо репози
 Choose a Release Source first,Спочатку виберіть джерело релізів
 No published release in the repository,У репозиторії немає опублікованого релізу
 Release {0} has no file matching {1},У релізі {0} немає файлу за шаблоном {1}
+Browser Log,Лог браузера
+Full flashing log from the operator's browser. Kept for the last 100 attempts only,Повний лог прошивання з браузера оператора. Зберігається лише для останніх 100 спроб
