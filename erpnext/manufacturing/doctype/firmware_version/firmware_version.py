@@ -23,6 +23,8 @@ class FirmwareVersion(Document):
 		release_notes: DF.TextEditor | None
 		released_on: DF.Datetime | None
 		sha256: DF.Data | None
+		source: DF.Link | None
+		source_tag: DF.Data | None
 		status: DF.Literal["Draft", "Released", "Withdrawn"]
 		version: DF.Data
 
@@ -67,7 +69,9 @@ class FirmwareVersion(Document):
 	def on_trash(self):
 		used = frappe.db.exists("Job Card", {"firmware_version": self.name})
 		if used:
-			frappe.throw(_("Version {0} is used by Job Card {1} and cannot be deleted").format(self.name, used))
+			frappe.throw(
+				_("Version {0} is used by Job Card {1} and cannot be deleted").format(self.name, used)
+			)
 
 	def after_delete(self):
 		update_latest_version(self.firmware)

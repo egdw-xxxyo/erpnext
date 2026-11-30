@@ -18345,3 +18345,25 @@ Balance OV,Баланс ОВ
 Was on vacation per the attendance sheet but no official vacation,"У табелі відвідуваності є відпустка, а офіційної немає"
 More official vacation days than the attendance sheet shows,"Офіційних днів відпустки більше, ніж у табелі відвідуваності"
 OV — official vacation (this schedule); UV — vacation per the attendance sheet.,ОВ — офіційна відпустка (цей табель); УВ — відпустка за табелем відвідуваності.
+Firmware Source,Джерело прошивок
+Firmware Source Asset,Файл прошивки в релізі
+Repository URL,URL репозиторію
+"Repository page, e.g. http://172.16.51.20/TraktorTeam/CRSF_SFP_HUB or https://github.com/owner/repo. GitHub and Gitea are supported","Сторінка репозиторію, напр. http://172.16.51.20/TraktorTeam/CRSF_SFP_HUB або https://github.com/owner/repo. Підтримуються GitHub і Gitea"
+Include Pre-releases,Враховувати пре-релізи
+Import release candidates marked Pre-release,"Імпортувати релізи, позначені як Pre-release"
+Access token with read access to the repository,Токен із правом читання репозиторію
+Last Synced On,Остання синхронізація
+Firmwares in a Release,Прошивки в релізі
+Release File Pattern,Шаблон файлу релізу
+"Shell-style pattern for the release file, e.g. *_gc9a01.uf2","Шаблон назви файлу релізу, напр. *_gc9a01.uf2"
+Version Regex,Regex версії
+Optional. Regex applied to the file name; the first group becomes the version (e.g. (v[\d.]+-rc\d+)). Empty: the release tag,Необов'язково. Regex для назви файлу; перша група стає версією (напр. (v[\d.]+-rc\d+)). Порожньо — тег релізу
+Imported From,Імпортовано з
+Release Tag,Тег релізу
+Sync Releases,Синхронізувати релізи
+Downloading releases…,Завантаження релізів…
+Sync finished with errors: {0},Синхронізацію завершено з помилками: {0}
+{0} new firmware version(s) imported,Імпортовано нових версій прошивки: {0}
+Repository URL must look like https://host/owner/name,URL репозиторію має виглядати як https://host/owner/name
+Row {0}: invalid version regex: {1},Рядок {0}: некоректний regex версії: {1}
+Firmwares,Прошивки

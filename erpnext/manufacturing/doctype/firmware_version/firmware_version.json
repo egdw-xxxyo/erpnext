@@ -18,7 +18,10 @@
   "image_size",
   "block_count",
   "notes_section",
-  "release_notes"
+  "release_notes",
+  "source_section",
+  "source",
+  "source_tag"
  ],
  "fields": [
   {
@@ -109,6 +112,25 @@
    "fieldname": "release_notes",
    "fieldtype": "Text Editor",
    "label": "Release Notes"
+  },
+  {
+   "fieldname": "source_section",
+   "fieldtype": "Section Break",
+   "label": "Imported From"
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Link",
+   "label": "Firmware Source",
+   "options": "Firmware Source",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_tag",
+   "fieldtype": "Data",
+   "label": "Release Tag",
+   "read_only": 1,
+   "search_index": 1
   }
  ],
  "index_web_pages_for_search": 1,
