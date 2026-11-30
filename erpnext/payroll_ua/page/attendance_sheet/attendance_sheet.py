@@ -682,7 +682,23 @@ def get_leave_details(employee: str, date: str) -> dict:
 			for leave_type, allocation in allocations.items()
 		},
 		"lwps": frappe.get_all("Leave Type", filters={"is_lwp": 1}, pluck="name"),
+		"unrestricted": unrestricted_leave_types(),
 	}
+
+
+def unrestricted_leave_types() -> list:
+	"""Види відпустки, що не потребують виділення днів: брати можна скільки треба й коли треба.
+
+	Табель відвідуваності пропонував лише види з `Leave Allocation`, тож без виділення на рік
+	(новий працівник, наступний рік) відпустку поставити було не можна. Лікарняні йдуть окремо.
+	"""
+	from erpnext.hr import average_pay
+
+	return frappe.get_all(
+		"Leave Type",
+		filters={"allow_negative": 1, "name": ("not in", list(average_pay.SICK_LEAVE_TYPES) or [""])},
+		pluck="name",
+	)
 
 
 def leave_balance(employee: str, leave_type: str, allocation: dict, date: str, precision: int) -> dict:

@@ -932,7 +932,13 @@ class AttendanceSheet {
 
 		const allocations = details.leave_allocation || {};
 		// leaves without pay have no allocation, so they are listed separately
-		const allowed_types = Object.keys(allocations).concat(details.lwps || []);
+		const allowed_types = [
+			...new Set([
+				...Object.keys(allocations),
+				...(details.lwps || []),
+				...(details.unrestricted || []),
+			]),
+		];
 
 		const refresh_summary = frappe.utils.debounce(
 			() => update_leave_summary(dialog, employee, allocations),
