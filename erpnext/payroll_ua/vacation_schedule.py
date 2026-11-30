@@ -342,6 +342,7 @@ def _work_years(person, opening_by_year, legacy, vacation_days, today=None) -> l
 				"explicit": explicit,
 				"used": used,
 				"balance": balance,
+				"limit": vacation_rules.ANNUAL_DAYS,
 				"deadline": deadline,
 				"overdue": max(balance, 0) if deadline < today else 0,
 			}

@@ -121,6 +121,23 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 		return `<span class="indicator-pill ${color}">${flt(value, 0)}</span>`;
 	}
 
+	function year_balance_cell(y) {
+		if (flt(y.used) > flt(y.limit)) {
+			return `<span class="indicator-pill red" title="${__("More than the annual {0} days", [
+				y.limit,
+			])}">${flt(y.balance, 0)}</span>`;
+		}
+
+		if (y.balance < 0) {
+			return `<span class="indicator-pill orange" title="${__("Taken in advance of accrual")}">${flt(
+				y.balance,
+				0
+			)}</span>`;
+		}
+
+		return balance_cell(y.balance);
+	}
+
 	function render_year() {
 		const rows = state.data.rows || [];
 
@@ -253,7 +270,7 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 	function render_work_years(row) {
 		const rows = [...row.work_years].reverse();
 
-		if (cint(row.legacy_opening) || !rows.length) {
+		if (cint(row.legacy_opening)) {
 			rows.push({ legacy: true, used: row.legacy_opening });
 		}
 
@@ -269,7 +286,7 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 					value: (y) => (y.legacy ? 0 : y.work_year),
 					html: (y) =>
 						y.legacy
-							? `<i>${__("Paid before ERP, year not set")}</i>`
+							? `<i>${__("Initial used days, year not set")}</i>`
 							: `${frappe.datetime.str_to_user(y.from_date)} – ${frappe.datetime.str_to_user(
 									y.to_date
 							  )}`,
@@ -282,7 +299,7 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 				},
 				{
 					key: "explicit",
-					label: __("Paid Before ERP"),
+					label: __("Initial Used Days"),
 					align: "right",
 					html: (y) =>
 						`${
@@ -303,7 +320,7 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 					key: "balance",
 					label: __("Balance"),
 					align: "right",
-					html: (y) => (y.legacy ? "" : balance_cell(y.balance)),
+					html: (y) => (y.legacy ? "" : year_balance_cell(y)),
 				},
 				{
 					key: "deadline",
@@ -330,8 +347,8 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 	function edit_opening(row, work_year, days) {
 		const dialog = new frappe.ui.Dialog({
 			title: work_year
-				? __("Days Used and Paid Before ERP — work year {0}", [work_year])
-				: __("Days Used and Paid Before ERP — year not set"),
+				? __("Initial Used Days — work year {0}", [work_year])
+				: __("Initial Used Days — year not set"),
 			fields: [
 				{
 					fieldname: "employee_name",

@@ -18326,3 +18326,10 @@ Days Already Used and Paid,Дні вже використані й оплаче�
 The days already paid cannot be negative.,Оплачені дні не можуть бути від'ємними.
 The employee already has an opening balance for this work year: {0},У працівника вже є вхідний залишок за цей робочий рік: {0}
 Vacations,Відпустки
+Initial Used Days,Початково використано
+"Initial used days, year not set","Початково використано, рік не вказано"
+Initial Used Days — work year {0},Початково використано — робочий рік {0}
+Initial Used Days — year not set,Початково використано — рік не вказано
+More than the annual {0} days,Більше ніж {0} днів на рік
+Taken in advance of accrual,Взято наперед нарахування
+{0} days is more than the annual {1} days for one work year.,{0} днів — більше ніж {1} днів на рік за один робочий рік.
