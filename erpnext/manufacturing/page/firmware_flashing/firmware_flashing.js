@@ -556,6 +556,10 @@ class FirmwareFlashing {
 	}
 
 	render_start(data) {
+		if (!this.workplace) {
+			this.render_simple(data);
+			return;
+		}
 		const waiting = (data.waiting || []).reduce((n, r) => n + r.count, 0);
 		const $box = $(`
 			<div class="frappe-card" style="padding:20px;margin-bottom:15px;">
@@ -858,6 +862,7 @@ class FirmwareFlashing {
 	}
 
 	render_tables(data) {
+		if (!this.workplace) return;
 		const esc = frappe.utils.escape_html;
 		const $waiting = $('<div style="margin-bottom:15px;"></div>').appendTo(this.$root);
 		$("<h5></h5>").text(__("Waiting")).appendTo($waiting);
