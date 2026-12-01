@@ -1165,6 +1165,16 @@ def create_firmware_fields():
 			"description": "Заповнено — крок прошиває плату цією прошивкою; версія береться з останнього випуску",
 		},
 		{
+			"dt": "BOM Operation",
+			"fieldname": "firmware_version",
+			"fieldtype": "Link",
+			"options": "Firmware Version",
+			"label": "Версія прошивки",
+			"insert_after": "firmware",
+			"depends_on": "firmware",
+			"description": "Порожньо — береться остання випущена версія. Заповнено — саме цю версію буде прошито",
+		},
+		{
 			"dt": "Serial Number Template",
 			"fieldname": "board_serial_prefix",
 			"fieldtype": "Data",

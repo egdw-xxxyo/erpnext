@@ -18519,3 +18519,5 @@ Imported versions become Released at once. Untick to review each one as a Draft 
 "Per-product metadata (the firmware last flashed, and anything added later)","Метадані товару (остання прошита прошивка та все, що додасться пізніше)"
 Source Status,Статус у репозиторії
 Status of the release in the repository: Release or Pre-release,Статус релізу в репозиторії: Release або Pre-release
+Row {0}: version {1} does not belong to firmware {2},Рядок {0}: версія {1} не належить прошивці {2}
+Row {0}: version {1} is not released,Рядок {0}: версію {1} не випущено

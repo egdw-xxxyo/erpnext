@@ -37,14 +37,23 @@ ROLES = ("Manufacturing User", "Manufacturing Manager", "System Manager")
 
 def bom_firmware(bom_no, operation, sequence_id=None):
 	"""The firmware a BOM operation flashes, if it is a flashing step."""
+	return (bom_flash_step(bom_no, operation, sequence_id) or {}).get("firmware")
+
+
+def bom_flash_step(bom_no, operation, sequence_id=None):
+	"""The firmware and pinned version of a BOM operation, if it is a flashing step."""
 	if not bom_no or not operation:
 		return None
 	filters = {"parent": bom_no, "parenttype": "BOM", "operation": operation}
+	fields = ["firmware", "firmware_version"]
 	if sequence_id:
-		exact = frappe.db.get_value("BOM Operation", {**filters, "sequence_id": sequence_id}, "firmware")
-		if exact:
+		exact = frappe.db.get_value(
+			"BOM Operation", {**filters, "sequence_id": sequence_id}, fields, as_dict=True
+		)
+		if exact and exact.firmware:
 			return exact
-	return frappe.db.get_value("BOM Operation", filters, "firmware") or None
+	row = frappe.db.get_value("BOM Operation", filters, fields, as_dict=True)
+	return row if row and row.firmware else None
 
 
 def stamp_job_card(doc, method=None):
@@ -53,16 +62,21 @@ def stamp_job_card(doc, method=None):
 	Later releases do not change a card that already exists; withdrawing the frozen version
 	does (see `_usable_version`).
 	"""
+	step = bom_flash_step(doc.bom_no, doc.operation, doc.get("sequence_id")) or {}
 	if doc.get("firmware"):
 		firmware = doc.firmware
 	else:
-		firmware = bom_firmware(doc.bom_no, doc.operation, doc.get("sequence_id"))
+		firmware = step.get("firmware")
 		if not firmware:
 			return
 		doc.firmware = firmware
 
 	if not doc.get("firmware_version"):
-		doc.firmware_version = latest_released(firmware)
+		pinned = step.get("firmware_version")
+		if pinned and frappe.db.get_value("Firmware Version", pinned, "status") == "Released":
+			doc.firmware_version = pinned
+		else:
+			doc.firmware_version = latest_released(firmware)
 
 
 def validate_bom_firmware(doc, method=None):
@@ -73,6 +87,21 @@ def validate_bom_firmware(doc, method=None):
 			continue
 		if frappe.db.get_value("Firmware", firmware, "disabled"):
 			frappe.throw(_("Row {0}: firmware {1} is disabled").format(row.idx, frappe.bold(firmware)))
+		version = row.get("firmware_version")
+		if not version:
+			continue
+		owner, status = frappe.db.get_value("Firmware Version", version, ["firmware", "status"]) or (
+			None,
+			None,
+		)
+		if owner != firmware:
+			frappe.throw(
+				_("Row {0}: version {1} does not belong to firmware {2}").format(
+					row.idx, frappe.bold(version), frappe.bold(firmware)
+				)
+			)
+		if status != "Released":
+			frappe.throw(_("Row {0}: version {1} is not released").format(row.idx, frappe.bold(version)))
 
 
 # --- helpers -------------------------------------------------------------------------------
