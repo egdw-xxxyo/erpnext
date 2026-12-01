@@ -19,6 +19,7 @@ class FlashAttempt(Document):
 		image_sha256: DF.Data | None
 		input_values: DF.Code | None
 		job_card: DF.Link | None
+		keep_params: DF.Check
 		serial_no: DF.Data | None
 		started_on: DF.Datetime | None
 		status: DF.Literal["In Progress", "Done", "Failed", "Released"]

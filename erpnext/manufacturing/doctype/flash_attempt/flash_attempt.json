@@ -16,6 +16,7 @@
   "firmware_version",
   "image_sha256",
   "input_values",
+  "keep_params",
   "result_section",
   "started_on",
   "finished_on",
@@ -102,6 +103,13 @@
    "options": "JSON",
    "label": "Input Values",
    "read_only": 1
+  },
+  {
+   "fieldname": "keep_params",
+   "fieldtype": "Check",
+   "label": "Keep Board Parameters",
+   "read_only": 1,
+   "description": "Only the firmware was written; the serial and other parameters stayed as the board had them"
   },
   {
    "fieldname": "result_section",

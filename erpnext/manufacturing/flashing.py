@@ -137,9 +137,12 @@ def _setup(firmware):
 	return doc, doc.config()
 
 
-def _start_attempt(doc, config, version, values, workplace, job_card=None, serial_no=None):
+def _start_attempt(
+	doc, config, version, values, workplace, job_card=None, serial_no=None, keep_params=False
+):
 	"""Open a Flash Attempt after proving the values can be turned into records."""
-	flash_config.build_writes(config, values)
+	if not keep_params:
+		flash_config.build_writes(config, values)
 	attempt = frappe.get_doc(
 		{
 			"doctype": "Flash Attempt",
@@ -152,6 +155,7 @@ def _start_attempt(doc, config, version, values, workplace, job_card=None, seria
 			"firmware": doc.name,
 			"firmware_version": version,
 			"input_values": json.dumps(values, ensure_ascii=False),
+			"keep_params": 1 if keep_params else 0,
 			"image_sha256": frappe.db.get_value("Firmware Version", version, "sha256"),
 			"started_on": now_datetime(),
 		}
@@ -431,12 +435,13 @@ def next_board(workplace=None, item_code=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def start_simple(firmware, firmware_version=None, inputs=None, workplace=None):
+def start_simple(firmware, firmware_version=None, inputs=None, workplace=None, override=1):
 	"""Flash a chosen firmware without a work order or Job Card.
 
 	`inputs` are the values of the firmware's input fields. A firmware with no serial input, or
 	one left empty, goes on alone and the board keeps whatever it already has. Nothing is recorded
-	on a `Serial No`.
+	on a `Serial No`. With `override` off only the firmware is written: the inputs are ignored and
+	the board keeps its serial and every other parameter.
 	"""
 	_check_roles()
 	_assert_workplace(workplace)
@@ -454,10 +459,14 @@ def start_simple(firmware, firmware_version=None, inputs=None, workplace=None):
 	) != frappe._dict(firmware=firmware, status="Released"):
 		frappe.throw(_("Choose a released version of {0}").format(frappe.bold(firmware)))
 
-	supplied = json.loads(inputs) if isinstance(inputs, str) and inputs else (inputs or {})
-	values = flash_config.validate_values(doc.inputs, supplied)
+	keep_params = not frappe.utils.cint(override)
+	if keep_params:
+		values = {}
+	else:
+		supplied = json.loads(inputs) if isinstance(inputs, str) and inputs else (inputs or {})
+		values = flash_config.validate_values(doc.inputs, supplied)
 
-	attempt = _start_attempt(doc, config, version, values, workplace)
+	attempt = _start_attempt(doc, config, version, values, workplace, keep_params=keep_params)
 	frappe.db.commit()
 	return {**_payload(attempt), "resumed": False}
 
@@ -474,7 +483,11 @@ def get_image(attempt):
 	if uf2.sha256(data) != attempt.image_sha256:
 		frappe.throw(_("Firmware file of {0} changed after release").format(attempt.firmware_version))
 
-	writes = flash_config.build_writes(config, json.loads(attempt.input_values or "{}"))
+	writes = (
+		[]
+		if attempt.keep_params
+		else flash_config.build_writes(config, json.loads(attempt.input_values or "{}"))
+	)
 	board = attempt.board_serial or attempt.serial_no
 	image = uf2.build_image(data, writes, config["family_id"])
 	frappe.response["type"] = "download"

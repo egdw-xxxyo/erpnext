@@ -18521,3 +18521,6 @@ Source Status,Статус у репозиторії
 Status of the release in the repository: Release or Pre-release,Статус релізу в репозиторії: Release або Pre-release
 Row {0}: version {1} does not belong to firmware {2},Рядок {0}: версія {1} не належить прошивці {2}
 Row {0}: version {1} is not released,Рядок {0}: версію {1} не випущено
+Override parameters,Перезаписати параметри
+Keep Board Parameters,Залишити параметри плати
+Only the firmware was written; the serial and other parameters stayed as the board had them,Записано лише прошивку; серійний номер та інші параметри лишились такими, як були на платі

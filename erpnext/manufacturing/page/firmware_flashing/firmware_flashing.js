@@ -591,6 +591,10 @@ class FirmwareFlashing {
 								<div><label class="control-label">${__("Version")}</label>
 									<select class="form-control sf-version"></select></div>
 								<span class="sf-inputs" style="display:contents;"></span>
+								<label class="checkbox" style="margin:0 8px 8px;">
+									<input type="checkbox" class="sf-override" checked>
+									<span class="label-area">${__("Override parameters")}</span>
+								</label>
 								<button class="btn btn-primary btn-simple">
 									<i class="fa fa-microchip"></i> ${__("Flash")}
 								</button>
@@ -642,7 +646,12 @@ class FirmwareFlashing {
 					}">${label}</label>${control}</div>`
 				);
 			});
+			$inputs.find("[data-key]").prop("disabled", !$box.find(".sf-override").prop("checked"));
 		};
+		const $override = $box.find(".sf-override");
+		$override.on("change", () => {
+			$inputs.find("[data-key]").prop("disabled", !$override.prop("checked"));
+		});
 		const saved = localStorage.getItem("firmware_flashing_firmware");
 		if (saved && firmwares.some((f) => f.firmware === saved)) $firmware.val(saved);
 		fill();
@@ -655,14 +664,20 @@ class FirmwareFlashing {
 			$inputs.find("[data-key]").each((_i, el) => {
 				values[el.dataset.key] = $(el).val();
 			});
-			this.start_simple($firmware.val(), $version.val(), values);
+			this.start_simple($firmware.val(), $version.val(), values, $override.prop("checked"));
 		});
 	}
 
-	start_simple(firmware, firmware_version, inputs) {
+	start_simple(firmware, firmware_version, inputs, override = true) {
 		frappe.call({
 			method: FLASH_API + ".start_simple",
-			args: { firmware, firmware_version, inputs: JSON.stringify(inputs), workplace: this.workplace || null },
+			args: {
+				firmware,
+				firmware_version,
+				inputs: JSON.stringify(inputs),
+				workplace: this.workplace || null,
+				override: override ? 1 : 0,
+			},
 			freeze: true,
 			callback: (r) => {
 				this.current = r.message;
