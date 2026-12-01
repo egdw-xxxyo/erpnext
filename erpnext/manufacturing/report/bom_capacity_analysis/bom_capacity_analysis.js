@@ -1,3 +1,20 @@
+const MIN_TABLE_HEIGHT = 240;
+const FOOTER_SPACE = 96;
+
+const fit_table = (datatable) => {
+	const scrollable = datatable?.wrapper?.querySelector(".dt-scrollable");
+	const main = scrollable?.closest(".main-section");
+	if (!main) return;
+	const top = scrollable.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+	const content = scrollable.scrollHeight;
+	scrollable.style.height = `${Math.max(
+		Math.min(content, main.clientHeight - top - FOOTER_SPACE),
+		Math.min(content, MIN_TABLE_HEIGHT)
+	)}px`;
+};
+
+const fit_table_later = (datatable) => requestAnimationFrame(() => fit_table(datatable));
+
 frappe.query_reports["BOM Capacity Analysis"] = {
 	tree: true,
 	initial_depth: 99,
@@ -69,7 +86,14 @@ frappe.query_reports["BOM Capacity Analysis"] = {
 	],
 	onload(report) {
 		report.$report_message.removeClass("text-muted small");
+		$(window)
+			.off("resize.bom_capacity")
+			.on(
+				"resize.bom_capacity",
+				frappe.utils.debounce(() => fit_table_later(report.datatable), 150)
+			);
 	},
+	after_datatable_render: fit_table_later,
 	formatter(value, row, column, data, default_formatter) {
 		const formatted = default_formatter(value, row, column, data);
 		if (
