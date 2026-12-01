@@ -5,21 +5,42 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
+  "target_type",
   "firmware",
+  "app",
   "asset_pattern",
   "version_regex"
  ],
  "fields": [
+  {
+   "fieldname": "target_type",
+   "fieldtype": "Select",
+   "label": "Target",
+   "options": "Firmware\nMobile App",
+   "default": "Firmware",
+   "in_list_view": 1
+  },
   {
    "fieldname": "firmware",
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Firmware",
    "options": "Firmware",
-   "reqd": 1
+   "depends_on": "eval:doc.target_type=='Firmware'",
+   "mandatory_depends_on": "eval:doc.target_type=='Firmware'"
   },
   {
-   "description": "Shell-style pattern for the release file, e.g. *_gc9a01.uf2",
+   "fieldname": "app",
+   "fieldtype": "Data",
+   "label": "App",
+   "default": "kalheon-android",
+   "in_list_view": 1,
+   "depends_on": "eval:doc.target_type=='Mobile App'",
+   "mandatory_depends_on": "eval:doc.target_type=='Mobile App'",
+   "description": "Mobile app key; its newest stable release is mirrored onto this site"
+  },
+  {
+   "description": "Shell-style pattern for the release file, e.g. *_gc9a01.uf2 or *.apk",
    "fieldname": "asset_pattern",
    "fieldtype": "Data",
    "in_list_view": 1,

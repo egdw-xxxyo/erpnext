@@ -260,8 +260,8 @@
    "collapsible": 1,
    "indent": 0,
    "keep_closed": 0,
-   "label": "Flashing Profile",
-   "link_to": "Flashing Profile",
+   "label": "Flash Attempt",
+   "link_to": "Flash Attempt",
    "link_type": "DocType",
    "show_arrow": 0,
    "type": "Link"
@@ -271,8 +271,8 @@
    "collapsible": 1,
    "indent": 0,
    "keep_closed": 0,
-   "label": "Flash Attempt",
-   "link_to": "Flash Attempt",
+   "label": "Firmware Source",
+   "link_to": "Firmware Source",
    "link_type": "DocType",
    "show_arrow": 0,
    "type": "Link"

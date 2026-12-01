@@ -9,14 +9,13 @@
   "enabled",
   "repository_url",
   "include_prereleases",
+  "auto_release",
   "src_col",
   "token",
   "last_synced_on",
   "last_error",
   "assets_section",
-  "assets",
-  "mobile_section",
-  "mobile_apk_pattern"
+  "assets"
  ],
  "fields": [
   {
@@ -47,6 +46,13 @@
    "fieldname": "include_prereleases",
    "fieldtype": "Check",
    "label": "Include Pre-releases"
+  },
+  {
+   "fieldname": "auto_release",
+   "fieldtype": "Check",
+   "label": "Release Imported Versions",
+   "default": "1",
+   "description": "Imported versions become Released at once. Untick to review each one as a Draft first"
   },
   {
    "fieldname": "src_col",
@@ -80,17 +86,6 @@
    "fieldtype": "Table",
    "label": "Firmwares",
    "options": "Firmware Source Asset"
-  },
-  {
-   "fieldname": "mobile_section",
-   "fieldtype": "Section Break",
-   "label": "Mobile App"
-  },
-  {
-   "fieldname": "mobile_apk_pattern",
-   "fieldtype": "Data",
-   "label": "APK File Pattern",
-   "description": "Set when this repository also publishes the Android app, e.g. *.apk. The newest stable release's APK is mirrored onto this site (see Mobile App Settings)"
   }
  ],
  "index_web_pages_for_search": 1,

@@ -18,6 +18,7 @@ from frappe.model.document import Document
 from frappe.utils import get_datetime, now_datetime
 from frappe.utils.file_manager import save_file
 
+from erpnext.devices import release_client
 from erpnext.devices.app_version import _version_tuple
 
 log = logging.getLogger(__name__)
@@ -47,7 +48,7 @@ def latest_release(app=DEFAULT_APP):
 	return max(rows, key=lambda r: _version_tuple(r.version))
 
 
-def mirror_apk(source, releases):
+def mirror_apk(source, releases, row):
 	"""Mirror the newest stable release's APK into a Mobile App Release.
 
 	Called by `Firmware Source.sync` (hourly, or from the buttons) with the releases it already
@@ -62,21 +63,22 @@ def mirror_apk(source, releases):
 		if not version:
 			return _fail(_("Latest GitHub release has no tag"))
 
-		name = f"{DEFAULT_APP}-{version}"
+		app = row.app or DEFAULT_APP
+		name = f"{app}-{version}"
 		if frappe.db.get_value("Mobile App Release", name, "apk"):
 			_record(latest=version)
 			return None
 
-		pattern = source.mobile_apk_pattern.strip().lower()
+		pattern = row.asset_pattern.strip().lower()
 		asset = next(
 			(a for a in release.get("assets") or [] if fnmatch.fnmatch((a.get("name") or "").lower(), pattern)),
 			None,
 		)
 		if not asset:
-			return _fail(_("Release {0} has no file matching {1}").format(version, source.mobile_apk_pattern))
+			return _fail(_("Release {0} has no file matching {1}").format(version, row.asset_pattern))
 
 		content = source.download(asset)
-		doc = _upsert_release(name, version, release, asset, content)
+		doc = _upsert_release(name, app, version, release, asset, content)
 		_record(latest=doc.version)
 		log.info("mobile app release %s mirrored (%s bytes)", doc.version, doc.apk_size)
 		return None
@@ -102,12 +104,12 @@ def _published_on(value):
 	return parsed.replace(tzinfo=None) if parsed.tzinfo else parsed
 
 
-def _upsert_release(name, version, release, asset, content):
+def _upsert_release(name, app, version, release, asset, content):
 	if frappe.db.exists("Mobile App Release", name):
 		doc = frappe.get_doc("Mobile App Release", name)
 	else:
 		doc = frappe.new_doc("Mobile App Release")
-		doc.app = DEFAULT_APP
+		doc.app = app
 		doc.version = version
 	doc.tag = release.get("tag_name")
 	doc.release_notes = (release.get("body") or "")[:5000]
@@ -118,7 +120,8 @@ def _upsert_release(name, version, release, asset, content):
 
 	# Public on purpose: the device downloads the APK before it has any session with the
 	# file, and the installer follows redirects a login page would break.
-	file_doc = save_file(asset["name"], content, doc.doctype, doc.name, is_private=0)
+	with release_client.unlimited_file_size():
+		file_doc = save_file(asset["name"], content, doc.doctype, doc.name, is_private=0)
 	doc.db_set("apk", file_doc.file_url, update_modified=False)
 	doc.db_set("apk_size", len(content), update_modified=False)
 	doc.reload()

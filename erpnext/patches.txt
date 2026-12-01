@@ -580,3 +580,8 @@ erpnext.patches.v16_0.rename_import_center_page
 erpnext.patches.v16_0.simplify_sick_leave_case_status
 erpnext.patches.v16_0.sync_technical_document_revision_status
 erpnext.patches.v16_0.move_mobile_app_repo_to_firmware_source
+erpnext.patches.v16_0.fix_rp2040_serial_offset
+erpnext.patches.v16_0.move_apk_pattern_into_firmware_source_table
+erpnext.patches.v16_0.move_flashing_profiles_into_firmware
+erpnext.patches.v16_0.map_firmware_version_attribute
+erpnext.patches.v16_0.release_imported_firmware_versions

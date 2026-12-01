@@ -47,7 +47,7 @@
    "fieldtype": "Link",
    "label": "Release Source",
    "options": "Firmware Source",
-   "description": "Repository the Android app is published to (set an APK File Pattern on it). It is checked once an hour together with the firmware releases"
+   "description": "Repository the Android app is published to (add a Mobile App row to its Firmwares table). It is checked once an hour together with the firmware releases"
   },
   {
    "fieldname": "version_section",

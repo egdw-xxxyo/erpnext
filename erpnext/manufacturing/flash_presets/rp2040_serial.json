@@ -1,0 +1,49 @@
+{
+ "title": "RP2040 UF2 + serial record in the last sector",
+ "target": {
+  "family_id": "0xE48BFF56",
+  "flash_base": "0x10000000",
+  "flash_size": "0x200000"
+ },
+ "inputs": [
+  {
+   "key": "serial",
+   "label": "Board Serial",
+   "input_type": "Text",
+   "required": 1,
+   "max_length": 12,
+   "uppercase": 1,
+   "regex": "[A-Z0-9][A-Z0-9 .\\-:/_+]*",
+   "identifier": 1,
+   "from_work_order": 1,
+   "description": "Written into the board; the firmware shows it as SN <serial>"
+  }
+ ],
+ "writes": [
+  {
+   "name": "Serial record",
+   "from_end": "0x1000",
+   "magic": "TTSN",
+   "fields": [
+    {
+     "encoding": "ascii",
+     "value": "{serial}",
+     "terminator": "nul"
+    }
+   ]
+  }
+ ],
+ "verify": {
+  "mode": "Operator",
+  "pattern": "SN {serial}",
+  "baud": 115200,
+  "timeout": 20
+ },
+ "instructions": "<ol><li>Hold BOOT.</li><li>Plug in USB (or press RESET), release BOOT.</li><li>The RPI-RP2 drive appears.</li><li>Press Flash over USB.</li></ol>",
+ "attributes": [
+  {
+   "attribute": "Прошивка",
+   "value": "{firmware} {version}"
+  }
+ ]
+}

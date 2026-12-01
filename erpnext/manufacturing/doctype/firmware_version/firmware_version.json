@@ -10,7 +10,6 @@
   "status",
   "fv_col",
   "released_on",
-  "attribute_value",
   "file_section",
   "file",
   "file_col",
@@ -21,7 +20,8 @@
   "release_notes",
   "source_section",
   "source",
-  "source_tag"
+  "source_tag",
+  "source_status"
  ],
  "fields": [
   {
@@ -63,23 +63,16 @@
    "in_list_view": 1
   },
   {
-   "fieldname": "attribute_value",
-   "fieldtype": "Link",
-   "label": "Serial Attribute Value",
-   "options": "Additional Attribute Value",
-   "read_only": 1
-  },
-  {
    "fieldname": "file_section",
    "fieldtype": "Section Break",
-   "label": "Image"
+   "label": "Firmware Image"
   },
   {
    "fieldname": "file",
    "fieldtype": "Attach",
-   "label": "UF2 File",
+   "label": "Firmware File",
    "reqd": 1,
-   "description": "Built firmware (.uf2). Locked once released"
+   "description": "Built firmware image. Locked once released"
   },
   {
    "fieldname": "file_col",
@@ -100,7 +93,7 @@
   {
    "fieldname": "block_count",
    "fieldtype": "Int",
-   "label": "UF2 Blocks",
+   "label": "Image Blocks",
    "read_only": 1
   },
   {
@@ -131,6 +124,14 @@
    "label": "Release Tag",
    "read_only": 1,
    "search_index": 1
+  },
+  {
+   "fieldname": "source_status",
+   "fieldtype": "Data",
+   "label": "Source Status",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Status of the release in the repository: Release or Pre-release"
   }
  ],
  "index_web_pages_for_search": 1,

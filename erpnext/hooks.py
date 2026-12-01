@@ -98,7 +98,7 @@ doctype_js = {
 	"User": "public/js/custom/user_company_access_button.js",
 	"Address": "public/js/address.js",
 	"Job Card": "public/js/custom/job_card.js",
-	"BOM": "public/js/custom/bom_capacity.js",
+	"BOM": ["public/js/custom/bom_capacity.js", "public/js/custom/bom_firmware.js"],
 	"Item": "public/js/custom/bom_capacity.js",
 	"Communication": "public/js/communication.js",
 	"Event": "public/js/event.js",

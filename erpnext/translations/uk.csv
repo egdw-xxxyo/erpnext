@@ -18428,6 +18428,102 @@ Qty Consumed Per Unit,Витрата на одиницю
 Sourced by Supplier,Забезпечує постачальник
 Include Item In Manufacturing,Враховувати у виробництві
 Is Sub Assembly Item,Є підзбіркою
+Without a work order,Без наряду на роботу
+empty: keep the board's own,порожньо: залишити власний номер плати
+Flash,Прошити
+No firmware has a released version,Немає прошивки з випущеною версією
+No serial is written: the board keeps its own,Номер не записується: плата залишає свій
+Board is flashed,Плата прошита
+Choose a released version of {0},Виберіть випущену версію {0}
+Firmware {0} is disabled,Прошивку {0} вимкнено
+"This flash writes no serial, so there is nothing to read back from the console","Це прошивання не записує номер, тож у консолі нічого перевіряти"
+Repository the Android app is published to (add a Mobile App row to its Firmwares table). It is checked once an hour together with the firmware releases,"Репозиторій, у який публікується Android-застосунок (додайте рядок «Мобільний застосунок» у таблицю прошивок). Перевіряється раз на годину разом із релізами прошивок"
+App,Застосунок
+Mobile app key; its newest stable release is mirrored onto this site,Ключ мобільного застосунку; його найновіший стабільний реліз копіюється на цей сайт
+"Shell-style pattern for the release file, e.g. *_gc9a01.uf2 or *.apk","Шаблон назви файлу релізу, напр. *_gc9a01.uf2 або *.apk"
+Check Files,Перевірити файли
+Reading releases…,Читання релізів…
+Files in the latest releases,Файли в останніх релізах
+Release,Реліз
+Picked For,Для чого вибрано
+Stable,Стабільний
+Pre-release,Пре-реліз
+Firmware Image,Образ прошивки
+Firmware File,Файл прошивки
+Built firmware image. Locked once released,Зібраний образ прошивки. Після випуску блокується
+Image Blocks,Блоків образу
+Attach the firmware file first,Спочатку прикріпіть файл прошивки
+Firmware Input,Поле вводу прошивки
+Values the operator enters when flashing; the flash configuration turns them into what is written to the board,"Значення, які оператор вводить під час прошивання; конфігурація прошивання перетворює їх на те, що записується в плату"
+Flash Configuration,Конфігурація прошивання
+"Chip family, extra records written beside the firmware, verification and operator instructions. Use Load Preset for a starting point","Сімейство чипа, додаткові записи поруч із прошивкою, перевірка та інструкція оператору. «Завантажити пресет» дає відправну точку"
+Lowercase name used as {key} in the flash configuration,"Назва малими літерами, що використовується як {key} у конфігурації прошивання"
+Choices,Варіанти
+One choice per line,Один варіант на рядок
+Max Length,Макс. довжина
+Allowed Pattern,Дозволений шаблон
+Regular expression the whole value must match,"Регулярний вираз, якому має відповідати все значення"
+Uppercase,Великі літери
+Names the Board,Називає плату
+Shown as the board's name on the flashing page and in the file name,Показується як назва плати на сторінці прошивання та в назві файлу
+From Work Order,З наряду на роботу
+Filled automatically from the unit's board serial when flashing from the queue,Заповнюється автоматично серійним номером плати одиниці при прошиванні з черги
+Hint,Підказка
+Choice,Вибір
+Input Values,Введені значення
+Load Preset,Завантажити пресет
+Preset,Пресет
+Load,Завантажити
+Preset loaded. Save to keep it,"Пресет завантажено. Збережіть, щоб залишити"
+Test Mapping,Перевірити відображення
+Show Bytes,Показати байти
+Written to the board,Записується в плату
+Nothing is written beside the firmware,Крім прошивки нічого не записується
+Save the firmware first: the test uses the saved configuration,Спочатку збережіть прошивку: перевірка використовує збережену конфігурацію
+Unknown preset {0},Невідомий пресет {0}
+Flash configuration is not valid JSON: {0},Конфігурація прошивання не є коректним JSON: {0}
+Flash configuration must be a JSON object,Конфігурація прошивання має бути JSON-об'єктом
+"{0} must be a number, got {1}","{0} має бути числом, а не {1}"
+{0}: from_end needs target.flash_size,{0}: для from_end потрібен target.flash_size
+{0}: give offset or from_end,{0}: вкажіть offset або from_end
+{0}: encoding must be one of {1},{0}: encoding має бути одним із {1}
+{0}: every field needs a value template,{0}: кожне поле потребує шаблону значення
+Write {0},Запис {0}
+verify.mode must be Console or Operator,verify.mode має бути Console або Operator
+verify.pattern is required for console verification,Для перевірки через консоль потрібен verify.pattern
+"Input key {0} must be lowercase letters, digits and _, starting with a letter","Ключ поля {0} має складатися з малих літер, цифр і _ та починатися з літери"
+Input key {0} is used twice,Ключ поля {0} використано двічі
+Input {0}: invalid regex: {1},Поле {0}: некоректний регулярний вираз: {1}
+{0}: at most {1} characters,{0}: щонайбільше {1} символів
+{0}: {1} has characters that cannot be written,"{0}: у значенні {1} є символи, які не можна записати"
+{0}: choose one of {1},{0}: виберіть одне з {1}
+Input {0} has no value,Поле {0} не має значення
+{0} contains characters outside ASCII,{0} містить символи поза ASCII
+{0} is longer than {1} bytes,{0} довше за {1} байт
+{0} is not a hex string,{0} не є hex-рядком
+{0} does not fit {1},{0} не вміщується в {1}
+The flash configuration uses inputs that do not exist: {0},"Конфігурація прошивання використовує поля, яких немає: {0}"
+Firmware {0} has no flash configuration,Для прошивки {0} не задано конфігурацію прошивання
+Configure flashing on the Firmware first,Спочатку налаштуйте прошивання в самій прошивці
+This flash has nothing to read back from the console,У цього прошивання немає чого перевіряти в консолі
+"The firmware reaches 0x{0}, overlapping the record at 0x{1}",Прошивка сягає 0x{0} і перекриває запис за адресою 0x{1}
+Firmware Attribute,Атрибут прошивки
+"Written onto the produced unit (its Serial No) when a board from the queue is flashed. Add any attribute: firmware version, hardware revision, variant ...","Записується на виготовлену одиницю (її Serial No) після прошивання плати з черги. Можна додати будь-який атрибут: версію прошивки, ревізію плати, варіант тощо"
+"Template: {firmware}, {version} and any input key, e.g. {firmware} {version} or {revision}. An empty result leaves the attribute untouched","Шаблон: {firmware}, {version} і будь-який ключ поля вводу, напр. {firmware} {version} або {revision}. Порожній результат не змінює атрибут"
+Input key {0} is reserved,Ключ поля {0} зарезервований
+Row {0}: the value uses inputs that do not exist: {1},"Рядок {0}: значення використовує поля, яких немає: {1}"
+Apply To,Застосувати до
+Serial No and Item,Serial No і товар
+Release Imported Versions,Випускати імпортовані версії
+Imported versions become Released at once. Untick to review each one as a Draft first,"Імпортовані версії одразу стають «Випущені». Зніміть, щоб спершу перевіряти кожну як чернетку"
+"Per-product metadata (the firmware last flashed, and anything added later)","Метадані товару (остання прошита прошивка та все, що додасться пізніше)"
+Source Status,Статус у репозиторії
+Status of the release in the repository: Release or Pre-release,Статус релізу в репозиторії: Release або Pre-release
+Row {0}: version {1} does not belong to firmware {2},Рядок {0}: версія {1} не належить прошивці {2}
+Row {0}: version {1} is not released,Рядок {0}: версію {1} не випущено
+Override parameters,Перезаписати параметри
+Keep Board Parameters,Залишити параметри плати
+Only the firmware was written; the serial and other parameters stayed as the board had them,Записано лише прошивку; серійний номер та інші параметри лишились такими, як були на платі
 Order Amount for {0},Сума до замовлення на {0}
 Order Amount (no purchase rate),Сума до замовлення (немає ціни закупівлі)
 Items Without Purchase Rate,Позицій без ціни закупівлі

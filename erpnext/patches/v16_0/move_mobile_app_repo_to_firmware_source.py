@@ -37,7 +37,7 @@ def execute():
 				"repository_url": f"https://github.com/{repo}",
 				"include_prereleases": 0,
 				"token": token,
-				"mobile_apk_pattern": "*.apk",
+				"assets": [{"target_type": "Mobile App", "app": "kalheon-android", "asset_pattern": "*.apk"}],
 			}
 		).insert(ignore_permissions=True)
 	frappe.db.set_single_value("Mobile App Settings", "release_source", SOURCE)

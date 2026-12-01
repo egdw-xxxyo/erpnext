@@ -2,6 +2,9 @@
 firmware versions and the mobile app APK. GitHub and Gitea (self-hosted) are supported."""
 
 import re
+import sys
+from contextlib import contextmanager
+from unittest.mock import patch
 from urllib.parse import urlparse
 
 import frappe
@@ -60,3 +63,15 @@ def download_asset(url, token, asset):
 	resp = requests.get(target, headers=_headers(token, github, download=True), timeout=TIMEOUT)
 	resp.raise_for_status()
 	return resp.content
+
+
+@contextmanager
+def unlimited_file_size():
+	"""Store a release file the site itself fetched.
+
+	The upload limit in System Settings exists for what users send in; an APK mirrored from our own
+	repository is routinely larger and would otherwise be refused ("File size exceeded the maximum
+	allowed size"). Both `save_file` and `File.insert` look the limit up at call time.
+	"""
+	with patch("frappe.core.api.file.get_max_file_size", lambda: sys.maxsize):
+		yield
