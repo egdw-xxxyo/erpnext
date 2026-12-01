@@ -329,11 +329,16 @@ def analyse(bom, warehouse=None, reserves=0, include_rejected=0, nested=0, targe
 def item_stock(item_code, company, warehouse=None, reserves=0, include_rejected=0):
 	frappe.has_permission("Item", "read", item_code, throw=True)
 	rows = _stock_rows([item_code], company, cint(include_rejected))
-	item = frappe.db.get_value("Item", item_code, ["item_name", "stock_uom"], as_dict=True)
+	purchase = [*_ordered_rows([item_code], company), *_draft_purchase_rows([item_code], company)]
+	item = frappe.db.get_value(
+		"Item", item_code, ["item_name", "stock_uom", "last_purchase_rate"], as_dict=True
+	)
 	return {
 		"item_code": item_code,
 		"item_name": item.item_name,
 		"stock_uom": item.stock_uom,
+		"rate": flt(item.last_purchase_rate),
 		"here": _available(rows, warehouse, cint(reserves)).get(item_code, 0) if warehouse else None,
 		"total": _available(rows, None, cint(reserves)).get(item_code, 0),
+		"incoming": _incoming(purchase, warehouse).get(item_code, 0),
 	}

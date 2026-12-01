@@ -18524,3 +18524,18 @@ Row {0}: version {1} is not released,Рядок {0}: версію {1} не ви�
 Override parameters,Перезаписати параметри
 Keep Board Parameters,Залишити параметри плати
 Only the firmware was written; the serial and other parameters stayed as the board had them,Записано лише прошивку; серійний номер та інші параметри лишились такими, як були на платі
+Order Amount for {0},Сума до замовлення на {0}
+Order Amount (no purchase rate),Сума до замовлення (немає ціни закупівлі)
+Items Without Purchase Rate,Позицій без ціни закупівлі
+How Many Do We Need,Скільки потрібно
+"Balance after {0}, {1}","Залишок після {0}, {1}"
+"Order More, {0}","Замовити ще, {0}"
+Amount to Order,Сума до замовлення
+"In {0}, {1}","На складі {0}, {1}"
+"In All Warehouses, {0}","На всіх складах, {0}"
+"In Purchasing, {0}","У закупівлі, {0}"
+Entered Manually,Введено вручну
+Item Check: {0},Перевірка номенклатури: {0}
+Leave empty to take it from the BOM,"Порожньо — береться з норми на «Скільки хочемо зібрати»"
+"To Build, {0}","Дозібрати, {0}"
+BOM Summary: {0},Підсумок за нормою: {0}
