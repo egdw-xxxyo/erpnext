@@ -59,7 +59,17 @@ frappe.query_reports["BOM Capacity Analysis"] = {
 			fieldtype: "Link",
 			options: "Item",
 		},
+		{
+			fieldname: "check_qty",
+			label: __("How Many Do We Need"),
+			fieldtype: "Float",
+			depends_on: "eval: doc.check_item",
+			description: __("Leave empty to take it from the BOM"),
+		},
 	],
+	onload(report) {
+		report.$report_message.removeClass("text-muted small");
+	},
 	formatter(value, row, column, data, default_formatter) {
 		const formatted = default_formatter(value, row, column, data);
 		if (
