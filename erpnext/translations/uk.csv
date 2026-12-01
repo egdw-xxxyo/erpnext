@@ -18517,3 +18517,5 @@ Serial No and Item,Serial No і товар
 Release Imported Versions,Випускати імпортовані версії
 Imported versions become Released at once. Untick to review each one as a Draft first,"Імпортовані версії одразу стають «Випущені». Зніміть, щоб спершу перевіряти кожну як чернетку"
 "Per-product metadata (the firmware last flashed, and anything added later)","Метадані товару (остання прошита прошивка та все, що додасться пізніше)"
+Source Status,Статус у репозиторії
+Status of the release in the repository: Release or Pre-release,Статус релізу в репозиторії: Release або Pre-release

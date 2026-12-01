@@ -93,7 +93,15 @@ class FirmwareSource(Document):
 			),
 			None,
 		)
-		if not asset or frappe.db.exists("Firmware Version", {"firmware": row.firmware, "source_tag": tag}):
+		if not asset:
+			return None
+		existing = frappe.db.get_value(
+			"Firmware Version", {"firmware": row.firmware, "source_tag": tag}, "name"
+		)
+		if existing:
+			frappe.db.set_value(
+				"Firmware Version", existing, "source_status", release_status(release), update_modified=False
+			)
 			return None
 
 		version = tag
@@ -118,6 +126,7 @@ class FirmwareSource(Document):
 				"file": file_doc.file_url,
 				"source": self.name,
 				"source_tag": tag,
+				"source_status": release_status(release),
 				"release_notes": md_to_html(release.get("body") or ""),
 			}
 		).insert(ignore_permissions=True)
@@ -137,6 +146,10 @@ class FirmwareSource(Document):
 		self.db_set({"last_synced_on": now_datetime(), "last_error": message}, update_modified=False)
 		frappe.db.commit()
 		return {"created": created, "error": message}
+
+
+def release_status(release):
+	return "Pre-release" if release.get("prerelease") else "Release"
 
 
 def match_asset(release, row):

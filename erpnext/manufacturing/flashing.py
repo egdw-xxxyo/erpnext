@@ -276,13 +276,18 @@ def _flashable_firmwares():
 	versions = frappe.get_all(
 		"Firmware Version",
 		filters={"status": "Released"},
-		fields=["name", "firmware", "version", "released_on"],
+		fields=["name", "firmware", "version", "released_on", "source_status"],
 		order_by="released_on desc, creation desc",
 	)
 	by_firmware = {}
 	for row in versions:
 		by_firmware.setdefault(row.firmware, []).append(
-			{"name": row.name, "version": row.version, "released_on": str(row.released_on or "")}
+			{
+				"name": row.name,
+				"version": row.version,
+				"released_on": str(row.released_on or ""),
+				"source_status": row.source_status or "",
+			}
 		)
 	return [
 		{

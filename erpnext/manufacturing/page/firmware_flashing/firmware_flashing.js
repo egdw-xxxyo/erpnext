@@ -609,7 +609,10 @@ class FirmwareFlashing {
 			const row = firmwares.find((f) => f.firmware === $firmware.val()) || {};
 			$version.empty();
 			(row.versions || []).forEach((v) =>
-				$version.append($("<option></option>").val(v.name).text(v.version))
+				$version.append($("<option></option>")
+						.val(v.name)
+						.text(v.source_status ? `${v.version} (${__(v.source_status)})` : v.version)
+				)
 			);
 			$inputs.empty();
 			(row.inputs || []).forEach((input) => {

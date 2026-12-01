@@ -21,6 +21,7 @@ class FirmwareVersion(Document):
 		released_on: DF.Datetime | None
 		sha256: DF.Data | None
 		source: DF.Link | None
+		source_status: DF.Data | None
 		source_tag: DF.Data | None
 		status: DF.Literal["Draft", "Released", "Withdrawn"]
 		version: DF.Data
