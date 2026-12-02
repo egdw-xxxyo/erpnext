@@ -780,6 +780,11 @@ def purge_empty_threads():
 	for thread in threads:
 		if frappe.db.exists("Chat Message", {"thread": thread}):
 			continue
+		if frappe.db.exists("File", {"attached_to_doctype": "Chat Thread", "attached_to_name": thread}):
+			continue
+		# Rows are deleted directly: `delete_doc` queues a background job per document, and
+		# thousands of empty chats at once overflow the queue.
+		frappe.db.delete("Chat Participant", {"parenttype": "Chat Thread", "parent": thread})
 		frappe.db.delete("Chat Thread Key", {"thread": thread})
-		frappe.delete_doc("Chat Thread", thread, ignore_permissions=True, force=True, delete_permanently=True)
-		frappe.db.commit()  # nosemgrep
+		frappe.db.delete("Chat Thread", {"name": thread})
+	frappe.db.commit()  # nosemgrep
