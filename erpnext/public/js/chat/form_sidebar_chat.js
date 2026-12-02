@@ -150,8 +150,9 @@ class FormSidebarChat {
 			return;
 		}
 		if (this.ref !== ref) return;
-		if (!this.view.chats[res.name]) this.view.chats[res.name] = this.source.shape(res.thread);
-		await this.view.open(res.name);
+		const id = res.name || `draft::${this.frm.doctype}::${ref}`;
+		if (!this.view.chats[id]) this.view.chats[id] = this.source.shape(res.thread);
+		await this.view.open(id);
 		this.render_unread();
 	}
 

@@ -765,3 +765,21 @@ def auto_deep_archive():
 			deduplicate=True,
 			thread=thread,
 		)
+
+
+def purge_empty_threads():
+	"""Daily: delete Direct and Document chats nobody ever wrote in. A chat comes into being with
+	its first message, but older clients still open threads eagerly. Groups are kept: one made on
+	purpose may wait for its first message."""
+	cutoff = add_to_date(None, days=-1)
+	threads = frappe.get_all(
+		"Chat Thread",
+		filters={"thread_type": ("in", ["Direct", "Document"]), "creation": ("<", cutoff)},
+		pluck="name",
+	)
+	for thread in threads:
+		if frappe.db.exists("Chat Message", {"thread": thread}):
+			continue
+		frappe.db.delete("Chat Thread Key", {"thread": thread})
+		frappe.delete_doc("Chat Thread", thread, ignore_permissions=True, force=True, delete_permanently=True)
+		frappe.db.commit()  # nosemgrep

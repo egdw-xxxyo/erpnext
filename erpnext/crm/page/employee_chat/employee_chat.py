@@ -744,8 +744,9 @@ def create_thread(
 
 @frappe.whitelist()
 def open_document_thread(reference_doctype: str, reference_name: str):
-	"""Open (or create) the single canonical chat about a specific record. There is one
-	thread per record, readable by everyone who may read the record.
+	"""Open the single canonical chat about a specific record. There is one thread per record,
+	readable by everyone who may read the record. It is created by its first message: until
+	then `draft` is 1 and `name` is empty.
 
 	Opening does not join: the participants are the record's assignees plus whoever wrote in
 	the chat, was added or was mentioned. `thread` is the list row (same shape as
@@ -753,36 +754,82 @@ def open_document_thread(reference_doctype: str, reference_name: str):
 	if not frappe.has_permission(reference_doctype, "read", doc=reference_name):
 		frappe.throw(_("You do not have access to this document"))
 
-	from erpnext.crm.doctype.chat_thread.chat_thread import document_dedup_key
-
 	me = frappe.session.user
-	key = document_dedup_key(reference_doctype, reference_name)
-
-	existing = frappe.db.exists("Chat Thread", {"dedup_key": key})
-	if existing:
-		doc = frappe.get_doc("Chat Thread", existing)
+	doc = _find_document_thread(reference_doctype, reference_name)
+	if doc:
 		if _sync_assignees(doc):
 			doc.save(ignore_permissions=True)
-	else:
-		card = _document_card(reference_doctype, reference_name)
-		doc = frappe.new_doc("Chat Thread")
-		doc.thread_type = "Document"
-		doc.is_secret = 0
-		doc.reference_doctype = reference_doctype
-		doc.reference_name = reference_name
-		doc.reference_label = (card or {}).get("title") or reference_name
-		_sync_assignees(doc)
-		doc.insert(ignore_permissions=True)
+		mine = next((p for p in doc.participants if p.user == me), None)
+		row = frappe.get_all("Chat Thread", filters={"name": doc.name}, fields=_THREAD_FIELDS)[0]
+		_thread_row(row, me, mine.last_read_on if mine else None, 1 if _may_purge() else 0)
+		return {
+			"name": doc.name,
+			"existing": True,
+			"draft": 0,
+			"is_member": 1 if mine else 0,
+			"thread": row,
+		}
 
-	mine = next((p for p in doc.participants if p.user == me), None)
-	row = frappe.get_all("Chat Thread", filters={"name": doc.name}, fields=_THREAD_FIELDS)[0]
-	_thread_row(row, me, mine.last_read_on if mine else None, 1 if _may_purge() else 0)
-	return {
-		"name": doc.name,
-		"existing": bool(existing),
-		"is_member": 1 if mine else 0,
-		"thread": row,
-	}
+	# Nothing is stored until the first message: a chat nobody wrote in is not a chat.
+	draft = _new_document_thread(reference_doctype, reference_name)
+	row = dict.fromkeys(_THREAD_FIELDS)
+	row.update(
+		{
+			"thread_type": "Document",
+			"is_secret": 0,
+			"reference_doctype": reference_doctype,
+			"reference_name": reference_name,
+			"reference_label": draft.reference_label,
+			"is_archived": 0,
+			"reference_removed": 0,
+			"disable_archive": 0,
+			"disable_deep_archive": 0,
+			"is_deep_archived": 0,
+		}
+	)
+	_thread_row(row, me, None, 0)
+	return {"name": None, "existing": False, "draft": 1, "is_member": 0, "thread": row}
+
+
+def _find_document_thread(reference_doctype, reference_name):
+	from erpnext.crm.doctype.chat_thread.chat_thread import document_dedup_key
+
+	existing = frappe.db.exists(
+		"Chat Thread", {"dedup_key": document_dedup_key(reference_doctype, reference_name)}
+	)
+	return frappe.get_doc("Chat Thread", existing) if existing else None
+
+
+def _new_document_thread(reference_doctype, reference_name):
+	"""The unsaved Document thread of a record."""
+	card = _document_card(reference_doctype, reference_name)
+	doc = frappe.new_doc("Chat Thread")
+	doc.thread_type = "Document"
+	doc.is_secret = 0
+	doc.reference_doctype = reference_doctype
+	doc.reference_name = reference_name
+	doc.reference_label = (card or {}).get("title") or reference_name
+	_sync_assignees(doc)
+	return doc
+
+
+def _document_thread_for_message(reference_doctype, reference_name):
+	"""The record's chat, created now: the first message is what brings it into being."""
+	if not reference_doctype or not reference_name:
+		frappe.throw(_("Nothing to send"))
+	if not frappe.has_permission(reference_doctype, "read", doc=reference_name):
+		frappe.throw(_("You do not have access to this document"))
+	doc = _find_document_thread(reference_doctype, reference_name)
+	if doc:
+		return doc
+	doc = _new_document_thread(reference_doctype, reference_name)
+	try:
+		doc.insert(ignore_permissions=True)
+	except (frappe.DuplicateEntryError, frappe.UniqueValidationError):
+		# Two people sent the first message at once: the other one's thread wins.
+		frappe.db.rollback()
+		doc = _find_document_thread(reference_doctype, reference_name)
+	return doc
 
 
 # ---------------------------------------------------------------------------
@@ -868,7 +915,7 @@ def search_messages(thread: str, txt: str, limit: int = 100):
 
 @frappe.whitelist()
 def send_message(
-	thread: str,
+	thread: str | None = None,
 	message: str | None = None,
 	content_type: str = "text",
 	attach: str | None = None,
@@ -878,6 +925,8 @@ def send_message(
 	enc_iv: str | None = None,
 	extra_files: str | list | None = None,
 	entities: str | list | None = None,
+	reference_doctype: str | None = None,
+	reference_name: str | None = None,
 ):
 	"""Insert a message, update the thread's last-message metadata, and push it to every
 	participant's private room.
@@ -890,7 +939,11 @@ def send_message(
 	`entities` are document links over the text. A link to a person is a mention: they are
 	notified, and in a Document thread they join the chat. Writing in a Document thread joins
 	the sender too."""
-	doc = _require_writable(_require_read_thread(thread))
+	if thread:
+		doc = _require_writable(_require_read_thread(thread))
+	else:
+		doc = _require_writable(_document_thread_for_message(reference_doctype, reference_name))
+		thread = doc.name
 	is_encrypted = int(is_encrypted or 0)
 
 	link = _parse_link_data(link_data)

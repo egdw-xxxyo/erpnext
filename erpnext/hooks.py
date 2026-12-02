@@ -1130,6 +1130,7 @@ scheduler_events = {
 		"erpnext.crm.opportunity_rules.refresh_overdue_flags",
 		"erpnext.crm.chat_archive.auto_archive_entity_chats",
 		"erpnext.crm.chat_archive.auto_deep_archive",
+		"erpnext.crm.chat_archive.purge_empty_threads",
 		"erpnext.payroll_ua.doctype.salary_advance.salary_advance.create_monthly_advance",
 		"erpnext.manufacturing.doctype.production_line.production_line.check_critical_stock",
 	],
