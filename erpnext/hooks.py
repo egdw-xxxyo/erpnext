@@ -750,6 +750,7 @@ doc_events = {
 		],
 		"on_submit": [
 			"erpnext.support.service_repair.submit_stock_entry",
+			"erpnext.stock.transfer_receipts.ensure_receipt_posted",
 			"erpnext.stock.package_shipping.mark_shipped",
 			"erpnext.stock.doctype.material_request.material_request.update_completed_and_requested_qty",
 			# record which fiber reel each produced optical spool was wound from
