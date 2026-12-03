@@ -1,5 +1,5 @@
 import frappe
-from frappe.utils import cstr, flt
+from frappe.utils import add_days, cstr, flt, nowdate
 
 from erpnext.stock.stock_ledger import make_sl_entries
 
@@ -13,9 +13,14 @@ def ensure_receipt_posted(doc, method=None):
 	_post_missing(doc)
 
 
-def repair_all():
+def repair_recent():
+	"""Scheduler tick: whatever the cause, a transfer of the last days never stays without its receipt."""
+	repair_all(since=add_days(nowdate(), -2))
+
+
+def repair_all(since=None):
 	repaired = []
-	for name in _entries_with_inward_bundle():
+	for name in _entries_with_inward_bundle(since):
 		doc = frappe.get_doc("Stock Entry", name)
 		if _post_missing(doc):
 			repaired.append(name)
@@ -48,10 +53,10 @@ def _post_missing(doc):
 	return bool(sl_entries)
 
 
-def _entries_with_inward_bundle():
+def _entries_with_inward_bundle(since=None):
 	bundle = frappe.qb.DocType("Serial and Batch Bundle")
 	entry = frappe.qb.DocType("Stock Entry")
-	rows = (
+	query = (
 		frappe.qb.from_(bundle)
 		.join(entry)
 		.on(entry.name == bundle.voucher_no)
@@ -65,8 +70,10 @@ def _entries_with_inward_bundle():
 			& (entry.docstatus == 1)
 			& (entry.purpose.isin(TRANSFER_PURPOSES))
 		)
-		.run()
 	)
+	if since:
+		query = query.where(entry.posting_date >= since)
+	rows = query.run()
 	return [name for (name,) in rows]
 
 

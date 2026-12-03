@@ -1086,6 +1086,7 @@ scheduler_events = {
 			"erpnext.correspondence.mail_forward.sync_delivery_status",
 			"erpnext.utilities.todo_reminder.send_due_reminders",
 			"erpnext.access_control.sensitive_monitor.expire_unlocks",
+			"erpnext.stock.transfer_receipts.repair_recent",
 		],
 		"0/15 * * * *": [
 			"erpnext.manufacturing.doctype.bom_update_log.bom_update_log.resume_bom_cost_update_jobs",
