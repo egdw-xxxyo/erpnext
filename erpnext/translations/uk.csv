@@ -18539,3 +18539,4 @@ Item Check: {0},Перевірка номенклатури: {0}
 Leave empty to take it from the BOM,"Порожньо — береться з норми на «Скільки хочемо зібрати»"
 "To Build, {0}","Дозібрати, {0}"
 BOM Summary: {0},Підсумок за нормою: {0}
+"Stock Entry {0} did not post both sides of the move of {1}. Nothing was packed.","Рух ТМЦ {0} не провів обидві сторони переміщення {1}. Нічого не запаковано."

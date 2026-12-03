@@ -385,7 +385,26 @@ def _transfer(serials, by_name, target):
 	entry.flags.ignore_permissions = True
 	entry.insert()
 	entry.submit()
+	_assert_both_sides_posted(entry)
 	return entry.name
+
+
+def _assert_both_sides_posted(entry):
+	posted = {
+		(row.warehouse, row.actual_qty > 0)
+		for row in frappe.get_all(
+			"Stock Ledger Entry",
+			filters={"voucher_type": "Stock Entry", "voucher_no": entry.name, "is_cancelled": 0},
+			fields=["warehouse", "actual_qty"],
+		)
+	}
+	for row in entry.items:
+		if (row.s_warehouse, False) not in posted or (row.t_warehouse, True) not in posted:
+			frappe.throw(
+				_("Stock Entry {0} did not post both sides of the move of {1}. Nothing was packed.").format(
+					entry.name, row.item_code
+				)
+			)
 
 
 def _consume(recipe, units, entry, warehouse):
