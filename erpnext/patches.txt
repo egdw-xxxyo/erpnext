@@ -586,3 +586,4 @@ erpnext.patches.v16_0.move_flashing_profiles_into_firmware
 erpnext.patches.v16_0.map_firmware_version_attribute
 erpnext.patches.v16_0.release_imported_firmware_versions
 erpnext.patches.v16_0.purge_empty_chat_threads
+erpnext.patches.v16_0.post_missing_transfer_receipts

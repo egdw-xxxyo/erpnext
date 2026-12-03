@@ -1,0 +1,87 @@
+import frappe
+from frappe.utils import cstr, flt
+
+from erpnext.stock.stock_ledger import make_sl_entries
+
+TRANSFER_PURPOSES = ("Material Transfer", "Material Transfer for Manufacture")
+
+
+def execute():
+	repaired = []
+	for name in _entries_with_unposted_receipt():
+		doc = frappe.get_doc("Stock Entry", name)
+		sl_entries = []
+		for row in doc.items:
+			if not cstr(row.t_warehouse) or not cstr(row.s_warehouse):
+				continue
+			bundle = _receipt_bundle(doc.name, row.name)
+			if not bundle or _receipt_posted(doc.name, row.name):
+				continue
+			sle = doc.get_sl_entries(
+				row,
+				{
+					"warehouse": cstr(row.t_warehouse),
+					"actual_qty": flt(row.transfer_qty),
+					"incoming_rate": flt(row.valuation_rate),
+					"serial_and_batch_bundle": bundle,
+					"recalculate_rate": 1,
+				},
+			)
+			sl_entries.append(sle)
+		if sl_entries:
+			make_sl_entries(sl_entries, allow_negative_stock=True)
+			repaired.append(name)
+			frappe.db.commit()
+
+	if repaired:
+		print(f"post_missing_transfer_receipts: posted receipt for {', '.join(repaired)}")
+
+
+def _entries_with_unposted_receipt():
+	bundle = frappe.qb.DocType("Serial and Batch Bundle")
+	entry = frappe.qb.DocType("Stock Entry")
+	rows = (
+		frappe.qb.from_(bundle)
+		.join(entry)
+		.on(entry.name == bundle.voucher_no)
+		.select(bundle.voucher_no)
+		.distinct()
+		.where(
+			(bundle.voucher_type == "Stock Entry")
+			& (bundle.type_of_transaction == "Inward")
+			& (bundle.docstatus == 1)
+			& (bundle.is_cancelled == 0)
+			& (entry.docstatus == 1)
+			& (entry.purpose.isin(TRANSFER_PURPOSES))
+		)
+		.run()
+	)
+	return [name for (name,) in rows]
+
+
+def _receipt_bundle(voucher_no, voucher_detail_no):
+	return frappe.db.get_value(
+		"Serial and Batch Bundle",
+		{
+			"voucher_type": "Stock Entry",
+			"voucher_no": voucher_no,
+			"voucher_detail_no": voucher_detail_no,
+			"type_of_transaction": "Inward",
+			"docstatus": 1,
+			"is_cancelled": 0,
+		},
+		"name",
+	)
+
+
+def _receipt_posted(voucher_no, voucher_detail_no):
+	return frappe.db.exists(
+		"Stock Ledger Entry",
+		{
+			"voucher_type": "Stock Entry",
+			"voucher_no": voucher_no,
+			"voucher_detail_no": voucher_detail_no,
+			"actual_qty": [">", 0],
+			"is_cancelled": 0,
+		},
+	)
