@@ -58,15 +58,6 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 		change: () => load(),
 	});
 
-	const defaults = new Map([
-		[company, frappe.defaults.get_user_default("Company") || ""],
-		[employee, ""],
-		[year, now.getFullYear()],
-		[month, String(now.getMonth() + 1)],
-	]);
-
-	defaults.forEach((default_value, field) => add_reset(field, default_value));
-
 	page.set_secondary_action(__("Refresh"), () => load(), "refresh");
 	page.add_inner_button(__("Year"), () => set_view("year"));
 	page.add_inner_button(__("Month"), () => set_view("month"));
@@ -75,19 +66,6 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 
 	inject_styles();
 	set_view("year");
-
-	function add_reset(field, default_value) {
-		const $reset = $(
-			`<a class="vs-reset" title="${esc(__("Reset"))}"><i class="fa fa-times"></i></a>`
-		).appendTo(field.$wrapper.find(".control-input-wrapper"));
-		const sync = () => $reset.toggle(String(field.get_value() ?? "") !== String(default_value));
-
-		$reset.on("click", () => field.set_value(default_value));
-		field.$input.on("input change awesomplete-selectcomplete", () => setTimeout(sync));
-		field.$wrapper.on("change", sync);
-		sync();
-		field.vs_sync_reset = sync;
-	}
 
 	function set_view(view) {
 		state.view = view;
@@ -664,9 +642,6 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 		if (document.getElementById("vacation-schedule-styles")) return;
 
 		$(`<style id="vacation-schedule-styles">
-			.vs-reset { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); z-index: 2;
-				cursor: pointer; color: var(--text-muted); display: none; }
-			.vs-reset:hover { color: var(--text-color); }
 			.vs-scroll { overflow: auto; max-height: 72vh; }
 			.vs-grid { border-collapse: separate; border-spacing: 0; font-size: 12px; user-select: none; }
 			.vs-grid th, .vs-grid td { border: 1px solid var(--border-color); padding: 4px 6px; background: var(--card-bg); }
