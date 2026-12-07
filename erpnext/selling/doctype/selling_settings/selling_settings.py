@@ -10,6 +10,8 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 from frappe.model.document import Document
 from frappe.utils import cint
 
+from erpnext.selling.doctype.sales_order.order_setup import validate_recipients
+
 UTM_DOCTYPES = [
 	"Lead",
 	"Quotation",
@@ -70,6 +72,7 @@ class SellingSettings(Document):
 		self.toggle_discount_accounting_fields()
 
 	def validate(self):
+		validate_recipients(self, "sales_order_update_recipients")
 		old_doc = self.get_doc_before_save()
 
 		for key in [

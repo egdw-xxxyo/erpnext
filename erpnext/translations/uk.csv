@@ -14660,6 +14660,70 @@ New Consolidated Purchase Order,Нове зведене замовлення н�
 New Material Request,Нове замовлення матеріалів
 New Payment Entry,Нова оплата
 New Incoming Invoice,Новий вхідний рахунок-фактура
+New Sales Order,Нове замовлення клієнта
+Order Fulfilment,Виконання замовлення
+Packing,Пакування,Sales Order
+Sales Order Updates,Зміни в замовленні клієнта
+Sales order {0} created,Створено замовлення клієнта {0}
+Sales order {0} updated,Оновлено замовлення клієнта {0}
+Sales order submitted,Замовлення проведено
+Added item {0} (quantity: {1}),Додано позицію {0} (кількість: {1})
+Removed item {0} (quantity: {1}),Видалено позицію {0} (кількість: {1})
+Item {0}: quantity {1} → {2},Позиція {0}: кількість {1} → {2}
+Item {0}: {1} changed,Позиція {0}: змінено «{1}»
+Attached {0}: {1},Додано {0}: {1}
+Removed {0}: {1},Видалено {0}: {1}
+Changed: {0},Змінено «{0}»
+And {0} more changes,Ще змін: {0}
+Default Sales Order Update Recipients,Отримувачі сповіщень за замовчуванням
+Copied into newly created sales orders. Each order can have its own recipients.,Список копіюється в нові замовлення клієнта. Його можна змінити в кожному замовленні.
+Update Recipients,Отримувачі сповіщень
+Add Update Recipient,Додати отримувача
+Remove Update Recipient,Видалити отримувача
+No update recipients selected,Отримувачів ще не вибрано
+Contact phone is unavailable,Телефон контакту недоступний
+Each update recipient can only be selected once.,Кожного отримувача можна вибрати лише один раз.
+Select active Desk users as update recipients.,Виберіть активних користувачів ERPNext.
+Open chat,Відкрити чат
+Order Entry Mode,Режим заповнення
+Guided Entry,Покроково
+Full Form,Повна форма
+Customer and Dates,Клієнт і дати
+Step {0} of {1},Крок {0} з {1}
+Previous Step,Попередній крок
+Next Step,Наступний крок
+Saving draft,Збереження чернетки
+The wizard only saves Sales Order drafts.,У покроковому режимі можна зберігати лише чернетки замовлення клієнта.
+Reload the order to continue from the saved step.,Перезавантажте замовлення й продовжте зі збереженого кроку.
+Complete unfinished item rows in the full form before continuing.,Заповніть незавершені рядки позицій у повній формі перед продовженням.
+Shipped,Відвантажено,Sales Order
+Packed,Упаковано,Sales Order
+Packed,Запаковано,Sales Order Packing Progress
+Packing,Пакується,Sales Order Packing Status
+Cancelled,Скасовано,Sales Order
+All,Усі,Sales Order Packing
+Box,Коробка,Sales Order
+Boxes,Коробки,Sales Order
+Pallet,Палета
+BpAK,БпАК
+Packing View,Режим перегляду пакування
+View Packing,Переглянути пакування
+"Search pallet, BpAK, box or serial number","Пошук палети, БпАК, коробки або серійного номера"
+All Statuses,Усі статуси
+On Pallets,На палетах
+Without Pallet,Без палети
+Boxes Without a Pallet,Коробки без палети
+Manage Attachments,Керування вкладеннями
+No Package/BpAK/Pallet attachments,"До замовлення ще не додано коробок, палет або БпАК"
+No boxes,Немає коробок
+No items,Немає позицій
+No results found,Нічого не знайдено
+Unable to load packing.,Не вдалося завантажити пакування.
+Planned Items,Заплановані позиції
+Previous,Назад
+{0}–{1} of {2},{0}–{1} з {2}
+Use New Sales Order UI,Увімкнути новий інтерфейс замовлення
+Edit Sales Order Title,Змінити заголовок замовлення
 Created from a consolidated purchase order,Створено на основі зведеного замовлення на придбання
 Created from a recurring purchase,Створено на основі регулярної закупівлі
 According to invoice,Згідно з рахунком

@@ -2,12 +2,13 @@ import frappe
 
 
 @frappe.whitelist()
-def get_attachment_progress(sales_order):
+def get_attachment_progress(sales_order: str | None):
 	"""Return per-item planned vs attached counts and Package status breakdown."""
 	if not sales_order or not frappe.db.exists("Sales Order", sales_order):
 		return {}
 
 	so = frappe.get_doc("Sales Order", sales_order)
+	so.check_permission("read")
 
 	planned = {}
 	for it in so.get("items") or []:
@@ -64,9 +65,19 @@ def get_attachment_progress(sales_order):
 			):
 				package_names.add(n)
 
+	packages = (
+		frappe.get_all(
+			"Package",
+			filters={"name": ["in", sorted(package_names)]},
+			fields=["name", "status", "bpak", "pallet", "delivery_note", "docstatus"],
+			order_by="name asc",
+		)
+		if package_names
+		else []
+	)
 	pkg_status = {"Draft": 0, "Packed": 0, "Shipped": 0, "Cancelled": 0}
-	for n in package_names:
-		s = frappe.db.get_value("Package", n, "status") or "Draft"
+	for package in packages:
+		s = package.status or "Draft"
 		pkg_status[s] = pkg_status.get(s, 0) + 1
 
 	pallet_status = {"Draft": 0, "Packed": 0, "Shipped": 0, "Cancelled": 0}
@@ -75,7 +86,7 @@ def get_attachment_progress(sales_order):
 			s = frappe.db.get_value("Pallet", sop.pallet, "status") or "Draft"
 			pallet_status[s] = pallet_status.get(s, 0) + 1
 
-	tree = _build_attachment_tree(so)
+	tree = _build_attachment_tree(so, packages)
 
 	return {
 		"rows": rows,
@@ -91,103 +102,124 @@ def get_attachment_progress(sales_order):
 	}
 
 
-def _build_attachment_tree(so):
-	def pkg_items(name):
-		return frappe.get_all(
+def get_bpak_progress_by_name(bpak_names):
+	if not bpak_names:
+		return {}
+
+	bpaks = frappe.get_all(
+		"BpAK",
+		filters={"name": ["in", bpak_names]},
+		fields=["name", "serial_no", "status", "bpak_template_name"],
+	)
+	progress = {
+		bpak.name: {
+			"bpak": bpak.name,
+			"serial_no": bpak.serial_no,
+			"status": bpak.status,
+			"template_name": bpak.bpak_template_name,
+			"planned_qty": 0,
+			"packed_qty": 0,
+			"package_count": 0,
+		}
+		for bpak in bpaks
+	}
+	if not progress:
+		return progress
+
+	for item in frappe.get_all(
+		"BpAK Planned Item",
+		filters={"parent": ["in", list(progress)], "parenttype": "BpAK"},
+		fields=["parent", "qty"],
+	):
+		progress[item.parent]["planned_qty"] += int(item.qty or 0)
+
+	packages = frappe.get_all(
+		"Package",
+		filters={"bpak": ["in", list(progress)], "docstatus": ["<", 2]},
+		fields=["name", "bpak"],
+	)
+	pkg_to_bpak = {package.name: package.bpak for package in packages}
+	for bpak in pkg_to_bpak.values():
+		progress[bpak]["package_count"] += 1
+
+	if pkg_to_bpak:
+		for item in frappe.get_all(
 			"Package Item",
-			filters={"parent": name, "parenttype": "Package"},
-			fields=["item_code", "qty", "serial_no"],
+			filters={"parent": ["in", list(pkg_to_bpak)], "parenttype": "Package"},
+			fields=["parent", "qty"],
+		):
+			progress[pkg_to_bpak[item.parent]]["packed_qty"] += int(item.qty or 0)
+	return progress
+
+
+def _build_attachment_tree(so, packages):
+	by_name = {package.name: package for package in packages}
+	for package in packages:
+		package["items"] = []
+	if by_name:
+		items = frappe.get_all(
+			"Package Item",
+			filters={"parent": ["in", list(by_name)], "parenttype": "Package"},
+			fields=["parent", "item_code", "item_name", "qty", "serial_no"],
 			order_by="idx asc",
 		)
-
-	def pkg_meta(name):
-		return frappe.db.get_value("Package", name, ["status", "bpak", "pallet"], as_dict=True) or {}
+		for item in items:
+			by_name[item.pop("parent")]["items"].append(item)
 
 	seen = set()
 	pallets = []
 	for sop in so.get("pallets") or []:
 		if not sop.pallet:
 			continue
-		pkgs = frappe.get_all(
-			"Package",
-			filters={"pallet": sop.pallet, "docstatus": ["<", 2]},
-			fields=["name", "status", "bpak"],
-		)
-		pkg_nodes = []
-		for p in pkgs:
-			seen.add(p.name)
-			pkg_nodes.append(
-				{
-					"name": p.name,
-					"status": p.status,
-					"bpak": p.bpak,
-					"items": pkg_items(p.name),
-				}
-			)
+		pkg_nodes = [
+			package for package in packages if package.pallet == sop.pallet and package.docstatus < 2
+		]
+		seen.update(package.name for package in pkg_nodes)
+		pallet = frappe.db.get_value("Pallet", sop.pallet, ["status", "bpak"], as_dict=True) or {}
 		pallets.append(
 			{
 				"name": sop.pallet,
-				"status": frappe.db.get_value("Pallet", sop.pallet, "status"),
+				"status": pallet.get("status"),
+				"bpak": pallet.get("bpak"),
 				"packages": pkg_nodes,
 			}
 		)
 
+	linked_bpaks = [row.bpak for row in (so.get("bpaks") or []) if row.bpak]
+	bpak_names = list(dict.fromkeys([*linked_bpaks, *(package.bpak for package in packages if package.bpak)]))
+	bpak_progress = get_bpak_progress_by_name(bpak_names)
 	bpaks = []
-	for sob in so.get("bpaks") or []:
-		if not sob.bpak:
-			continue
-		pkgs = frappe.get_all(
-			"Package",
-			filters={"bpak": sob.bpak, "docstatus": ["<", 2]},
-			fields=["name", "status", "pallet"],
-		)
-		pkg_nodes = []
-		for p in pkgs:
-			if p.name in seen:
-				continue
-			seen.add(p.name)
-			pkg_nodes.append(
-				{
-					"name": p.name,
-					"status": p.status,
-					"pallet": p.pallet,
-					"items": pkg_items(p.name),
-				}
-			)
+	for name in linked_bpaks:
+		pkg_nodes = [
+			package
+			for package in packages
+			if package.bpak == name and package.docstatus < 2 and package.name not in seen
+		]
+		seen.update(package.name for package in pkg_nodes)
 		planned = []
 		if not pkg_nodes:
 			planned = frappe.get_all(
 				"BpAK Planned Item",
-				filters={"parent": sob.bpak, "parenttype": "BpAK"},
+				filters={"parent": name, "parenttype": "BpAK"},
 				fields=["item_code", "qty"],
 				order_by="idx asc",
 			)
 		bpaks.append(
 			{
-				"name": sob.bpak,
-				"status": frappe.db.get_value("BpAK", sob.bpak, "status"),
+				"name": name,
+				"status": bpak_progress.get(name, {}).get("status"),
 				"packages": pkg_nodes,
 				"planned": planned,
 			}
 		)
 
-	packages = []
-	for sopkg in so.get("packages") or []:
-		if not sopkg.package or sopkg.package in seen:
-			continue
-		seen.add(sopkg.package)
-		meta = pkg_meta(sopkg.package)
-		packages.append(
-			{
-				"name": sopkg.package,
-				"status": meta.get("status"),
-				"bpak": meta.get("bpak"),
-				"pallet": meta.get("pallet"),
-				"items": pkg_items(sopkg.package),
-			}
-		)
-
-	return {"pallets": pallets, "bpaks": bpaks, "packages": packages}
+	loose_packages = [package for package in packages if package.name not in seen]
+	return {
+		"pallets": pallets,
+		"bpaks": bpaks,
+		"packages": loose_packages,
+		"bpak_progress": bpak_progress,
+	}
 
 
 def _attached_qty_by_item(so):
