@@ -24,7 +24,7 @@ from erpnext.hr.salary_advance import (
 	ATTENDANCE_FIELDS,
 	plan_month,
 )
-from erpnext.payroll_ua import enforcement, sick_rules
+from erpnext.payroll_ua import enforcement, reservation, sick_rules
 from erpnext.payroll_ua.doctype.salary_approval.salary_approval import (
 	get_coverage,
 	missing_attendance_note,
@@ -127,7 +127,6 @@ class PayrollSheetBase(Document):
 		reserved = self._reserved(plan)
 		vacation_accrued = self._vacation_accrued(plan)
 		reservation_minimum = payroll_tax.reservation_minimum()
-		counts_vacation, counts_sick = payroll_tax.reservation_counts()
 		# Таблиця будується наново, а сліди виплати живуть лише тут — переносимо їх.
 		paid_marks = {
 			row.employee: (
@@ -165,9 +164,9 @@ class PayrollSheetBase(Document):
 			# лікарняні — за налаштуванням (лікарняний уже сидить у `paid_official`).
 			required = employee in reserved and reservation_minimum > 0
 			counted = flt(
-				flt(entry.paid_official)
-				- (0 if counts_sick else flt(entry.get("sick_pay")))
-				+ (flt(vacation_accrued.get(employee)) if counts_vacation else 0)
+				reservation.counted(
+					entry.paid_official, entry.get("sick_pay"), vacation_accrued.get(employee)
+				)
 				+ topup,
 				2,
 			)
@@ -362,22 +361,7 @@ class PayrollSheetBase(Document):
 		if not self.pays_officially or not plan:
 			return {}
 
-		rows = frappe.db.sql(
-			"""
-			select item.employee, sum(item.gross) as gross
-			from `tabVacation Pay Sheet Item` item
-			join `tabVacation Pay Sheet` sheet on sheet.name = item.parent
-			where sheet.company = %(company)s
-				and sheet.period_start = %(start)s
-				and sheet.docstatus < 2
-				and item.paid = 1
-			group by item.employee
-			""",
-			{"company": self.company, "start": self.period_start},
-			as_dict=True,
-		)
-
-		return {row.employee: flt(row.gross, 2) for row in rows}
+		return reservation.vacation_accrued(self.company, self.period_start)
 
 	def _reserved(self, plan) -> set:
 		"""Хто з працівників мусить мати офіційну зарплату не нижче мінімуму бронювання."""
