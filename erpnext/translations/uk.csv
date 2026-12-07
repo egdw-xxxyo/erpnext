@@ -18540,3 +18540,10 @@ Leave empty to take it from the BOM,"Порожньо — береться з н
 "To Build, {0}","Дозібрати, {0}"
 BOM Summary: {0},Підсумок за нормою: {0}
 "Stock Entry {0} did not post both sides of the move of {1}. Nothing was packed.","Рух ТМЦ {0} не провів обидві сторони переміщення {1}. Нічого не запаковано."
+Row {0}: Serial No {1} is not in {2},Рядок {0}: серійний номер {1} відсутній на складі {2}
+Serial number is not in the source warehouse,Серійного номера немає на складі-відправнику
+Serial Ledger Mismatch,Розбіжність серійних номерів і складського регістру
+Ledger Qty,Кількість у регістрі
+Serial No Warehouse,Склад у серійному номері
+Ledger quantity is not 0 or 1,Кількість у регістрі не 0 і не 1
+"Ledger says in stock, Serial No says otherwise","Регістр: на складі, серійний номер: інакше"

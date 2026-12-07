@@ -769,8 +769,11 @@ doc_events = {
 		],
 		"after_insert": "erpnext.crm.doctype.lead_expense.lead_expense.sync_stock_entry_status",
 		"on_trash": "erpnext.crm.doctype.lead_expense.lead_expense.sync_stock_entry_status",
-		# a serial is issued only after the receipt that brought it in is posted
-		"before_submit": "erpnext.stock.serial_receipt_guard.block_unreceived",
+		# a serial is issued only after the receipt that brought it in is posted, and only from where it is
+		"before_submit": [
+			"erpnext.stock.serial_receipt_guard.block_unreceived",
+			"erpnext.stock.serial_location_guard.validate_serials_at_source",
+		],
 	},
 	# the route of a unit: which BOM step puts it into stock, and the steps after that
 	"BOM": {
