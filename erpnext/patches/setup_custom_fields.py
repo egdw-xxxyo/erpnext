@@ -1531,6 +1531,21 @@ def create_average_pay_fields():
 			"insert_after": "custom_salary_history_section",
 		},
 		{
+			"dt": "Attendance",
+			"fieldname": "custom_official_absence",
+			"fieldtype": "Check",
+			"label": "Official Absence",
+			"insert_after": "status",
+			"default": "0",
+			"depends_on": "eval:doc.status=='Absent'",
+			"description": (
+				"Unexcused absence recorded officially: reduces the official salary and the advance. "
+				"Unchecked, the day is personal tracking and reduces only the cash salary."
+			),
+			"in_list_view": 0,
+			"allow_on_submit": 0,
+		},
+		{
 			"dt": "Employee",
 			"fieldname": "custom_attendance_sheet_section",
 			"fieldtype": "Section Break",

@@ -153,17 +153,14 @@ class PayrollSheetBase(Document):
 			# а не за табелем (див. `plan_month`).
 			taxes = payroll_tax.split(flt(entry.paid_official, 2), employee)
 			earned_card = taxes.net
-			# Прогул оплачує лише офіційна половина — оклад за місяць фіксований. Готівкова за
-			# ці дні не платить і забирає назад те, що за них уже пішло на картку: людина може
-			# лишитися з меншою готівкою, а то й винною компанії (`debt_forward`).
+			# Будь-який прогул (офіційний чи особистий облік) забирає зі своєї готівки день окладу:
+			# вона платить лише за відпрацьоване, а вже виплачене на картку повертається в
+			# `debt_forward`. Офіційну частину зменшує лише прогул, проведений як офіційний, — і
+			# робить це вже `plan_month` (дні в `paid_official`), тож окремого утримання немає.
 			absent_days = flt(entry.absent_days, 2)
 			month_days = flt(entry.month_working_days)
 			absent_cash = flt(flt(entry.cash_salary) / month_days * absent_days, 2) if month_days else 0
-			absent_official = (
-				flt(payroll_tax.net(flt(entry.official_salary) / month_days * absent_days, employee), 2)
-				if month_days
-				else 0
-			)
+			absent_official = 0.0
 			# Понаднормові — лише готівкою, за годинною ставкою повного окладу (див.
 			# `erpnext.payroll_ua.overtime`).
 			overtime_pay = flt(entry.get("overtime_pay"), 2)

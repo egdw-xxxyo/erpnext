@@ -59,6 +59,7 @@ EMPTY_STATS = {
 	"unpaid_leave_days": 0.0,
 	"sick_days": 0.0,
 	"absent_days": 0.0,
+	"official_absent_days": 0.0,
 	"overtime_hours": 0.0,
 	"shortfall_hours": 0.0,
 }
@@ -237,7 +238,12 @@ def plan_advance(
 		)
 		# Офіційна половина: оклад — лише за дні, коли людина не була у відпустці чи на
 		# лікарняному; ті дні оплачуються окремо за середньою.
-		official_days = flt(max(planned_days - leave.working_days, 0), 2)
+		# Офіційну частину зменшують лише офіційні підстави: відпустка з табеля відпусток,
+		# випадок лікарняного й прогул без поважної причини, проведений як офіційний. Решта
+		# відміток табеля — особистий облік, що впливає лише на готівку (див. `plan_month`).
+		official_days = flt(
+			max(planned_days - leave.working_days - flt(attendance.official_absent_days), 0), 2
+		)
 		# Відпускні тут не платяться: їх оплачує «Відомість відпускних» блоком днів (див.
 		# `erpnext.payroll_ua.doctype.vacation_pay_sheet`). Лікарняний — частина роботодавця
 		# закритих випадків, і лише в зарплаті за місяць; частину фонду платить сам випадок.
@@ -322,10 +328,12 @@ def plan_advance(
 
 
 def _with_official_vacations(leaves: dict, employees: list, start, end, holidays_of) -> dict:
-	"""Додає в календар відпусток записи табеля відпусток («Офіційна відпустка»).
+	"""Підміняє відпустки календаря записами табеля відпусток («Офіційна відпустка»).
 
-	Вони не створюють відміток відвідуваності, тож без цього оклад за дні офіційної відпустки
-	лишався в авансі й у зарплаті, хоч ці дні оплачує «Відомість відпускних».
+	Відпустка за відміткою табеля чи заявкою — особистий облік і офіційної зарплати не
+	чіпає, а офіційна відпустка відміток не створює, тож без цього оклад за її дні лишався
+	в авансі й у зарплаті, хоч ці дні оплачує «Відомість відпускних». Лікарняний лишається
+	як є: у табель він потрапляє лише з випадку лікарняного.
 	"""
 	from erpnext.payroll_ua import vacation_schedule
 
@@ -334,10 +342,12 @@ def _with_official_vacations(leaves: dict, employees: list, start, end, holidays
 	)
 	start, end = getdate(start), getdate(end)
 
+	for kinds in leaves.values():
+		kinds[average_pay.VACATION] = {}
+
 	for employee, dates in official.items():
 		kinds = leaves.setdefault(employee, {average_pay.VACATION: {}, average_pay.SICK: {}})
-		known = set(kinds.get(average_pay.VACATION) or {})
-		days = average_pay._bridged(known | set(dates), holidays_of(employee))
+		days = average_pay._bridged(set(dates), holidays_of(employee))
 		kinds[average_pay.VACATION] = {
 			day: case for day, case in average_pay._cases(days).items() if start <= day <= end
 		}
@@ -546,6 +556,7 @@ def attendance_stats(employees: list, start, end) -> dict:
 			"employee",
 			"status",
 			"leave_application",
+			"custom_official_absence",
 			"overtime_hours",
 			"shortfall_hours",
 		],
@@ -569,6 +580,7 @@ def attendance_stats(employees: list, start, end) -> dict:
 			entry.sick_days += 1
 		elif row.status == "Absent":
 			entry.absent_days += 1
+			entry.official_absent_days += cint(row.custom_official_absence)
 		elif row.status == "On Leave":
 			entry["unpaid_leave_days" if lwp else "leave_days"] += 1
 

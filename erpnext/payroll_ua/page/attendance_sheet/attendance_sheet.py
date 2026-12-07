@@ -11,7 +11,7 @@ a document, because the write itself runs with permissions ignored.
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, flt, formatdate, getdate
+from frappe.utils import cint, cstr, flt, formatdate, getdate
 from hrms.utils import get_date_range
 
 from erpnext.payroll_ua import attendance_notes, sick_marking, sick_rules
@@ -508,6 +508,7 @@ def save_attendance(
 	shortfall_hours: float = 0,
 	shift: str | None = None,
 	company: str | None = None,
+	official: int | str = 0,
 ) -> dict:
 	"""Marks every day of the period for every employee given, as an approved record.
 
@@ -538,6 +539,7 @@ def save_attendance(
 					"overtime_hours": flt(overtime_hours),
 					"shortfall_hours": flt(shortfall_hours),
 					"shift": shift,
+					"custom_official_absence": 1 if status == "Absent" and cint(official) else 0,
 				},
 			)
 

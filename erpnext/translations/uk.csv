@@ -18547,3 +18547,9 @@ Ledger Qty,Кількість у регістрі
 Serial No Warehouse,Склад у серійному номері
 Ledger quantity is not 0 or 1,Кількість у регістрі не 0 і не 1
 "Ledger says in stock, Serial No says otherwise","Регістр: на складі, серійний номер: інакше"
+"Official Absence","Офіційний прогул"
+"Absence Kind","Вид відсутності"
+"Personal tracking (cash salary only)","Особистий облік (лише готівкова зарплата)"
+"Official absence without cause (official salary and cash)","Офіційний прогул без причини (офіційна зарплата і готівка)"
+"An official absence also reduces the official salary and the advance. Personal tracking reduces only the cash salary at the end of the month.","Офіційний прогул зменшує також офіційну зарплату й аванс. Особистий облік зменшує лише готівкову зарплату наприкінці місяця."
+"Unexcused absence recorded officially: reduces the official salary and the advance. Unchecked, the day is personal tracking and reduces only the cash salary.","Прогул без поважної причини, проведений офіційно: зменшує офіційну зарплату й аванс. Без позначки день — особистий облік і зменшує лише готівкову зарплату."
