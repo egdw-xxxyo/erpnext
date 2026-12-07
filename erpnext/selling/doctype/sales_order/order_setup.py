@@ -69,7 +69,7 @@ def _wizard_items(data):
 
 
 @frappe.whitelist(methods=["POST"])
-def save_wizard_step(doc, next_step):
+def save_wizard_step(doc: str | dict, next_step: int | str):
 	data = frappe.parse_json(doc)
 	next_step = cint(next_step)
 	if not isinstance(data, dict) or data.get("doctype") != "Sales Order" or cint(data.get("docstatus")):

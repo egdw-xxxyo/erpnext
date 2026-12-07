@@ -2338,7 +2338,7 @@ def get_mapped_subcontracting_inward_order(source_name, target_doc=None):
 
 
 @frappe.whitelist()
-def get_bpak_progress(sales_order):
+def get_bpak_progress(sales_order: str | None):
 	"""Per-BpAK packing progress for a Sales Order."""
 	if not sales_order:
 		return []

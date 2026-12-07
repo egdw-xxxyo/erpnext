@@ -2,7 +2,7 @@ import frappe
 
 
 @frappe.whitelist()
-def get_attachment_progress(sales_order):
+def get_attachment_progress(sales_order: str | None):
 	"""Return per-item planned vs attached counts and Package status breakdown."""
 	if not sales_order or not frappe.db.exists("Sales Order", sales_order):
 		return {}
