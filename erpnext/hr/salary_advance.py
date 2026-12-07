@@ -147,6 +147,18 @@ def plan_advance(
 			holiday_dates,
 		),
 	)
+	leaves = _with_official_vacations(
+		leaves,
+		[employee.name for employee in employees],
+		period_start,
+		cutoff,
+		lambda name: _holiday_dates(
+			holiday_lists.get(name),
+			add_days(period_start, -average_pay.LOOKBACK_DAYS),
+			period_end,
+			holiday_dates,
+		),
+	)
 	# Лікарняний платиться випадком: частину роботодавця несе лише зарплата за повний місяць,
 	# аванс її не платить (див. `erpnext.payroll_ua.sick_rules.employer_pay`).
 	from erpnext.payroll_ua import sick_rules
@@ -307,6 +319,30 @@ def plan_advance(
 		row.paid_cash = row.advance_cash
 
 	return rows
+
+
+def _with_official_vacations(leaves: dict, employees: list, start, end, holidays_of) -> dict:
+	"""Додає в календар відпусток записи табеля відпусток («Офіційна відпустка»).
+
+	Вони не створюють відміток відвідуваності, тож без цього оклад за дні офіційної відпустки
+	лишався в авансі й у зарплаті, хоч ці дні оплачує «Відомість відпускних».
+	"""
+	from erpnext.payroll_ua import vacation_schedule
+
+	official = vacation_schedule.official_days(
+		employees, add_days(getdate(start), -average_pay.LOOKBACK_DAYS), end
+	)
+	start, end = getdate(start), getdate(end)
+
+	for employee, dates in official.items():
+		kinds = leaves.setdefault(employee, {average_pay.VACATION: {}, average_pay.SICK: {}})
+		known = set(kinds.get(average_pay.VACATION) or {})
+		days = average_pay._bridged(known | set(dates), holidays_of(employee))
+		kinds[average_pay.VACATION] = {
+			day: case for day, case in average_pay._cases(days).items() if start <= day <= end
+		}
+
+	return leaves
 
 
 def apply_advance(company, year, month, rows) -> list:
