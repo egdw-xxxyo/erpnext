@@ -147,6 +147,13 @@ doctype_js = {
 		"public/js/custom/payment_entry_form.js",
 		"public/js/custom/procurement_form.js",
 	],
+	"Sales Order": [
+		"public/js/custom/sales_order_packing.js",
+		"public/js/custom/sales_order_recipients.js",
+		"public/js/custom/sales_order_wizard.js",
+		"public/js/custom/sales_order_form.js",
+		"public/js/custom/procurement_form.js",
+	],
 	"Delivery Note": [
 		"public/js/responsible_employee.js",
 		"public/js/custom/package_shipping.js",

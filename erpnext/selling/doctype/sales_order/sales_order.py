@@ -32,6 +32,8 @@ from erpnext.manufacturing.doctype.production_plan.production_plan import (
 	get_sales_orders,
 )
 from erpnext.selling.doctype.customer.customer import check_credit_limit
+from erpnext.selling.doctype.sales_order.order_notifications import notify_sales_order_updates
+from erpnext.selling.doctype.sales_order.order_setup import default_recipients, validate_recipients
 from erpnext.setup.doctype.item_group.item_group import get_item_group_defaults
 from erpnext.stock.doctype.item.item import get_item_defaults
 from erpnext.stock.doctype.stock_reservation_entry.stock_reservation_entry import (
@@ -102,6 +104,7 @@ class SalesOrder(SellingController):
 		conversion_rate: DF.Float
 		cost_center: DF.Link | None
 		coupon_code: DF.Link | None
+		creation_notification_pending: DF.Check
 		currency: DF.Link
 		customer: DF.Link
 		customer_address: DF.Link | None
@@ -128,6 +131,7 @@ class SalesOrder(SellingController):
 		is_subcontracted: DF.Check
 		item_wise_tax_details: DF.Table[ItemWiseTaxDetail]
 		items: DF.Table[SalesOrderItem]
+		items_description: DF.SmallText | None
 		language: DF.Link | None
 		letter_head: DF.Link | None
 		loyalty_amount: DF.Currency
@@ -235,6 +239,11 @@ class SalesOrder(SellingController):
 		return result
 
 	def before_validate(self):
+		previous = self.get_doc_before_save()
+		self.creation_notification_pending = cint(
+			bool(frappe.flags.saving_sales_order_wizard_step)
+			and (not previous or previous.get("creation_notification_pending"))
+		)
 		self.sync_bpak_items()
 		self.set_has_unit_price_items()
 		self.flags.allow_zero_qty = self.has_unit_price_items
@@ -335,9 +344,26 @@ class SalesOrder(SellingController):
 			sns = sn_map.get((bpak, it.item_code)) if bpak else None
 			it.serial_no = "\n".join(sns) if sns else None
 
+	def before_insert(self):
+		super().before_insert()
+		if not self.get("update_recipients_initialized") and not self.get("update_recipients"):
+			for user in default_recipients():
+				self.append("update_recipients", {"user": user})
+		self.update_recipients_initialized = 1
+
+	def _get_missing_mandatory_fields(self):
+		missing = super()._get_missing_mandatory_fields()
+		if self.docstatus.is_draft() and frappe.flags.saving_sales_order_wizard_step:
+			return [entry for entry in missing if entry[0] != "items"]
+		return missing
+
 	def validate(self):
 		from erpnext.selling.doctype.sales_order.attachment_resolver import sync_items_from_attachments
 
+		validate_recipients(self, "update_recipients")
+		if not frappe.flags.saving_sales_order_wizard_step:
+			previous = self.get_doc_before_save()
+			self.order_wizard_step = previous.get("order_wizard_step") if previous else 0
 		sync_items_from_attachments(self)
 		super().validate()
 		self.validate_delivery_date()
@@ -596,6 +622,10 @@ class SalesOrder(SellingController):
 			if d.delivered_by_supplier and not d.supplier:
 				frappe.throw(_("Row #{0}: Set Supplier for item {1}").format(d.idx, d.item_code))
 
+	def on_update(self):
+		super().on_update()
+		notify_sales_order_updates(self)
+
 	def on_submit(self):
 		super().update_prevdoc_status()
 		self.check_credit_limit()
@@ -756,6 +786,7 @@ class SalesOrder(SellingController):
 		self.calculate_commission()
 		self.calculate_contribution()
 		self.check_credit_limit()
+		notify_sales_order_updates(self)
 
 	def before_update_after_submit(self):
 		self.validate_po()
@@ -2321,66 +2352,10 @@ def get_bpak_progress(sales_order):
 		)
 		if r.bpak
 	]
-	if not bpak_names:
-		return []
+	from erpnext.selling.doctype.sales_order.progress import get_bpak_progress_by_name
 
-	bpaks = frappe.get_all(
-		"BpAK",
-		filters={"name": ["in", bpak_names]},
-		fields=["name", "serial_no", "status", "bpak_template_name"],
-	)
-	bpak_by_name = {b.name: b for b in bpaks}
-
-	planned_rows = frappe.get_all(
-		"BpAK Planned Item",
-		filters={"parent": ["in", bpak_names], "parenttype": "BpAK"},
-		fields=["parent", "qty"],
-	)
-	planned_by_bpak = {}
-	for r in planned_rows:
-		planned_by_bpak[r.parent] = planned_by_bpak.get(r.parent, 0) + int(r.qty or 0)
-
-	pkgs = frappe.get_all(
-		"Package",
-		filters={"bpak": ["in", bpak_names], "docstatus": ["<", 2]},
-		fields=["name", "bpak"],
-	)
-	pkg_count_by_bpak = {}
-	pkg_to_bpak = {}
-	for p in pkgs:
-		pkg_count_by_bpak[p.bpak] = pkg_count_by_bpak.get(p.bpak, 0) + 1
-		pkg_to_bpak[p.name] = p.bpak
-
-	packed_by_bpak = {}
-	if pkg_to_bpak:
-		item_rows = frappe.get_all(
-			"Package Item",
-			filters={"parent": ["in", list(pkg_to_bpak.keys())], "parenttype": "Package"},
-			fields=["parent", "qty"],
-		)
-		for r in item_rows:
-			b = pkg_to_bpak.get(r.parent)
-			if not b:
-				continue
-			packed_by_bpak[b] = packed_by_bpak.get(b, 0) + int(r.qty or 0)
-
-	out = []
-	for name in bpak_names:
-		b = bpak_by_name.get(name)
-		if not b:
-			continue
-		out.append(
-			{
-				"bpak": name,
-				"serial_no": b.serial_no,
-				"status": b.status,
-				"template_name": b.bpak_template_name,
-				"planned_qty": planned_by_bpak.get(name, 0),
-				"packed_qty": packed_by_bpak.get(name, 0),
-				"package_count": pkg_count_by_bpak.get(name, 0),
-			}
-		)
-	return out
+	progress = get_bpak_progress_by_name(bpak_names)
+	return [progress[name] for name in bpak_names if name in progress]
 
 
 @frappe.whitelist()
