@@ -637,7 +637,7 @@
    "label": "Counted Towards the Minimum",
    "read_only": 1,
    "precision": "2",
-   "description": "Official salary for the month plus the top-up; vacation and sick pay as the Payroll Tax Settings say."
+   "description": "Official salary for the month plus the top-up; vacation pay accrued in this month and sick pay as the Payroll Tax Settings say."
   },
   {
    "fieldname": "column_break_reservation",

@@ -151,7 +151,7 @@
    "fieldtype": "Check",
    "label": "Vacation Pay Counts",
    "default": "1",
-   "description": "The accrued vacation pay is added to the official salary when it is compared with the reservation minimum."
+   "description": "Vacation pay is wages (additional salary) and is counted in the month it is accrued, including transitional vacation pay. It is added to the official salary when that is compared with the reservation minimum."
   },
   {
    "fieldname": "column_break_reservation_counts",

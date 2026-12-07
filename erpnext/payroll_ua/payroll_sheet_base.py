@@ -125,6 +125,7 @@ class PayrollSheetBase(Document):
 		# живе лише в рядку, тож перед перебудовою таблиці її запам'ятовуємо.
 		topups = {row.employee: flt(row.reservation_topup) for row in self.employees}
 		reserved = self._reserved(plan)
+		vacation_accrued = self._vacation_accrued(plan)
 		reservation_minimum = payroll_tax.reservation_minimum()
 		counts_vacation, counts_sick = payroll_tax.reservation_counts()
 		# Таблиця будується наново, а сліди виплати живуть лише тут — переносимо їх.
@@ -166,7 +167,7 @@ class PayrollSheetBase(Document):
 			counted = flt(
 				flt(entry.paid_official)
 				- (0 if counts_sick else flt(entry.get("sick_pay")))
-				+ (flt(entry.get("vacation_pay")) if counts_vacation else 0)
+				+ (flt(vacation_accrued.get(employee)) if counts_vacation else 0)
 				+ topup,
 				2,
 			)
@@ -350,6 +351,33 @@ class PayrollSheetBase(Document):
 			else flt(row.advance_official)
 			for row in rows
 		}
+
+	def _vacation_accrued(self, plan) -> dict:
+		"""Відпускні, нараховані працівникові в цьому місяці «Відомістю відпускних».
+
+		До зарплати для бронювання вони йдуть у місяць нарахування, а не в місяць днів
+		відпустки: перехідні відпускні (з минулого місяця на цей) враховує той місяць, у якому
+		їх нарахували. Нарахованими вважаємо виплачені рядки.
+		"""
+		if not self.pays_officially or not plan:
+			return {}
+
+		rows = frappe.db.sql(
+			"""
+			select item.employee, sum(item.gross) as gross
+			from `tabVacation Pay Sheet Item` item
+			join `tabVacation Pay Sheet` sheet on sheet.name = item.parent
+			where sheet.company = %(company)s
+				and sheet.period_start = %(start)s
+				and sheet.docstatus < 2
+				and item.paid = 1
+			group by item.employee
+			""",
+			{"company": self.company, "start": self.period_start},
+			as_dict=True,
+		)
+
+		return {row.employee: flt(row.gross, 2) for row in rows}
 
 	def _reserved(self, plan) -> set:
 		"""Хто з працівників мусить мати офіційну зарплату не нижче мінімуму бронювання."""
