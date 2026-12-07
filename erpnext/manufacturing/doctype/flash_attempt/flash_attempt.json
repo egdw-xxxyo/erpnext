@@ -14,15 +14,18 @@
   "fa_col",
   "firmware",
   "firmware_version",
-  "flashing_profile",
   "image_sha256",
+  "input_values",
+  "keep_params",
   "result_section",
   "started_on",
   "finished_on",
   "res_col",
   "verified_by",
   "console_line",
-  "failure_reason"
+  "failure_reason",
+  "log_section",
+  "client_log"
  ],
  "fields": [
   {
@@ -30,7 +33,6 @@
    "fieldtype": "Link",
    "label": "Job Card",
    "options": "Job Card",
-   "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
    "set_only_once": 1
@@ -90,17 +92,24 @@
    "in_list_view": 1
   },
   {
-   "fieldname": "flashing_profile",
-   "fieldtype": "Link",
-   "label": "Flashing Profile",
-   "options": "Flashing Profile",
-   "read_only": 1
-  },
-  {
    "fieldname": "image_sha256",
    "fieldtype": "Data",
    "label": "Image SHA-256",
    "read_only": 1
+  },
+  {
+   "fieldname": "input_values",
+   "fieldtype": "Code",
+   "options": "JSON",
+   "label": "Input Values",
+   "read_only": 1
+  },
+  {
+   "fieldname": "keep_params",
+   "fieldtype": "Check",
+   "label": "Keep Board Parameters",
+   "read_only": 1,
+   "description": "Only the firmware was written; the serial and other parameters stayed as the board had them"
   },
   {
    "fieldname": "result_section",
@@ -141,6 +150,19 @@
    "fieldtype": "Small Text",
    "label": "Failure Reason",
    "read_only": 1
+  },
+  {
+   "fieldname": "log_section",
+   "fieldtype": "Section Break",
+   "label": "Browser Log",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "client_log",
+   "fieldtype": "Long Text",
+   "label": "Browser Log",
+   "read_only": 1,
+   "description": "Full flashing log from the operator's browser. Kept for the last 100 attempts only"
   }
  ],
  "index_web_pages_for_search": 1,

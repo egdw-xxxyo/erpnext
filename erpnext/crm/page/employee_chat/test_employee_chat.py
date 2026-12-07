@@ -46,23 +46,55 @@ class TestDocumentChat(ERPNextTestSuite):
 		frappe.set_user(user)
 		return chat.open_document_thread("Task", self.task.name)
 
+	def thread_as(self, user):
+		"""The record's chat as it exists once someone has written in it."""
+		frappe.set_user(user)
+		return chat._document_thread_for_message("Task", self.task.name).name
+
 	def members(self, thread):
 		return {p.user for p in frappe.get_doc("Chat Thread", thread).participants}
 
-	def test_opening_does_not_join_but_writing_does(self):
+	def test_opening_creates_nothing_and_writing_creates_and_joins(self):
 		res = self.open_as(READER)
+		self.assertTrue(res["draft"])
+		self.assertIsNone(res["name"])
 		self.assertFalse(res["is_member"])
-		self.assertEqual(res["thread"]["is_member"], 0)
-		self.assertNotIn(READER, self.members(res["name"]))
-		self.assertEqual(chat.get_messages(res["name"]), [])
+		self.assertFalse(frappe.db.exists("Chat Thread", {"reference_name": self.task.name}))
 		self.assertEqual(chat.get_threads(), [])
 
-		chat.send_message(res["name"], message="hello")
-		self.assertIn(READER, self.members(res["name"]))
-		self.assertEqual([t["name"] for t in chat.get_threads()], [res["name"]])
+		payload = chat.send_message(message="hello", reference_doctype="Task", reference_name=self.task.name)
+		thread = payload["thread"]
+		self.assertIn(READER, self.members(thread))
+		self.assertEqual([t["name"] for t in chat.get_threads()], [thread])
+		again = self.open_as(READER)
+		self.assertFalse(again["draft"])
+		self.assertEqual(again["name"], thread)
+
+	def test_opening_as_a_reader_does_not_join(self):
+		thread = self.thread_as(WRITER)
+		res = self.open_as(READER)
+		self.assertEqual(res["name"], thread)
+		self.assertFalse(res["is_member"])
+		self.assertNotIn(READER, self.members(thread))
+		self.assertEqual(chat.get_messages(thread), [])
+		self.assertEqual(chat.get_threads(), [])
+
+	def test_empty_direct_and_document_chats_are_purged(self):
+		from erpnext.crm.chat_archive import purge_empty_threads
+
+		thread = self.thread_as(WRITER)
+		frappe.db.set_value("Chat Thread", thread, "creation", frappe.utils.add_days(None, -2))
+		purge_empty_threads()
+		self.assertFalse(frappe.db.exists("Chat Thread", thread))
+
+		kept = self.thread_as(WRITER)
+		chat.send_message(kept, message="hi")
+		frappe.db.set_value("Chat Thread", kept, "creation", frappe.utils.add_days(None, -2))
+		purge_empty_threads()
+		self.assertTrue(frappe.db.exists("Chat Thread", kept))
 
 	def test_assignee_is_a_participant_and_cannot_leave(self):
-		thread = self.open_as(WRITER)["name"]
+		thread = self.thread_as(WRITER)
 		chat.send_message(thread, message="first")
 		assign_to.add({"doctype": "Task", "name": self.task.name, "assign_to": [ASSIGNEE]})
 		self.assertIn(ASSIGNEE, self.members(thread))
@@ -75,7 +107,7 @@ class TestDocumentChat(ERPNextTestSuite):
 		self.assertRaises(frappe.ValidationError, chat.leave_thread, thread)
 
 	def test_everyone_in_the_chat_is_notified(self):
-		thread = self.open_as(WRITER)["name"]
+		thread = self.thread_as(WRITER)
 		chat.send_message(thread, message="first")
 		frappe.set_user(READER)
 		chat.send_message(thread, message="second")
@@ -83,7 +115,7 @@ class TestDocumentChat(ERPNextTestSuite):
 		self.assertEqual(chat._notify_users(doc, READER), {WRITER, READER})
 
 	def test_leaving_removes_the_chat_from_the_list(self):
-		thread = self.open_as(WRITER)["name"]
+		thread = self.thread_as(WRITER)
 		chat.send_message(thread, message="first")
 		self.assertTrue(chat.get_thread_info(thread)["can_leave"])
 		chat.leave_thread(thread)
@@ -93,14 +125,14 @@ class TestDocumentChat(ERPNextTestSuite):
 		self.assertEqual(len(chat.get_messages(thread)), 1)
 
 	def test_adding_needs_access_to_the_record(self):
-		thread = self.open_as(WRITER)["name"]
+		thread = self.thread_as(WRITER)
 		chat.send_message(thread, message="first")
 		chat.add_participant(thread, READER)
 		self.assertIn(READER, self.members(thread))
 		self.assertRaises(frappe.ValidationError, chat.add_participant, thread, OUTSIDER)
 
 	def test_mention_joins_and_notifies(self):
-		thread = self.open_as(WRITER)["name"]
+		thread = self.thread_as(WRITER)
 		text = "@reader look"
 		entities = [{"offset": 0, "length": 7, "doctype": "User", "name": READER}]
 		payload = chat.send_message(thread, message=text, entities=json.dumps(entities))
@@ -120,7 +152,7 @@ class TestDocumentChat(ERPNextTestSuite):
 		)
 
 	def test_search_finds_messages_of_this_chat_only(self):
-		thread = self.open_as(WRITER)["name"]
+		thread = self.thread_as(WRITER)
 		chat.send_message(thread, message="Привіт, 100% готово")
 		chat.send_message(thread, message="інше")
 		self.assertEqual(len(chat.search_messages(thread, "привіт")), 1)

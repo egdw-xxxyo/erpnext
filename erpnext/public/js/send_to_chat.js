@@ -223,7 +223,12 @@ erpnext.send_to_chat.open_document = async function (doctype, name) {
 			reference_doctype: doctype,
 			reference_name: name,
 		});
-		window.location.href = "/app/employee-chat?thread=" + encodeURIComponent(res.name);
+		window.location.href = res.name
+			? "/app/employee-chat?thread=" + encodeURIComponent(res.name)
+			: "/app/employee-chat?ref_doctype=" +
+			  encodeURIComponent(doctype) +
+			  "&ref_name=" +
+			  encodeURIComponent(name);
 	} catch (e) {
 		frappe.msgprint(__("Failed to open chat"));
 	} finally {

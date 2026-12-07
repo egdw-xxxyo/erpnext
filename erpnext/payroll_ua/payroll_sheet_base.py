@@ -121,6 +121,13 @@ class PayrollSheetBase(Document):
 		bonuses = self._approved_bonuses()
 		official_paid = self._official_paid()
 		debts = self._debt_carried()
+		# Доплата до мінімуму бронювання — рішення бухгалтера, а не наслідок розрахунку: вона
+		# живе лише в рядку, тож перед перебудовою таблиці її запам'ятовуємо.
+		topups = {row.employee: flt(row.reservation_topup) for row in self.employees}
+		reserved = self._reserved(plan)
+		vacation_accrued = self._vacation_accrued(plan)
+		reservation_minimum = payroll_tax.reservation_minimum()
+		counts_vacation, counts_sick = payroll_tax.reservation_counts()
 		# Таблиця будується наново, а сліди виплати живуть лише тут — переносимо їх.
 		paid_marks = {
 			row.employee: (
@@ -151,19 +158,27 @@ class PayrollSheetBase(Document):
 			# Офіційна частина — нарахована сума: з неї утримуються ПДФО і військовий збір, тож
 			# на картку йде вже залишок. Дні беруться ті самі, що й в авансі — за календарем,
 			# а не за табелем (див. `plan_month`).
-			taxes = payroll_tax.split(flt(entry.paid_official, 2), employee)
+			topup = flt(topups.get(employee)) if self.pays_officially else 0.0
+			taxes = payroll_tax.split(flt(entry.paid_official, 2) + topup, employee)
 			earned_card = taxes.net
-			# Прогул оплачує лише офіційна половина — оклад за місяць фіксований. Готівкова за
-			# ці дні не платить і забирає назад те, що за них уже пішло на картку: людина може
-			# лишитися з меншою готівкою, а то й винною компанії (`debt_forward`).
+			# Те, що рахується до мінімуму бронювання: оклад за дні плюс доплата; відпускні й
+			# лікарняні — за налаштуванням (лікарняний уже сидить у `paid_official`).
+			required = employee in reserved and reservation_minimum > 0
+			counted = flt(
+				flt(entry.paid_official)
+				- (0 if counts_sick else flt(entry.get("sick_pay")))
+				+ (flt(vacation_accrued.get(employee)) if counts_vacation else 0)
+				+ topup,
+				2,
+			)
+			# Будь-який прогул (офіційний чи особистий облік) забирає зі своєї готівки день окладу:
+			# вона платить лише за відпрацьоване, а вже виплачене на картку повертається в
+			# `debt_forward`. Офіційну частину зменшує лише прогул, проведений як офіційний, — і
+			# робить це вже `plan_month` (дні в `paid_official`), тож окремого утримання немає.
 			absent_days = flt(entry.absent_days, 2)
 			month_days = flt(entry.month_working_days)
 			absent_cash = flt(flt(entry.cash_salary) / month_days * absent_days, 2) if month_days else 0
-			absent_official = (
-				flt(payroll_tax.net(flt(entry.official_salary) / month_days * absent_days, employee), 2)
-				if month_days
-				else 0
-			)
+			absent_official = 0.0
 			# Понаднормові — лише готівкою, за годинною ставкою повного окладу (див.
 			# `erpnext.payroll_ua.overtime`).
 			overtime_pay = flt(entry.get("overtime_pay"), 2)
@@ -214,6 +229,15 @@ class PayrollSheetBase(Document):
 					"official_salary": flt(entry.official_salary, 2),
 					"cash_salary": flt(entry.cash_salary, 2),
 					"earned_official": taxes.gross,
+					"reservation_required": 1 if required and self.pays_officially else 0,
+					"reservation_minimum": reservation_minimum if required and self.pays_officially else 0,
+					"reservation_counted": counted if required and self.pays_officially else 0,
+					"reservation_shortfall": (
+						flt(max(reservation_minimum - counted, 0), 2)
+						if required and self.pays_officially
+						else 0
+					),
+					"reservation_topup": topup,
 					"taxes_withheld": taxes.withheld,
 					"employer_ssc": taxes.ssc,
 					"earned_card": earned_card,
@@ -316,12 +340,57 @@ class PayrollSheetBase(Document):
 		rows = frappe.get_all(
 			"Payroll Sheet Item",
 			filters={"parent": sheet, "parenttype": "Payroll Sheet"},
-			fields=["employee", "paid", "earned_official", "advance_official"],
+			fields=["employee", "paid", "earned_official", "advance_official", "reservation_topup"],
 		)
 
+		# Доплата до мінімуму бронювання вже призначена — з готівки її утримують ще до виплати,
+		# інакше готівкову відомість можна закрити раніше, ніж офіційну.
 		return {
-			row.employee: flt(row.earned_official) if row.paid else flt(row.advance_official) for row in rows
+			row.employee: flt(row.earned_official)
+			if row.paid or flt(row.reservation_topup)
+			else flt(row.advance_official)
+			for row in rows
 		}
+
+	def _vacation_accrued(self, plan) -> dict:
+		"""Відпускні, нараховані працівникові в цьому місяці «Відомістю відпускних».
+
+		До зарплати для бронювання вони йдуть у місяць нарахування, а не в місяць днів
+		відпустки: перехідні відпускні (з минулого місяця на цей) враховує той місяць, у якому
+		їх нарахували. Нарахованими вважаємо виплачені рядки.
+		"""
+		if not self.pays_officially or not plan:
+			return {}
+
+		rows = frappe.db.sql(
+			"""
+			select item.employee, sum(item.gross) as gross
+			from `tabVacation Pay Sheet Item` item
+			join `tabVacation Pay Sheet` sheet on sheet.name = item.parent
+			where sheet.company = %(company)s
+				and sheet.period_start = %(start)s
+				and sheet.docstatus < 2
+				and item.paid = 1
+			group by item.employee
+			""",
+			{"company": self.company, "start": self.period_start},
+			as_dict=True,
+		)
+
+		return {row.employee: flt(row.gross, 2) for row in rows}
+
+	def _reserved(self, plan) -> set:
+		"""Хто з працівників мусить мати офіційну зарплату не нижче мінімуму бронювання."""
+		if not self.pays_officially or not plan:
+			return set()
+
+		return set(
+			frappe.get_all(
+				"Employee",
+				filters={"name": ("in", list(plan)), "custom_reservation_salary": 1},
+				pluck="name",
+			)
+		)
 
 	def _debt_carried(self):
 		"""Борг працівника з минулого місяця — те, чого не покрила його готівка.

@@ -64,6 +64,13 @@
   "cash_deduction",
   "debt_carried",
   "debt_forward",
+  "section_break_reservation",
+  "reservation_required",
+  "reservation_minimum",
+  "reservation_counted",
+  "column_break_reservation",
+  "reservation_shortfall",
+  "reservation_topup",
   "section_break_leave_pay",
   "official_days",
   "vacation_days",
@@ -605,6 +612,51 @@
    "fieldtype": "Data",
    "label": "Note",
    "read_only": 1
+  },
+  {
+   "fieldname": "section_break_reservation",
+   "fieldtype": "Section Break",
+   "label": "Reservation Minimum"
+  },
+  {
+   "fieldname": "reservation_required",
+   "fieldtype": "Check",
+   "label": "Reservation Minimum Applies",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reservation_minimum",
+   "fieldtype": "Currency",
+   "label": "Reservation Minimum",
+   "read_only": 1,
+   "precision": "2"
+  },
+  {
+   "fieldname": "reservation_counted",
+   "fieldtype": "Currency",
+   "label": "Counted Towards the Minimum",
+   "read_only": 1,
+   "precision": "2",
+   "description": "Official salary for the month plus the top-up; vacation pay accrued in this month and sick pay as the Payroll Tax Settings say."
+  },
+  {
+   "fieldname": "column_break_reservation",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reservation_shortfall",
+   "fieldtype": "Currency",
+   "label": "Below the Minimum By",
+   "read_only": 1,
+   "precision": "2"
+  },
+  {
+   "fieldname": "reservation_topup",
+   "fieldtype": "Currency",
+   "label": "Reservation Top-up",
+   "read_only": 1,
+   "precision": "2",
+   "description": "Gross amount added to the official salary to reach the minimum. The cash half takes back what of it was paid out: the net, taxes are not withheld from cash."
   }
  ],
  "index_web_pages_for_search": 1,

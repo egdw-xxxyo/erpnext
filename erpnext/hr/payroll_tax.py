@@ -76,6 +76,14 @@ def reservation_minimum() -> float:
 	return flt(_setting("minimum_reservation_salary"))
 
 
+def reservation_counts() -> tuple:
+	"""Що, крім окладу за відпрацьоване, входить у зарплату для порівняння з мінімумом
+	бронювання: `(відпускні, лікарняні)`. Закон про це мовчить, тож вирішує налаштування."""
+	vacation, sick = _setting("reservation_counts_vacation_pay"), _setting("reservation_counts_sick_pay")
+
+	return (True if vacation is None else bool(vacation), bool(sick))
+
+
 def reservation_average_minimum() -> float:
 	"""Мінімальна середня зарплата підприємства для критичності; не задана — той самий
 	мінімум, що й для заброньованого (закон ставить їх однаковими)."""

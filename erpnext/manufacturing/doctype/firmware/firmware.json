@@ -1,5 +1,6 @@
 {
  "actions": [],
+ "allow_rename": 1,
  "autoname": "field:firmware_name",
  "creation": "2026-11-27 12:00:00.000000",
  "doctype": "DocType",
@@ -7,11 +8,16 @@
  "field_order": [
   "firmware_name",
   "disabled",
-  "flashing_profile",
   "description",
   "fw_col",
-  "attribute_name",
   "latest_version",
+  "inputs_section",
+  "inputs",
+  "attributes_section",
+  "attributes",
+  "flash_section",
+  "flash_config",
+  "versions_section",
   "versions_html"
  ],
  "fields": [
@@ -29,14 +35,6 @@
    "label": "Disabled"
   },
   {
-   "fieldname": "flashing_profile",
-   "fieldtype": "Link",
-   "label": "Flashing Profile",
-   "options": "Flashing Profile",
-   "reqd": 1,
-   "in_list_view": 1
-  },
-  {
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Description"
@@ -44,14 +42,6 @@
   {
    "fieldname": "fw_col",
    "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "attribute_name",
-   "fieldtype": "Data",
-   "label": "Serial Attribute",
-   "default": "Прошивка",
-   "read_only": 1,
-   "description": "The serial number attribute that records the installed version"
   },
   {
    "fieldname": "latest_version",
@@ -62,9 +52,50 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "inputs_section",
+   "fieldtype": "Section Break",
+   "label": "Inputs",
+   "description": "Values the operator enters when flashing; the flash configuration turns them into what is written to the board"
+  },
+  {
+   "fieldname": "inputs",
+   "fieldtype": "Table",
+   "label": "Inputs",
+   "options": "Firmware Input"
+  },
+  {
+   "fieldname": "attributes_section",
+   "fieldtype": "Section Break",
+   "label": "Attributes",
+   "description": "Written onto the produced unit (its Serial No) when a board from the queue is flashed. Add any attribute: firmware version, hardware revision, variant ..."
+  },
+  {
+   "fieldname": "attributes",
+   "fieldtype": "Table",
+   "label": "Attributes",
+   "options": "Firmware Attribute"
+  },
+  {
+   "fieldname": "flash_section",
+   "fieldtype": "Section Break",
+   "label": "Flash Configuration"
+  },
+  {
+   "fieldname": "flash_config",
+   "fieldtype": "Code",
+   "label": "Flash Configuration",
+   "options": "JSON",
+   "description": "Chip family, extra records written beside the firmware, verification and operator instructions. Use Load Preset for a starting point"
+  },
+  {
+   "fieldname": "versions_section",
+   "fieldtype": "Section Break",
+   "label": "Versions"
+  },
+  {
    "fieldname": "versions_html",
    "fieldtype": "HTML",
-   "label": "Versions"
+   "label": ""
   }
  ],
  "index_web_pages_for_search": 1,

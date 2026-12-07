@@ -1,0 +1,70 @@
+{
+ "actions": [],
+ "creation": "2026-11-30 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "target_type",
+  "firmware",
+  "app",
+  "asset_pattern",
+  "version_regex"
+ ],
+ "fields": [
+  {
+   "fieldname": "target_type",
+   "fieldtype": "Select",
+   "label": "Target",
+   "options": "Firmware\nMobile App",
+   "default": "Firmware",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "firmware",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Firmware",
+   "options": "Firmware",
+   "depends_on": "eval:doc.target_type=='Firmware'",
+   "mandatory_depends_on": "eval:doc.target_type=='Firmware'"
+  },
+  {
+   "fieldname": "app",
+   "fieldtype": "Data",
+   "label": "App",
+   "default": "kalheon-android",
+   "in_list_view": 1,
+   "depends_on": "eval:doc.target_type=='Mobile App'",
+   "mandatory_depends_on": "eval:doc.target_type=='Mobile App'",
+   "description": "Mobile app key; its newest stable release is mirrored onto this site"
+  },
+  {
+   "description": "Shell-style pattern for the release file, e.g. *_gc9a01.uf2 or *.apk",
+   "fieldname": "asset_pattern",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Release File Pattern",
+   "reqd": 1
+  },
+  {
+   "description": "Optional. Regex applied to the file name; the first group becomes the version (e.g. (v[\\d.]+-rc\\d+)). Empty: the release tag",
+   "fieldname": "version_regex",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Version Regex"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-30 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Firmware Source Asset",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

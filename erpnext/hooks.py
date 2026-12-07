@@ -98,6 +98,8 @@ doctype_js = {
 	"User": "public/js/custom/user_company_access_button.js",
 	"Address": "public/js/address.js",
 	"Job Card": "public/js/custom/job_card.js",
+	"BOM": ["public/js/custom/bom_capacity.js", "public/js/custom/bom_firmware.js"],
+	"Item": "public/js/custom/bom_capacity.js",
 	"Communication": "public/js/communication.js",
 	"Event": "public/js/event.js",
 	"Newsletter": "public/js/newsletter.js",
@@ -322,6 +324,7 @@ after_migrate = [
 	"erpnext.crm.crm_sidebar.add_commercial_offer",
 	"erpnext.crm.crm_sidebar.add_client_base",
 	"erpnext.manufacturing.manufacturing_sidebar.add_production_line_pages",
+	"erpnext.manufacturing.capacity_setup.after_migrate",
 	"erpnext.setup.organization_sidebar.add_organization_links",
 	"erpnext.buying.buying_sidebar.add_buying_links",
 	"erpnext.stock.stock_sidebar.add_stock_links",
@@ -754,6 +757,7 @@ doc_events = {
 		],
 		"on_submit": [
 			"erpnext.support.service_repair.submit_stock_entry",
+			"erpnext.stock.transfer_receipts.ensure_receipt_posted",
 			"erpnext.stock.package_shipping.mark_shipped",
 			"erpnext.stock.doctype.material_request.material_request.update_completed_and_requested_qty",
 			# record which fiber reel each produced optical spool was wound from
@@ -772,8 +776,11 @@ doc_events = {
 		],
 		"after_insert": "erpnext.crm.doctype.lead_expense.lead_expense.sync_stock_entry_status",
 		"on_trash": "erpnext.crm.doctype.lead_expense.lead_expense.sync_stock_entry_status",
-		# a serial is issued only after the receipt that brought it in is posted
-		"before_submit": "erpnext.stock.serial_receipt_guard.block_unreceived",
+		# a serial is issued only after the receipt that brought it in is posted, and only from where it is
+		"before_submit": [
+			"erpnext.stock.serial_receipt_guard.block_unreceived",
+			"erpnext.stock.serial_location_guard.validate_serials_at_source",
+		],
 	},
 	# the route of a unit: which BOM step puts it into stock, and the steps after that
 	"BOM": {
@@ -1089,6 +1096,7 @@ scheduler_events = {
 			"erpnext.correspondence.mail_forward.sync_delivery_status",
 			"erpnext.utilities.todo_reminder.send_due_reminders",
 			"erpnext.access_control.sensitive_monitor.expire_unlocks",
+			"erpnext.stock.transfer_receipts.repair_recent",
 		],
 		"0/15 * * * *": [
 			"erpnext.manufacturing.doctype.bom_update_log.bom_update_log.resume_bom_cost_update_jobs",
@@ -1112,7 +1120,7 @@ scheduler_events = {
 		"erpnext.crm.notification_channels.sync_all",
 		"erpnext.projects.doctype.project.project.hourly_reminder",
 		"erpnext.devices.doctype.scanner.scanner.cleanup_scan_logs",
-		"erpnext.devices.doctype.mobile_app_release.mobile_app_release.poll_github_releases",
+		"erpnext.manufacturing.doctype.firmware_source.firmware_source.poll_sources",
 		"erpnext.correspondence.doctype.mail_forward_settings.mail_forward_settings.sync_all_mailboxes",
 		"erpnext.correspondence.mail_forward.check_forwarding_health",
 	],
@@ -1134,6 +1142,7 @@ scheduler_events = {
 		"erpnext.crm.opportunity_rules.refresh_overdue_flags",
 		"erpnext.crm.chat_archive.auto_archive_entity_chats",
 		"erpnext.crm.chat_archive.auto_deep_archive",
+		"erpnext.crm.chat_archive.purge_empty_threads",
 		"erpnext.payroll_ua.doctype.salary_advance.salary_advance.create_monthly_advance",
 		"erpnext.manufacturing.doctype.production_line.production_line.check_critical_stock",
 	],

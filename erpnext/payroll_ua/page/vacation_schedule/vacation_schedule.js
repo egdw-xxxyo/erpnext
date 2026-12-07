@@ -121,6 +121,44 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 		return `<span class="indicator-pill ${color}">${flt(value, 0)}</span>`;
 	}
 
+	function year_balance_cell(y) {
+		if (flt(y.used) > flt(y.limit)) {
+			return `<span class="indicator-pill red" title="${__("More than the annual {0} days", [
+				y.limit,
+			])}">${flt(y.balance, 0)}</span>`;
+		}
+
+		if (y.balance < 0) {
+			return `<span class="indicator-pill orange" title="${__("Taken in advance of accrual")}">${flt(
+				y.balance,
+				0
+			)}</span>`;
+		}
+
+		return balance_cell(y.balance);
+	}
+
+	// the table takes all the room below it, down to the bottom of the window
+	function fit_height($element) {
+		const top = $element.length ? $element.offset().top : 0;
+
+		return `${Math.max(320, Math.floor(window.innerHeight - top - 24))}px`;
+	}
+
+	function difference_cell(value) {
+		if (!cint(value)) return `<span class="text-muted">·</span>`;
+
+		if (value > 0) {
+			return `<span class="indicator-pill red" title="${__(
+				"Was on vacation per the attendance sheet but no official vacation"
+			)}">${cint(value)}</span>`;
+		}
+
+		return `<span class="indicator-pill orange" title="${__(
+			"More official vacation days than the attendance sheet shows"
+		)}">${cint(value)}</span>`;
+	}
+
 	function render_year() {
 		const rows = state.data.rows || [];
 
@@ -146,11 +184,25 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 				html: (row) => days_cell(row.months[index].taken),
 			})),
 			{
-				key: "taken",
-				label: __("Taken"),
+				key: "taken_official",
+				label: __("Taken OV"),
 				align: "right",
-				value: (row) => sum(row.months, "taken"),
-				html: (row) => `<b>${sum(row.months, "taken")}</b>`,
+				value: (row) => row.official_taken,
+				html: (row) => `<b>${cint(row.official_taken)}</b>`,
+			},
+			{
+				key: "taken_unofficial",
+				label: __("Taken UV"),
+				align: "right",
+				value: (row) => row.unofficial_taken,
+				html: (row) => `<b>${cint(row.unofficial_taken)}</b>`,
+			},
+			{
+				key: "difference",
+				label: __("UV − OV"),
+				align: "right",
+				value: (row) => row.difference,
+				html: (row) => difference_cell(row.difference),
 			},
 			{
 				key: "accrued",
@@ -161,14 +213,14 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 			},
 			{
 				key: "spent",
-				label: __("Spent"),
+				label: __("Spent OV"),
 				align: "right",
 				value: (row) => row.months[11].spent,
 				html: (row) => row.months[11].spent,
 			},
 			{
 				key: "balance",
-				label: __("Balance"),
+				label: __("Balance OV"),
 				align: "right",
 				value: (row) => row.months[11].balance,
 				html: (row) => balance_cell(row.months[11].balance),
@@ -183,11 +235,15 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 			},
 		];
 
-		$body.empty();
+		$body.html(
+			`<p class="text-muted">${__(
+				"OV — official vacation (this schedule); UV — vacation per the attendance sheet."
+			)}</p><div class="vs-all"></div>`
+		);
 		new erpnext.DataTable({
-			parent: $body,
-			storage_key: "vacation-schedule-year",
-			max_height: "70vh",
+			parent: $body.find(".vs-all"),
+			storage_key: "vacation-schedule-year-v2",
+			max_height: fit_height($body.find(".vs-all")),
 			rows,
 			columns,
 			on_row_click: (row) => {
@@ -199,7 +255,9 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 	function render_year_person(row) {
 		$body.html(`<div style="margin-bottom: 12px">${person_html(row)}</div>
 			<div class="vs-table"></div>
-			<h5 style="margin: 24px 0 4px">${__("Work Years")}</h5>
+			<h5 style="margin: 24px 0 4px">${__("Work Years")} <small class="text-muted">${__("as of {0}", [
+			frappe.datetime.str_to_user(row.as_of),
+		])}</small></h5>
 			<p class="text-muted">${__(
 				"Annual vacation must be given by the end of the work year, at the latest 12 months after it (Law on Vacations, art. 12)."
 			)}</p>
@@ -252,8 +310,9 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 
 	function render_work_years(row) {
 		const rows = [...row.work_years].reverse();
+		const can_edit = Boolean(state.data.can_edit_initial);
 
-		if (cint(row.legacy_opening) || !rows.length) {
+		if (can_edit && cint(row.legacy_opening)) {
 			rows.push({ legacy: true, used: row.legacy_opening });
 		}
 
@@ -269,7 +328,7 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 					value: (y) => (y.legacy ? 0 : y.work_year),
 					html: (y) =>
 						y.legacy
-							? `<i>${__("Paid before ERP, year not set")}</i>`
+							? `<i>${__("Initial used days, year not set")}</i>`
 							: `${frappe.datetime.str_to_user(y.from_date)} – ${frappe.datetime.str_to_user(
 									y.to_date
 							  )}`,
@@ -280,19 +339,23 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 					align: "right",
 					html: (y) => (y.legacy ? "" : y.accrued),
 				},
-				{
-					key: "explicit",
-					label: __("Paid Before ERP"),
-					align: "right",
-					html: (y) =>
-						`${
-							y.legacy ? flt(y.used) : flt(y.explicit)
-						} <a href="#" class="vs-edit-opening" data-year="${
-							y.legacy ? "" : y.work_year
-						}" data-days="${y.legacy ? flt(y.used) : flt(y.explicit)}" title="${__(
-							"Edit"
-						)}"><i class="fa fa-pencil"></i></a>`,
-				},
+				...(can_edit
+					? [
+							{
+								key: "explicit",
+								label: __("Initial Used Days"),
+								align: "right",
+								html: (y) =>
+									`${
+										y.legacy ? flt(y.used) : flt(y.explicit)
+									} <a href="#" class="vs-edit-opening" data-year="${
+										y.legacy ? "" : y.work_year
+									}" data-days="${y.legacy ? flt(y.used) : flt(y.explicit)}" title="${__(
+										"Edit"
+									)}"><i class="fa fa-pencil"></i></a>`,
+							},
+					  ]
+					: []),
 				{
 					key: "used",
 					label: __("Used (total)"),
@@ -303,7 +366,7 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 					key: "balance",
 					label: __("Balance"),
 					align: "right",
-					html: (y) => (y.legacy ? "" : balance_cell(y.balance)),
+					html: (y) => (y.legacy ? "" : year_balance_cell(y)),
 				},
 				{
 					key: "deadline",
@@ -330,8 +393,8 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 	function edit_opening(row, work_year, days) {
 		const dialog = new frappe.ui.Dialog({
 			title: work_year
-				? __("Days Used and Paid Before ERP — work year {0}", [work_year])
-				: __("Days Used and Paid Before ERP — year not set"),
+				? __("Initial Used Days — work year {0}", [work_year])
+				: __("Initial Used Days — year not set"),
 			fields: [
 				{
 					fieldname: "employee_name",
@@ -431,6 +494,7 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 			</table></div>`);
 
 		bind_grid();
+		$body.find(".vs-scroll").css("max-height", fit_height($body.find(".vs-scroll")));
 	}
 
 	function bind_grid() {

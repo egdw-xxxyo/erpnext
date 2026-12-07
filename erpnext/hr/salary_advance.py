@@ -59,6 +59,7 @@ EMPTY_STATS = {
 	"unpaid_leave_days": 0.0,
 	"sick_days": 0.0,
 	"absent_days": 0.0,
+	"official_absent_days": 0.0,
 	"overtime_hours": 0.0,
 	"shortfall_hours": 0.0,
 }
@@ -147,6 +148,18 @@ def plan_advance(
 			holiday_dates,
 		),
 	)
+	leaves = _with_official_vacations(
+		leaves,
+		[employee.name for employee in employees],
+		period_start,
+		cutoff,
+		lambda name: _holiday_dates(
+			holiday_lists.get(name),
+			add_days(period_start, -average_pay.LOOKBACK_DAYS),
+			period_end,
+			holiday_dates,
+		),
+	)
 	# Лікарняний платиться випадком: частину роботодавця несе лише зарплата за повний місяць,
 	# аванс її не платить (див. `erpnext.payroll_ua.sick_rules.employer_pay`).
 	from erpnext.payroll_ua import sick_rules
@@ -225,7 +238,12 @@ def plan_advance(
 		)
 		# Офіційна половина: оклад — лише за дні, коли людина не була у відпустці чи на
 		# лікарняному; ті дні оплачуються окремо за середньою.
-		official_days = flt(max(planned_days - leave.working_days, 0), 2)
+		# Офіційну частину зменшують лише офіційні підстави: відпустка з табеля відпусток,
+		# випадок лікарняного й прогул без поважної причини, проведений як офіційний. Решта
+		# відміток табеля — особистий облік, що впливає лише на готівку (див. `plan_month`).
+		official_days = flt(
+			max(planned_days - leave.working_days - flt(attendance.official_absent_days), 0), 2
+		)
 		# Відпускні тут не платяться: їх оплачує «Відомість відпускних» блоком днів (див.
 		# `erpnext.payroll_ua.doctype.vacation_pay_sheet`). Лікарняний — частина роботодавця
 		# закритих випадків, і лише в зарплаті за місяць; частину фонду платить сам випадок.
@@ -307,6 +325,34 @@ def plan_advance(
 		row.paid_cash = row.advance_cash
 
 	return rows
+
+
+def _with_official_vacations(leaves: dict, employees: list, start, end, holidays_of) -> dict:
+	"""Підміняє відпустки календаря записами табеля відпусток («Офіційна відпустка»).
+
+	Відпустка за відміткою табеля чи заявкою — особистий облік і офіційної зарплати не
+	чіпає, а офіційна відпустка відміток не створює, тож без цього оклад за її дні лишався
+	в авансі й у зарплаті, хоч ці дні оплачує «Відомість відпускних». Лікарняний лишається
+	як є: у табель він потрапляє лише з випадку лікарняного.
+	"""
+	from erpnext.payroll_ua import vacation_schedule
+
+	official = vacation_schedule.official_days(
+		employees, add_days(getdate(start), -average_pay.LOOKBACK_DAYS), end
+	)
+	start, end = getdate(start), getdate(end)
+
+	for kinds in leaves.values():
+		kinds[average_pay.VACATION] = {}
+
+	for employee, dates in official.items():
+		kinds = leaves.setdefault(employee, {average_pay.VACATION: {}, average_pay.SICK: {}})
+		days = average_pay._bridged(set(dates), holidays_of(employee))
+		kinds[average_pay.VACATION] = {
+			day: case for day, case in average_pay._cases(days).items() if start <= day <= end
+		}
+
+	return leaves
 
 
 def apply_advance(company, year, month, rows) -> list:
@@ -510,6 +556,7 @@ def attendance_stats(employees: list, start, end) -> dict:
 			"employee",
 			"status",
 			"leave_application",
+			"custom_official_absence",
 			"overtime_hours",
 			"shortfall_hours",
 		],
@@ -533,6 +580,7 @@ def attendance_stats(employees: list, start, end) -> dict:
 			entry.sick_days += 1
 		elif row.status == "Absent":
 			entry.absent_days += 1
+			entry.official_absent_days += cint(row.custom_official_absence)
 		elif row.status == "On Leave":
 			entry["unpaid_leave_days" if lwp else "leave_days"] += 1
 

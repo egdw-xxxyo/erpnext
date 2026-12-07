@@ -29,8 +29,8 @@ class Settings:
 
 	allowed_users: list[str] = field(default_factory=lambda: _list("OPS_ALLOWED_USERS"))
 	session_secret: str = field(default_factory=lambda: os.environ.get("OPS_SESSION_SECRET", ""))
-	session_ttl: int = field(default_factory=lambda: _int("OPS_SESSION_TTL", 3600))
-	session_idle: int = field(default_factory=lambda: _int("OPS_SESSION_IDLE", 1800))
+	session_ttl: int = field(default_factory=lambda: _int("OPS_SESSION_TTL", 7200))
+	session_idle: int = field(default_factory=lambda: _int("OPS_SESSION_IDLE", 7200))
 
 	# Encrypts secrets-at-rest (currently: the off-host FTP backup target
 	# password) written to OPS_DATA_DIR. Deliberately separate from

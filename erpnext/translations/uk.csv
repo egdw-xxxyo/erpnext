@@ -3173,7 +3173,7 @@ Data Source,Джерело даних
 Date,Дата
 Date ,Дата
 Date Based On,Дата заснована на
-Date Of Retirement,Дата вибуття
+Date Of Retirement,Дата виходу на пенсію
 Date Settings,Налаштування дати
 Date must be between {0} and {1},Дата повинна бути між {0} та {1}
 Date of Birth,Дата народження
@@ -3183,7 +3183,7 @@ Date of Commencement should be greater than Date of Incorporation,"Дата по
 Date of Establishment,Дата заснування
 Date of Incorporation,Дата реєстрації
 Date of Issue,Дата випуску
-Date of Joining,Дата влаштування
+Date of Joining,Дата прийняття
 Date of Transaction,Дата здійснення операції
 Date: ,Дата:
 Date: {0} to {1},Дата: {0} до {1}
@@ -18389,3 +18389,252 @@ Calendar year in which the work year starts (it starts on the hire date annivers
 Days Already Used and Paid,Дні вже використані й оплачені
 The days already paid cannot be negative.,Оплачені дні не можуть бути від'ємними.
 The employee already has an opening balance for this work year: {0},У працівника вже є вхідний залишок за цей робочий рік: {0}
+Vacations,Відпустки
+Initial Used Days,Початково використано
+"Initial used days, year not set","Початково використано, рік не вказано"
+Initial Used Days — work year {0},Початково використано — робочий рік {0}
+Initial Used Days — year not set,Початково використано — рік не вказано
+More than the annual {0} days,Більше ніж {0} днів на рік
+Taken in advance of accrual,Взято наперед нарахування
+{0} days is more than the annual {1} days for one work year.,{0} днів — більше ніж {1} днів на рік за один робочий рік.
+as of {0},станом на {0}
+Allow Editing Initial Vacation Days,Дозволити редагувати початково використані дні відпусток
+"Lets HR enter the initial used vacation days in the Vacation Schedule. Needed once during migration, then turn it off.","Дозволяє кадрам вносити початково використані дні відпусток у Табелі відпусток. Потрібно один раз під час міграції; потім вимкніть."
+Editing the initial vacation days is turned off in Payroll Tax Settings.,Редагування початково використаних днів відпусток вимкнено в Налаштуваннях податків на зарплату.
+Taken OV,Взято ОВ
+Taken UV,Взято УВ
+UV − OV,УВ − ОВ
+Spent OV,Використано ОВ
+Balance OV,Баланс ОВ
+Was on vacation per the attendance sheet but no official vacation,"У табелі відвідуваності є відпустка, а офіційної немає"
+More official vacation days than the attendance sheet shows,"Офіційних днів відпустки більше, ніж у табелі відвідуваності"
+OV — official vacation (this schedule); UV — vacation per the attendance sheet.,ОВ — офіційна відпустка (цей табель); УВ — відпустка за табелем відвідуваності.
+Firmware Source,Джерело прошивок
+Firmware Source Asset,Файл прошивки в релізі
+Repository URL,URL репозиторію
+"Repository page, e.g. http://172.16.51.20/TraktorTeam/CRSF_SFP_HUB or https://github.com/owner/repo. GitHub and Gitea are supported","Сторінка репозиторію, напр. http://172.16.51.20/TraktorTeam/CRSF_SFP_HUB або https://github.com/owner/repo. Підтримуються GitHub і Gitea"
+Include Pre-releases,Враховувати пре-релізи
+Import release candidates marked Pre-release,"Імпортувати релізи, позначені як Pre-release"
+Access token with read access to the repository,Токен із правом читання репозиторію
+Last Synced On,Остання синхронізація
+Firmwares in a Release,Прошивки в релізі
+Release File Pattern,Шаблон файлу релізу
+"Shell-style pattern for the release file, e.g. *_gc9a01.uf2","Шаблон назви файлу релізу, напр. *_gc9a01.uf2"
+Version Regex,Regex версії
+Optional. Regex applied to the file name; the first group becomes the version (e.g. (v[\d.]+-rc\d+)). Empty: the release tag,Необов'язково. Regex для назви файлу; перша група стає версією (напр. (v[\d.]+-rc\d+)). Порожньо — тег релізу
+Imported From,Імпортовано з
+Release Tag,Тег релізу
+Sync Releases,Синхронізувати релізи
+Downloading releases…,Завантаження релізів…
+Sync finished with errors: {0},Синхронізацію завершено з помилками: {0}
+{0} new firmware version(s) imported,Імпортовано нових версій прошивки: {0}
+Repository URL must look like https://host/owner/name,URL репозиторію має виглядати як https://host/owner/name
+Row {0}: invalid version regex: {1},Рядок {0}: некоректний regex версії: {1}
+Firmwares,Прошивки
+Release Source,Джерело релізів
+APK File Pattern,Шаблон файлу APK
+Repository the Android app is published to (set an APK File Pattern on it). It is checked once an hour together with the firmware releases,"Репозиторій, у який публікується Android-застосунок (на ньому має бути вказано шаблон файлу APK). Перевіряється раз на годину разом із релізами прошивок"
+"Set when this repository also publishes the Android app, e.g. *.apk. The newest stable release's APK is mirrored onto this site (see Mobile App Settings)","Вкажіть, якщо репозиторій також публікує Android-застосунок, напр. *.apk. APK найновішого стабільного релізу копіюється на цей сайт (див. «Налаштування мобільного застосунку»)"
+Checking the repository for a new release...,Перевіряємо репозиторій на новий реліз...
+Choose a Release Source first,Спочатку виберіть джерело релізів
+No published release in the repository,У репозиторії немає опублікованого релізу
+Release {0} has no file matching {1},У релізі {0} немає файлу за шаблоном {1}
+Browser Log,Лог браузера
+Full flashing log from the operator's browser. Kept for the last 100 attempts only,Повний лог прошивання з браузера оператора. Зберігається лише для останніх 100 спроб
+How Many Can We Make,Скільки можна зібрати
+"How Many Can We Make: {0}","Скільки можна зібрати: {0}"
+From {0},Зі складу {0}
+From all warehouses,З усіх складів
+"Units of {0}, counted from components already in stock","Одиниць {0}, рахуємо з комплектуючих, які вже є на складі"
+In Warehouse,На складі
+Can Make Here,Можна зібрати тут
+Can Make Total,Можна зібрати всього
+In {0},На {0}
+All warehouses,Усі склади
+Check Stock of Item,Перевірити залишок номенклатури
+Limited by {0},Обмежує: {0}
+Sub-assembly,Підзбірка
+Can Build Here,Можна дозібрати тут
+Can Build Total,Можна дозібрати всього
+Deduct Reservations,Вирахувати резерви
+"Subtract stock already reserved for sales orders, work orders, subcontracting and production plans","Відняти залишок, уже зарезервований під замовлення клієнтів, наряди на роботу, субпідряд і плани виробництва"
+Include Rejected Warehouses,Враховувати склади браку
+Include Sub-assemblies,Враховувати підзбірки
+"Use finished sub-assemblies first, then build the missing ones from their components, on every level","Спершу беремо готові підзбірки, а яких бракує — збираємо з їхніх комплектуючих, на всіх рівнях"
+Item and Qty in BOM,Номенклатура і кількість у нормі
+Needed for {0},Потрібно на {0}
+To Build,Дозібрати
+Shortage,Не вистачає
+To Order for {0},Замовити на {0}
+Copy List,Скопіювати список
+Everything is in stock,Усе є на складі
+How Many Do We Want to Make,Скільки хочемо зібрати
+Shows what is missing and the list to order,"Покаже, чого не вистачає, і список на замовлення"
+Show Free Stock,Показати вільні залишки
+"Minus stock already reserved for sales orders, work orders, subcontracting and production plans","За мінусом уже зарезервованого під замовлення клієнтів, наряди на роботу, субпідряд і плани виробництва"
+BOM Capacity Analysis,Аналіз залишків за нормою
+Qty in BOM,Кількість у нормі
+Only Items to Order,"Лише те, що треба замовити"
+Items to Order for {0},Позицій замовити на {0}
+"{0} in {1}, {2}","{0} на {1}, {2}"
+"{0} in all warehouses, {1}","{0} на всіх складах, {1}"
+In Purchasing,У закупівлі
+Order More,Замовити ще
+Exploded Items,Розгорнутий склад
+Include Exploded Items,Враховувати розгорнутий склад
+Show exploded view,Показати розгорнутий склад
+Fetch exploded BOM (including sub-assemblies),Отримати розгорнутий склад норми (разом із підзбірками)
+BOM Explosion Item,Позиція розгорнутого складу норми
+"On expanding a row in the Items to Manufacture table, you'll see an option to 'Include Exploded Items'. Ticking this includes raw materials of the sub-assembly items in the production process.",При розгортанні рядка в таблиці «Вироби для виготовлення» ви побачите опцію «Враховувати розгорнутий склад». Встановлення цього прапорця додає у виробничий процес сировину з підзбірок.
+To add subcontracted Item's raw materials if include exploded items is disabled.,"Для додавання сировини по субпідрядних товарах, якщо вимкнено параметр «Враховувати розгорнутий склад»."
+Stock Qty,Кількість в одиницях запасу
+Qty Consumed Per Unit,Витрата на одиницю
+Sourced by Supplier,Забезпечує постачальник
+Include Item In Manufacturing,Враховувати у виробництві
+Is Sub Assembly Item,Є підзбіркою
+Without a work order,Без наряду на роботу
+empty: keep the board's own,порожньо: залишити власний номер плати
+Flash,Прошити
+No firmware has a released version,Немає прошивки з випущеною версією
+No serial is written: the board keeps its own,Номер не записується: плата залишає свій
+Board is flashed,Плата прошита
+Choose a released version of {0},Виберіть випущену версію {0}
+Firmware {0} is disabled,Прошивку {0} вимкнено
+"This flash writes no serial, so there is nothing to read back from the console","Це прошивання не записує номер, тож у консолі нічого перевіряти"
+Repository the Android app is published to (add a Mobile App row to its Firmwares table). It is checked once an hour together with the firmware releases,"Репозиторій, у який публікується Android-застосунок (додайте рядок «Мобільний застосунок» у таблицю прошивок). Перевіряється раз на годину разом із релізами прошивок"
+App,Застосунок
+Mobile app key; its newest stable release is mirrored onto this site,Ключ мобільного застосунку; його найновіший стабільний реліз копіюється на цей сайт
+"Shell-style pattern for the release file, e.g. *_gc9a01.uf2 or *.apk","Шаблон назви файлу релізу, напр. *_gc9a01.uf2 або *.apk"
+Check Files,Перевірити файли
+Reading releases…,Читання релізів…
+Files in the latest releases,Файли в останніх релізах
+Release,Реліз
+Picked For,Для чого вибрано
+Stable,Стабільний
+Pre-release,Пре-реліз
+Firmware Image,Образ прошивки
+Firmware File,Файл прошивки
+Built firmware image. Locked once released,Зібраний образ прошивки. Після випуску блокується
+Image Blocks,Блоків образу
+Attach the firmware file first,Спочатку прикріпіть файл прошивки
+Firmware Input,Поле вводу прошивки
+Values the operator enters when flashing; the flash configuration turns them into what is written to the board,"Значення, які оператор вводить під час прошивання; конфігурація прошивання перетворює їх на те, що записується в плату"
+Flash Configuration,Конфігурація прошивання
+"Chip family, extra records written beside the firmware, verification and operator instructions. Use Load Preset for a starting point","Сімейство чипа, додаткові записи поруч із прошивкою, перевірка та інструкція оператору. «Завантажити пресет» дає відправну точку"
+Lowercase name used as {key} in the flash configuration,"Назва малими літерами, що використовується як {key} у конфігурації прошивання"
+Choices,Варіанти
+One choice per line,Один варіант на рядок
+Max Length,Макс. довжина
+Allowed Pattern,Дозволений шаблон
+Regular expression the whole value must match,"Регулярний вираз, якому має відповідати все значення"
+Uppercase,Великі літери
+Names the Board,Називає плату
+Shown as the board's name on the flashing page and in the file name,Показується як назва плати на сторінці прошивання та в назві файлу
+From Work Order,З наряду на роботу
+Filled automatically from the unit's board serial when flashing from the queue,Заповнюється автоматично серійним номером плати одиниці при прошиванні з черги
+Hint,Підказка
+Choice,Вибір
+Input Values,Введені значення
+Load Preset,Завантажити пресет
+Preset,Пресет
+Load,Завантажити
+Preset loaded. Save to keep it,"Пресет завантажено. Збережіть, щоб залишити"
+Test Mapping,Перевірити відображення
+Show Bytes,Показати байти
+Written to the board,Записується в плату
+Nothing is written beside the firmware,Крім прошивки нічого не записується
+Save the firmware first: the test uses the saved configuration,Спочатку збережіть прошивку: перевірка використовує збережену конфігурацію
+Unknown preset {0},Невідомий пресет {0}
+Flash configuration is not valid JSON: {0},Конфігурація прошивання не є коректним JSON: {0}
+Flash configuration must be a JSON object,Конфігурація прошивання має бути JSON-об'єктом
+"{0} must be a number, got {1}","{0} має бути числом, а не {1}"
+{0}: from_end needs target.flash_size,{0}: для from_end потрібен target.flash_size
+{0}: give offset or from_end,{0}: вкажіть offset або from_end
+{0}: encoding must be one of {1},{0}: encoding має бути одним із {1}
+{0}: every field needs a value template,{0}: кожне поле потребує шаблону значення
+Write {0},Запис {0}
+verify.mode must be Console or Operator,verify.mode має бути Console або Operator
+verify.pattern is required for console verification,Для перевірки через консоль потрібен verify.pattern
+"Input key {0} must be lowercase letters, digits and _, starting with a letter","Ключ поля {0} має складатися з малих літер, цифр і _ та починатися з літери"
+Input key {0} is used twice,Ключ поля {0} використано двічі
+Input {0}: invalid regex: {1},Поле {0}: некоректний регулярний вираз: {1}
+{0}: at most {1} characters,{0}: щонайбільше {1} символів
+{0}: {1} has characters that cannot be written,"{0}: у значенні {1} є символи, які не можна записати"
+{0}: choose one of {1},{0}: виберіть одне з {1}
+Input {0} has no value,Поле {0} не має значення
+{0} contains characters outside ASCII,{0} містить символи поза ASCII
+{0} is longer than {1} bytes,{0} довше за {1} байт
+{0} is not a hex string,{0} не є hex-рядком
+{0} does not fit {1},{0} не вміщується в {1}
+The flash configuration uses inputs that do not exist: {0},"Конфігурація прошивання використовує поля, яких немає: {0}"
+Firmware {0} has no flash configuration,Для прошивки {0} не задано конфігурацію прошивання
+Configure flashing on the Firmware first,Спочатку налаштуйте прошивання в самій прошивці
+This flash has nothing to read back from the console,У цього прошивання немає чого перевіряти в консолі
+"The firmware reaches 0x{0}, overlapping the record at 0x{1}",Прошивка сягає 0x{0} і перекриває запис за адресою 0x{1}
+Firmware Attribute,Атрибут прошивки
+"Written onto the produced unit (its Serial No) when a board from the queue is flashed. Add any attribute: firmware version, hardware revision, variant ...","Записується на виготовлену одиницю (її Serial No) після прошивання плати з черги. Можна додати будь-який атрибут: версію прошивки, ревізію плати, варіант тощо"
+"Template: {firmware}, {version} and any input key, e.g. {firmware} {version} or {revision}. An empty result leaves the attribute untouched","Шаблон: {firmware}, {version} і будь-який ключ поля вводу, напр. {firmware} {version} або {revision}. Порожній результат не змінює атрибут"
+Input key {0} is reserved,Ключ поля {0} зарезервований
+Row {0}: the value uses inputs that do not exist: {1},"Рядок {0}: значення використовує поля, яких немає: {1}"
+Apply To,Застосувати до
+Serial No and Item,Serial No і товар
+Release Imported Versions,Випускати імпортовані версії
+Imported versions become Released at once. Untick to review each one as a Draft first,"Імпортовані версії одразу стають «Випущені». Зніміть, щоб спершу перевіряти кожну як чернетку"
+"Per-product metadata (the firmware last flashed, and anything added later)","Метадані товару (остання прошита прошивка та все, що додасться пізніше)"
+Source Status,Статус у репозиторії
+Status of the release in the repository: Release or Pre-release,Статус релізу в репозиторії: Release або Pre-release
+Row {0}: version {1} does not belong to firmware {2},Рядок {0}: версія {1} не належить прошивці {2}
+Row {0}: version {1} is not released,Рядок {0}: версію {1} не випущено
+Override parameters,Перезаписати параметри
+Keep Board Parameters,Залишити параметри плати
+Only the firmware was written; the serial and other parameters stayed as the board had them,Записано лише прошивку; серійний номер та інші параметри лишились такими, як були на платі
+Order Amount for {0},Сума до замовлення на {0}
+Order Amount (no purchase rate),Сума до замовлення (немає ціни закупівлі)
+Items Without Purchase Rate,Позицій без ціни закупівлі
+How Many Do We Need,Скільки потрібно
+"Balance after {0}, {1}","Залишок після {0}, {1}"
+"Order More, {0}","Замовити ще, {0}"
+Amount to Order,Сума до замовлення
+"In {0}, {1}","На складі {0}, {1}"
+"In All Warehouses, {0}","На всіх складах, {0}"
+"In Purchasing, {0}","У закупівлі, {0}"
+Entered Manually,Введено вручну
+Item Check: {0},Перевірка номенклатури: {0}
+Leave empty to take it from the BOM,"Порожньо — береться з норми на «Скільки хочемо зібрати»"
+"To Build, {0}","Дозібрати, {0}"
+BOM Summary: {0},Підсумок за нормою: {0}
+"Stock Entry {0} did not post both sides of the move of {1}. Nothing was packed.","Рух ТМЦ {0} не провів обидві сторони переміщення {1}. Нічого не запаковано."
+Row {0}: Serial No {1} is not in {2},Рядок {0}: серійний номер {1} відсутній на складі {2}
+Serial number is not in the source warehouse,Серійного номера немає на складі-відправнику
+Serial Ledger Mismatch,Розбіжність серійних номерів і складського регістру
+Ledger Qty,Кількість у регістрі
+Serial No Warehouse,Склад у серійному номері
+Ledger quantity is not 0 or 1,Кількість у регістрі не 0 і не 1
+"Ledger says in stock, Serial No says otherwise","Регістр: на складі, серійний номер: інакше"
+"Official Absence","Офіційний прогул"
+"Absence Kind","Вид відсутності"
+"Personal tracking (cash salary only)","Особистий облік (лише готівкова зарплата)"
+"Official absence without cause (official salary and cash)","Офіційний прогул без причини (офіційна зарплата і готівка)"
+"An official absence also reduces the official salary and the advance. Personal tracking reduces only the cash salary at the end of the month.","Офіційний прогул зменшує також офіційну зарплату й аванс. Особистий облік зменшує лише готівкову зарплату наприкінці місяця."
+"Unexcused absence recorded officially: reduces the official salary and the advance. Unchecked, the day is personal tracking and reduces only the cash salary.","Прогул без поважної причини, проведений офіційно: зменшує офіційну зарплату й аванс. Без позначки день — особистий облік і зменшує лише готівкову зарплату."
+"Counted Towards the Reservation Minimum","Що рахується до мінімуму бронювання"
+"Vacation Pay Counts","Відпускні враховуються"
+"Vacation pay is wages (additional salary) and is counted in the month it is accrued, including transitional vacation pay. It is added to the official salary when that is compared with the reservation minimum.","Відпускні — це заробітна плата (додаткова) і враховуються в місяць нарахування, зокрема й перехідні. Вони додаються до офіційної зарплати, коли її порівнюють з мінімумом бронювання."
+"Sick Pay Counts","Лікарняні враховуються"
+"Sick pay is statistically not part of the wage fund, so by default it is left out of the comparison.","Лікарняні за статистикою не входять у фонд оплати праці (Інструкція Держкомстату № 5), тому за замовчуванням у порівнянні не враховуються."
+"Reservation Minimum Applies","Мінімум бронювання діє"
+"Counted Towards the Minimum","Враховано до мінімуму"
+"Official salary for the month plus the top-up; vacation pay accrued in this month and sick pay as the Payroll Tax Settings say.","Офіційна зарплата за місяць плюс доплата; відпускні, нараховані в цьому місяці, і лікарняні — як сказано в налаштуваннях зарплатних податків."
+"Below the Minimum By","Менше за мінімум на"
+"Reservation Top-up","Доплата до мінімуму бронювання"
+"Gross amount added to the official salary to reach the minimum. The cash half takes back what of it was paid out: the net, taxes are not withheld from cash.","Нарахована сума, додана до офіційної зарплати до мінімуму. Готівкова половина забирає з неї виплачене — суму після податків; податки з готівки не утримуються."
+"Set the minimum salary for reservation in the Payroll Tax Settings first.","Спершу вкажіть мінімальну зарплату для бронювання в налаштуваннях зарплатних податків."
+"Nobody needs a top-up: every salary already meets the minimum.","Доплата нікому не потрібна: кожна зарплата вже не нижча за мінімум."
+"Top Up to Reservation Minimum","Доплатити до мінімуму бронювання"
+"Top Up to Minimum","Доплатити до мінімуму"
+"Remove Top-up","Зняти доплату"
+"Top-up","Доплата"
+"Reservation","Бронювання"
+"{0} employees are below the reservation minimum — top up their official salary.","{0} працівників нижче мінімуму бронювання — доплатіть їм офіційну зарплату."
+"The top-up is accrued with taxes. The cash half takes back only what was paid out: the amount after PIT and military levy.","Доплата нараховується з податками. Готівкова половина забирає лише виплачене: суму після ПДФО й військового збору."
+"Top up the official salary to the reservation minimum for every unpaid employee below it? The cash half will take the paid part back.","Доплатити офіційну зарплату до мінімуму бронювання кожному невиплаченому працівнику нижче нього? Готівкова половина забере виплачену частину."
