@@ -50,6 +50,7 @@
   "gross_pay",
   "employer_ssc",
   "advance_official",
+  "sick_paid_official",
   "advance_card",
   "advance_cash",
   "column_break_payout",
@@ -384,6 +385,13 @@
    "fieldname": "advance_official",
    "fieldtype": "Currency",
    "label": "Off. Advance",
+   "read_only": 1
+  },
+  {
+   "description": "Employer part of the sick pay already paid from the Sick Payments page, before taxes — the month is taxed on what is left after it.",
+   "fieldname": "sick_paid_official",
+   "fieldtype": "Currency",
+   "label": "Sick Pay Paid During the Month",
    "read_only": 1
   },
   {

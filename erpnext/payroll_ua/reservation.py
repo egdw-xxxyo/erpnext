@@ -1,15 +1,13 @@
 """Що рахується до зарплати для бронювання — одне правило для всіх перевірок.
 
-Постанова № 76 вимагає «нараховану щомісячну заробітну плату» і не каже, з чого вона складається,
-тож склад задають «Налаштування зарплатних податків»: відпускні входять (у місяць нарахування,
-зокрема й перехідні), лікарняні — ні (Інструкція Держкомстату № 5). Це число використовують і
+Постанова № 76 вимагає «нараховану щомісячну заробітну плату». За роз'ясненням юриста до неї
+входить усе, що виплачено офіційно за місяць: оклад, відпускні (у місяць нарахування, зокрема
+й перехідні) та лікарняні. Це число використовують і
 доплата в «Нарахуванні зарплати», і перевірка працівника та компанії в «Зміні окладу».
 """
 
 import frappe
 from frappe.utils import flt
-
-from erpnext.hr import payroll_tax
 
 
 def vacation_accrued(company, period_start) -> dict:
@@ -32,16 +30,11 @@ def vacation_accrued(company, period_start) -> dict:
 	return {row.employee: flt(row.gross, 2) for row in rows}
 
 
-def counted(earned_official, sick_pay=0, vacation_pay=0) -> float:
-	"""Нарахована офіційна сума мінус те, що за налаштуваннями не рахується, плюс відпускні.
+def counted(earned_official, sick_fund=0, vacation_pay=0) -> float:
+	"""Усе офіційно нараховане за місяць: оклад за дні, лікарняні й відпускні.
 
-	`earned_official` уже містить лікарняний, а відпускних не містить — вони йдуть окремо.
+	Юрист підтвердив: до мінімуму бронювання рахується все виплачене офіційно. `earned_official`
+	уже містить частину роботодавця лікарняного, а відпускних і частини фонду не містить —
+	вони йдуть окремо.
 	"""
-	counts_vacation, counts_sick = payroll_tax.reservation_counts()
-
-	return flt(
-		flt(earned_official)
-		- (0 if counts_sick else flt(sick_pay))
-		+ (flt(vacation_pay) if counts_vacation else 0),
-		2,
-	)
+	return flt(flt(earned_official) + flt(sick_fund) + flt(vacation_pay), 2)

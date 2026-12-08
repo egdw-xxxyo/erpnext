@@ -22,11 +22,7 @@
   "section_break_reservation",
   "minimum_reservation_salary",
   "column_break_reservation",
-  "minimum_average_reservation_salary",
-  "section_break_reservation_counts",
-  "reservation_counts_vacation_pay",
-  "column_break_reservation_counts",
-  "reservation_counts_sick_pay"
+  "minimum_average_reservation_salary"
  ],
  "fields": [
   {
@@ -140,29 +136,6 @@
    "fieldtype": "Currency",
    "label": "Minimum Company Average Salary for Reservation",
    "precision": "2"
-  },
-  {
-   "fieldname": "section_break_reservation_counts",
-   "fieldtype": "Section Break",
-   "label": "Counted Towards the Reservation Minimum"
-  },
-  {
-   "fieldname": "reservation_counts_vacation_pay",
-   "fieldtype": "Check",
-   "label": "Vacation Pay Counts",
-   "default": "1",
-   "description": "Vacation pay is wages (additional salary) and is counted in the month it is accrued, including transitional vacation pay. It is added to the official salary when that is compared with the reservation minimum."
-  },
-  {
-   "fieldname": "column_break_reservation_counts",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "reservation_counts_sick_pay",
-   "fieldtype": "Check",
-   "label": "Sick Pay Counts",
-   "default": "0",
-   "description": "Sick pay is statistically not part of the wage fund, so by default it is left out of the comparison."
   }
  ],
  "index_web_pages_for_search": 1,

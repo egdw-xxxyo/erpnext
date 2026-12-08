@@ -301,6 +301,7 @@ def plan_advance(
 				sick_calendar_days=cint(sick.sick_calendar_days),
 				sick_pay=flt(sick.sick_pay),
 				sick_pay_fund=flt(sick.sick_pay_fund),
+				sick_paid=flt(sick.sick_paid),
 				sick_average=flt(sick.sick_average),
 				sick_percent=flt(sick.sick_percent),
 				sick_cases="\n".join(sick.sick_cases or []),

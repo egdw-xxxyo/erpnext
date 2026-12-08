@@ -521,6 +521,68 @@ class SickLeaveCase(Document):
 
 		return [card, tax]
 
+	@frappe.whitelist()
+	def pay_employer(self, posting_date=None):
+		"""Виплачує частину роботодавця окремо від зарплати: на картку без податків, податки
+		окремо. Місячна відомість потім не платить її вдруге, а лише зараховує до місяця виплати
+		(див. `sick_rules.employer_pay`)."""
+		frappe.has_permission("Sick Leave Case", "write", doc=self, throw=True)
+
+		if self.docstatus != 1:
+			frappe.throw(_("Submit the sick leave case first."))
+
+		if not flt(self.employer_gross):
+			frappe.throw(_("The employer pays nothing in this case."))
+
+		if self.employer_paid_date:
+			frappe.throw(_("The employer part is already paid."))
+
+		posting_date = getdate(posting_date or nowdate())
+		taxes = sick_rules.taxes(flt(self.employer_gross), self.employee, self.case_type)
+		items = (
+			[]
+			if self.case_type == "Maternity"
+			else enforcement.calculate(self.employee, self.company, taxes.net, posting_date)
+		)
+		enforcement.check_account(self.company, items)
+		withheld = enforcement.total(items)
+		to_card = flt(taxes.net - withheld, 2)
+		card = payroll_accounts.make_journal_entry(
+			self.company,
+			payroll_accounts.bank_account(self.company),
+			payroll_accounts.payable_account(self.company),
+			to_card,
+			posting_date,
+			_("Sick pay (employer part) {0}").format(self.name),
+			parties=[(self.employee, to_card)],
+		)
+		enforcement.post(
+			self.company,
+			self.employee,
+			items,
+			posting_date,
+			payroll_accounts.payable_account(self.company),
+			self.doctype,
+			self.name,
+			base=taxes.net,
+		)
+		tax = payroll_accounts.make_tax_entry(
+			self.company,
+			posting_date,
+			_("Taxes on the sick pay (employer part) {0}").format(self.name),
+			pit=taxes.pit,
+			military=taxes.military,
+			ssc=taxes.ssc,
+		)
+
+		self.employer_period = posting_date.replace(day=1)
+		self.employer_paid_date = posting_date
+		self.je_employer_card = card
+		self.je_employer_tax = tax
+		self.save()
+
+		return [card, tax]
+
 
 @frappe.whitelist()
 def find_unregistered(company):

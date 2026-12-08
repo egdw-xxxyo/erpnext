@@ -355,11 +355,11 @@ def accrued_last_month(company: str, on_date=None) -> tuple:
 	rows = frappe.get_all(
 		"Payroll Sheet Item",
 		filters={"parent": sheet, "parenttype": "Payroll Sheet"},
-		fields=["employee", "earned_official", "sick_pay"],
+		fields=["employee", "earned_official", "sick_pay_fund"],
 	)
 	vacation = reservation.vacation_accrued(company, month)
 	amounts = {
-		row.employee: reservation.counted(row.earned_official, row.sick_pay, vacation.get(row.employee))
+		row.employee: reservation.counted(row.earned_official, row.sick_pay_fund, vacation.get(row.employee))
 		for row in rows
 	}
 
