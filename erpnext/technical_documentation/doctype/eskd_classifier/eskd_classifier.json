@@ -77,7 +77,8 @@
    "fieldtype": "Link",
    "label": "Parent Node",
    "options": "ESKD Classifier",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "default": "0",
@@ -92,7 +93,8 @@
    "fieldname": "is_active",
    "fieldtype": "Check",
    "in_standard_filter": 1,
-   "label": "Active"
+   "label": "Active",
+   "description": "Imported codes are inactive until checked"
   },
   {
    "fieldname": "title_source",
@@ -159,7 +161,7 @@
  ],
  "is_tree": 1,
  "links": [],
- "modified": "2026-12-09 10:00:00.000000",
+ "modified": "2026-12-09 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "Technical Documentation",
  "name": "ESKD Classifier",

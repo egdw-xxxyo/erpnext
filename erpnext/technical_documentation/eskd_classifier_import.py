@@ -10,6 +10,9 @@ The file is the source of the original values. Each node keeps them in `original
 and `original_title_source`; `title` follows the file only while nobody has overridden it,
 so a re-import never clobbers a reviewed title, and reverting a node is copying the
 original back.
+
+New nodes arrive inactive: a code is switched on by hand once someone has checked it.
+A re-import leaves `is_active` of existing nodes alone.
 """
 
 import csv
@@ -18,7 +21,6 @@ import io
 import frappe
 from frappe import _
 from frappe.utils import cint, now
-from frappe.utils.nestedset import rebuild_tree
 
 from erpnext.technical_documentation.doctype.eskd_classifier.eskd_classifier import (
 	CODE_RE,
@@ -131,7 +133,7 @@ def import_rows(rows):
 					parent,
 					parent,
 					cint(len(code) < 6),
-					cint(row.get("is_active", 1) or 0),
+					0,
 					row.get("notes") or None,
 					timestamp,
 					timestamp,
@@ -179,7 +181,43 @@ def import_rows(rows):
 	frappe.db.commit()  # nosemgrep
 
 	if inserts:
-		rebuild_tree(DOCTYPE)
-		frappe.db.commit()  # nosemgrep
+		rebuild_classifier_tree()
 
 	return {"created": created, "updated": updated, "skipped": skipped}
+
+
+def rebuild_classifier_tree():
+	"""Nested set of the whole classifier, computed in memory and written in chunks.
+
+	`frappe.utils.nestedset.rebuild_tree` issues one SELECT per node inside one transaction;
+	on 75 thousand nodes that holds row locks for hours and blocks every save.
+	"""
+	children = {}
+	for name, parent in frappe.get_all(
+		DOCTYPE, fields=["name", "parent_eskd_classifier"], order_by="name asc", as_list=True
+	):
+		children.setdefault(parent or "", []).append(name)
+
+	bounds, counter = {}, 0
+	stack = [(name, False) for name in reversed(children.get("", []))]
+	while stack:
+		name, done = stack.pop()
+		counter += 1
+		if done:
+			bounds[name]["rgt"] = counter
+			continue
+		bounds[name] = {"lft": counter}
+		stack.append((name, True))
+		stack += [(child, False) for child in reversed(children.get(name, []))]
+
+	names = list(bounds)
+	for start in range(0, len(names), COMMIT_EVERY):
+		chunk = {name: bounds[name] for name in names[start : start + COMMIT_EVERY]}
+		frappe.db.bulk_update(DOCTYPE, chunk, chunk_size=COMMIT_EVERY, update_modified=False)
+		frappe.db.commit()  # nosemgrep
+
+
+@frappe.whitelist()
+def rebuild_tree_now():
+	frappe.only_for(IMPORT_ROLES)
+	frappe.enqueue(rebuild_classifier_tree, queue="long", timeout=3600, enqueue_after_commit=True)
