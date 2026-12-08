@@ -1,6 +1,6 @@
 const ESKD_CLASSIFIER_MODULE = "erpnext.technical_documentation.doctype.eskd_classifier.eskd_classifier";
 const ESKD_CLASSIFIER = "ESKD Classifier";
-const ESKD_SHOW_INACTIVE_KEY = "eskd_classifier_tree_show_inactive";
+const ESKD_SHOW_INACTIVE_KEY = "eskd_classifier_tree_show_inactive_v2";
 
 frappe.treeview_settings[ESKD_CLASSIFIER] = {
 	get_tree_nodes: `${ESKD_CLASSIFIER_MODULE}.get_children`,
@@ -69,7 +69,7 @@ erpnext.eskd_classifier_tree.add_styles = () => {
 	</style>`).appendTo(document.head);
 };
 
-erpnext.eskd_classifier_tree.show_inactive = () => localStorage.getItem(ESKD_SHOW_INACTIVE_KEY) !== "0";
+erpnext.eskd_classifier_tree.show_inactive = () => localStorage.getItem(ESKD_SHOW_INACTIVE_KEY) === "1";
 
 erpnext.eskd_classifier_tree.setup_inactive_toggle = (treeview) => {
 	const label = () =>
