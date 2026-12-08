@@ -18857,3 +18857,12 @@ Title block: Technical Control,Т. контр.
 Title block: Standards Control,Н. контр.
 Title block: Approved,Затв.
 Imported codes are inactive until checked,Імпортовані коди неактивні до перевірки
+inactive — not offered in the registry,неактивний — не пропонується в реєстрі
+Inactive shown,Неактивні показано
+Inactive hidden,Неактивні приховано
+"Search by code, title or title in company","Пошук за кодом, назвою або назвою у компанії"
+Active — click to deactivate,"Активний — натисніть, щоб вимкнути"
+Inactive — click to activate,"Неактивний — натисніть, щоб увімкнути"
+{0} activated,{0} увімкнено
+{0} deactivated,{0} вимкнено
+Make active,Зробити активним

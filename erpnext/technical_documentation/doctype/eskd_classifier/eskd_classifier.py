@@ -83,16 +83,36 @@ class ESKDClassifier(NestedSet):
 
 
 @frappe.whitelist()
-def get_children(doctype=DOCTYPE, parent="", is_root=False, **filters):
+def get_children(doctype=DOCTYPE, parent="", is_root=False, include_inactive=1, reveal="", **filters):
+	"""Children of a node. Hidden inactive nodes still come back when they lie on the path
+	to `reveal`, the code the user searched for."""
 	if cint(is_root) or parent == DOCTYPE:
 		parent = ""
-	return frappe.get_list(
-		DOCTYPE,
-		fields=["name as value", "title", "is_group as expandable", "is_active"],
-		filters={"parent_eskd_classifier": parent or ("is", "not set")},
-		order_by="name asc",
-		limit_page_length=0,
+	classifier = frappe.qb.DocType(DOCTYPE)
+	query = (
+		frappe.qb.from_(classifier)
+		.select(
+			classifier.name.as_("value"),
+			classifier.title,
+			classifier.is_group.as_("expandable"),
+			classifier.is_active,
+		)
+		.orderby(classifier.name)
 	)
+	if parent:
+		query = query.where(classifier.parent_eskd_classifier == parent)
+	else:
+		query = query.where(
+			classifier.parent_eskd_classifier.isnull() | (classifier.parent_eskd_classifier == "")
+		)
+	if not cint(include_inactive):
+		path = [reveal[:n] for n in range(2, len(reveal or "") + 1)]
+		condition = classifier.is_active == 1
+		if path:
+			condition = condition | classifier.name.isin(path)
+		query = query.where(condition)
+	frappe.has_permission(DOCTYPE, "read", throw=True)
+	return query.run(as_dict=True)
 
 
 @frappe.whitelist()
