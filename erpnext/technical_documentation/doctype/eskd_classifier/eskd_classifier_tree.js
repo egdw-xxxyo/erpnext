@@ -124,10 +124,6 @@ erpnext.eskd_classifier_tree.render_node = (node) => {
 	const $tail = $('<span class="eskd-node-tail"></span>').appendTo($link);
 
 	if (!node.is_root) {
-		const group = node.data.expandable;
-		$(`<span class="indicator-pill no-indicator-dot ${group ? "gray" : "green"}"></span>`)
-			.text(group ? __("Group").toLowerCase() : __("Kind").toLowerCase())
-			.appendTo($tail);
 		$link.toggleClass("eskd-node-inactive", !node.data.is_active);
 
 		const $eye = $(`<button class="btn btn-xs btn-link eskd-node-btn eskd-node-eye"></button>`).appendTo(
