@@ -1,0 +1,126 @@
+# Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
+# For license information, please see license.txt
+
+import re
+
+import frappe
+from frappe import _
+from frappe.utils import cint
+from frappe.utils.nestedset import NestedSet
+
+DOCTYPE = "ESKD Classifier"
+CODE_RE = re.compile(r"^\d{2,6}$")
+LEVELS = {2: "Class", 3: "Subclass", 4: "Group", 5: "Subgroup", 6: "Kind"}
+MANUAL_TITLE = "Manual Title"
+
+
+def level_of(code):
+	return LEVELS.get(len(code))
+
+
+def parent_of(code):
+	return code[:-1] if len(code) > 2 else None
+
+
+class ESKDClassifier(NestedSet):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		from erpnext.technical_documentation.doctype.eskd_classifier_company_title.eskd_classifier_company_title import (
+			ESKDClassifierCompanyTitle,
+		)
+
+		code: DF.Data
+		company_titles: DF.Table[ESKDClassifierCompanyTitle]
+		is_active: DF.Check
+		is_group: DF.Check
+		level: DF.Literal["", "Class", "Subclass", "Group", "Subgroup", "Kind"]
+		lft: DF.Int
+		notes: DF.SmallText | None
+		old_parent: DF.Link | None
+		original_title: DF.Data | None
+		original_title_source: DF.Literal["", "Manual Title", "Machine Translation", "Service Title"]
+		parent_eskd_classifier: DF.Link | None
+		rgt: DF.Int
+		title: DF.Data
+		title_ru: DF.Data | None
+		title_source: DF.Literal["", "Manual Title", "Machine Translation", "Service Title"]
+	# end: auto-generated types
+
+	nsm_parent_field = "parent_eskd_classifier"
+
+	def validate(self):
+		self.code = (self.code or "").strip()
+		if not CODE_RE.match(self.code):
+			frappe.throw(_("Classifier code must be 2 to 6 digits"))
+
+		self.level = level_of(self.code)
+		self.is_group = cint(len(self.code) < 6)
+		self.parent_eskd_classifier = parent_of(self.code)
+		if self.parent_eskd_classifier and not frappe.db.exists(DOCTYPE, self.parent_eskd_classifier):
+			frappe.throw(_("Create node {0} first").format(self.parent_eskd_classifier))
+
+		self.set_title_source()
+		self.validate_company_titles()
+
+	def set_title_source(self):
+		if self.original_title and self.title == self.original_title:
+			self.title_source = self.original_title_source
+		elif self.is_new() or self.has_value_changed("title"):
+			self.title_source = MANUAL_TITLE
+
+	def validate_company_titles(self):
+		seen = set()
+		for row in self.company_titles:
+			if row.company in seen:
+				frappe.throw(_("Company {0} is listed more than once").format(row.company))
+			seen.add(row.company)
+
+
+@frappe.whitelist()
+def get_children(doctype=DOCTYPE, parent="", is_root=False, **filters):
+	if cint(is_root) or parent == DOCTYPE:
+		parent = ""
+	return frappe.get_list(
+		DOCTYPE,
+		fields=["name as value", "title", "is_group as expandable", "is_active"],
+		filters={"parent_eskd_classifier": parent or ("is", "not set")},
+		order_by="name asc",
+		limit_page_length=0,
+	)
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def classifier_query(doctype, txt, searchfield, start, page_len, filters):
+	classifier = frappe.qb.DocType(DOCTYPE)
+	company_title = frappe.qb.DocType("ESKD Classifier Company Title")
+	like = f"%{txt}%"
+
+	matched_by_company = (
+		frappe.qb.from_(company_title)
+		.select(company_title.parent)
+		.where(company_title.parenttype == DOCTYPE)
+		.where(company_title.company_title.like(like))
+	)
+	query = (
+		frappe.qb.from_(classifier)
+		.select(classifier.name, classifier.title)
+		.where(
+			classifier.name.like(f"{txt}%")
+			| classifier.title.like(like)
+			| classifier.title_ru.like(like)
+			| classifier.name.isin(matched_by_company)
+		)
+		.orderby(classifier.name)
+		.limit(cint(page_len))
+		.offset(cint(start))
+	)
+	for field, value in (filters or {}).items():
+		query = query.where(classifier[field] == value)
+	return query.run()

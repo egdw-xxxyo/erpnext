@@ -243,7 +243,6 @@ class Item(Document):
 		self.resolve_serial_number_template()
 		self._sync_spec_from_template()
 		self._evaluate_spec_formulas()
-		self._inherit_specification_from_template()
 
 		if not self.is_new():
 			self.old_item_group = frappe.db.get_value(self.doctype, self.name, "item_group")
@@ -281,13 +280,6 @@ class Item(Document):
 					if abbr:
 						series = series.replace(token, abbr)
 			self.serial_no_series = series
-
-	def _inherit_specification_from_template(self):
-		if not self.variant_of or not self.is_new() or self.get("specification"):
-			return
-		self.specification = frappe.db.get_value("Item", self.variant_of, "specification")
-		if self.specification:
-			self.specification_code = frappe.db.get_value("Specification", self.specification, "display_code")
 
 	def _sync_spec_from_template(self):
 		if not self.variant_of:

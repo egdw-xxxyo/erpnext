@@ -1,0 +1,215 @@
+{
+ "actions": [],
+ "autoname": "field:code",
+ "creation": "2026-12-08 12:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "code",
+  "title",
+  "title_ru",
+  "original_title",
+  "column_break_main",
+  "level",
+  "parent_eskd_classifier",
+  "is_group",
+  "is_active",
+  "title_source",
+  "original_title_source",
+  "section_company_titles",
+  "company_titles",
+  "section_notes",
+  "notes",
+  "lft",
+  "rgt",
+  "old_parent"
+ ],
+ "fields": [
+  {
+   "description": "2–6 digits: class, subclass, group, subgroup, kind",
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Code",
+   "reqd": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "description": "Not printed: reference for choosing the code",
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "length": 400,
+   "reqd": 1
+  },
+  {
+   "fieldname": "title_ru",
+   "fieldtype": "Data",
+   "label": "Title (RU)",
+   "length": 400,
+   "read_only": 1
+  },
+  {
+   "fieldname": "original_title",
+   "fieldtype": "Data",
+   "label": "Imported Title",
+   "length": 400,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "level",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Level",
+   "options": "\nClass\nSubclass\nGroup\nSubgroup\nKind",
+   "read_only": 1
+  },
+  {
+   "fieldname": "parent_eskd_classifier",
+   "fieldtype": "Link",
+   "label": "Parent Node",
+   "options": "ESKD Classifier",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Cannot be selected in the registry",
+   "fieldname": "is_group",
+   "fieldtype": "Check",
+   "label": "Group",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Active"
+  },
+  {
+   "fieldname": "title_source",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Title Source",
+   "options": "\nManual Title\nMachine Translation\nService Title",
+   "read_only": 1
+  },
+  {
+   "fieldname": "original_title_source",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Imported Title Source",
+   "options": "\nManual Title\nMachine Translation\nService Title",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_company_titles",
+   "fieldtype": "Section Break",
+   "label": "Titles in Companies"
+  },
+  {
+   "fieldname": "company_titles",
+   "fieldtype": "Table",
+   "label": "Titles in Companies",
+   "options": "ESKD Classifier Company Title"
+  },
+  {
+   "fieldname": "section_notes",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "lft",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Left",
+   "no_copy": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "rgt",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Right",
+   "no_copy": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "old_parent",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Old Parent",
+   "options": "ESKD Classifier",
+   "read_only": 1
+  }
+ ],
+ "is_tree": 1,
+ "links": [],
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Technical Documentation",
+ "name": "ESKD Classifier",
+ "naming_rule": "By fieldname",
+ "nsm_parent_field": "parent_eskd_classifier",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Technical Documentation Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Technical Documentation Editor",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Technical Documentation Viewer"
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "title,title_ru",
+ "show_title_field_in_link": 1,
+ "sort_field": "code",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "title"
+}

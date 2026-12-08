@@ -18653,3 +18653,206 @@ Ledger quantity is not 0 or 1,Кількість у регістрі не 0 і �
 "Favorite printer saved","Улюблений принтер збережено"
 "Favorite printer removed","Улюблений принтер прибрано"
 "Label Printer {0} not found","Принтер етикеток {0} не знайдено"
+ESKD Prefix,Префікс ЄСКД
+An inactive prefix cannot be the default,Неактивний префікс не може бути за замовчуванням
+ESKD Classifier,Класифікатор ЄСКД
+ESKD Classifier Company Title,Назва вузла класифікатора ЄСКД у компанії
+ESKD,ЄСКД
+All Classes,Усі класи
+Class,Клас
+Subclass,Підклас
+Subgroup,Підгрупа
+Parent Node,Батьківський вузол
+Title (RU),Назва (рос.)
+Imported Title,Назва з імпорту
+Imported Title Source,Джерело назви з імпорту
+Title Source,Джерело назви
+Manual Title,Ручна
+Machine Translation,Машинний переклад
+Service Title,Службова
+Titles in Companies,Назви у компаніях
+Title in Company,Назва у компанії
+"2–6 digits: class, subclass, group, subgroup, kind","2–6 цифр: клас, підклас, група, підгрупа, вид"
+Not printed: reference for choosing the code,Не друкується: довідка для вибору коду
+Cannot be selected in the registry,Не можна обрати в реєстрі
+Classifier code must be 2 to 6 digits,Код класифікатора має містити від 2 до 6 цифр
+Create node {0} first,Спочатку створіть вузол {0}
+Company {0} is listed more than once,Компанію {0} вказано більше одного разу
+Search by code or title,Пошук за кодом або назвою
+Import CSV,Імпорт CSV
+"2–5 digits, navigation only","2–5 цифр, тільки для навігації"
+"6 digits, selected in the registry","6 цифр, обирається в реєстрі"
+"Import started, you will be notified when it finishes","Імпорт запущено, ви отримаєте сповіщення після завершення"
+Revert to Imported Title,Повернути назву з імпорту
+"ESKD classifier imported: {0} created, {1} updated, {2} skipped","Класифікатор ЄСКД імпортовано: створено {0}, оновлено {1}, пропущено {2}"
+"ESKD classifier import failed, see Error Log","Помилка імпорту класифікатора ЄСКД, див. журнал помилок"
+CSV is missing columns: {0},У CSV бракує колонок: {0}
+{0}: invalid code,{0}: некоректний код
+{0}: parent {1} not found,{0}: батьківський вузол {1} не знайдено
+{0}: empty title,{0}: порожня назва
+ESKD Standard,Стандарт ЄСКД
+ESKD Designation,Позначення ЄСКД
+Standard Designation,Позначення стандарту
+"DIN 912, ГОСТ 17473-80, ДСТУ ISO 4762","DIN 912, ГОСТ 17473-80, ДСТУ ISO 4762"
+Order of the values is the order of entries in the specification section,Порядок значень — порядок запису в розділі специфікації
+Interstate (GOST),Міждержавний (ГОСТ)
+National (DSTU),Державний (ДСТУ)
+"Industry (GSTU, SOU, OST)","Галузевий (ГСТУ, СОУ, ОСТ)"
+Enterprise (STP),Стандарт підприємства (СТП)
+"Foreign (ISO, DIN, EN, IEC)","Зарубіжний (ISO, DIN, EN, IEC)"
+Standard {0} already exists,Стандарт {0} уже існує
+Classifier Code,Код класифікатора
+Item Type,Тип виробу
+Complex,Комплекс
+Assembly Unit,Складальна одиниця
+Part,Деталь
+Kit,Комплект
+Title per Drawing,Найменування за кресленням
+Registration Number,Порядковий номер
+Full Designation,Позначення
+Valid,Діє
+Annulled,Анульовано
+Drawing Format,Формат креслення
+Registration number must be from 001 to 999,Порядковий номер — від 001 до 999
+Select an active classifier kind (6 digits),Оберіть активний вид класифікатора (6 цифр)
+"Code {0}: the zero subclass is reserved for documents, not products","Код {0}: нульовий підклас призначено для документів, не для виробів"
+Prefix {0} is disabled,Префікс {0} вимкнений
+{0} already exists: {1},{0} уже є: {1}
+Class {0} is not for parts,Клас {0} — не для деталей
+Classes 71–76 are for parts only,Деталь — тільки класи 71–76
+Remove the designation from items first: {0},Спочатку зніміть позначення з номенклатури {0}
+{0} · items: {1},{0} · номенклатур: {1}
+Annul,Анулювати
+Annul designation {0}? The number stays taken.,Анулювати позначення {0}? Номер залишиться зайнятим.
+next free: {0},наступний вільний: {0}
+taken: {0},зайняті: {0}
+Fill in next free,Підставити
+A similar title already exists — maybe it is the same part,"Схоже найменування вже є — можливо, це та сама деталь"
+Not selected in any item yet,Ще не обрано в жодній картці номенклатури
+Design Data,Конструкторські дані
+ESKD Item Kind,Вид номенклатури за ЄСКД
+Finished Product,Готовий виріб
+Part or Assembly Unit,Деталь / складальна одиниця
+"Purchased, Standard, Material","Покупне, стандартне, матеріал"
+Not printed: defines where the section and designation come from,"Не друкується: визначає, звідки розділ і позначення"
+Specification (Modification),Специфікація (модифікація)
+In specification: «Designation» column; in its own specification — the title block,У специфікації: графа «Позначення»; у власній специфікації — основний напис
+In specification: «Name» column if Name for Specification is empty,"У специфікації: графа «Найменування», якщо поле «Найменування для специфікації» порожнє"
+Technical Specifications (TU),Технічні умови (ТУ)
+ESKD Type,Тип за ЄСКД
+In specification: the section follows from the type,У специфікації: розділ — через тип
+Name for Specification,Найменування для специфікації
+"In specification: «Name» column. For standard products — the size, e.g. М3Х10","У специфікації: графа «Найменування». Для стандартних виробів — типорозмір, напр. М3Х10"
+Specification Section,Розділ специфікації
+Complexes,Комплекси
+Assembly Units,Складальні одиниці
+Parts,Деталі
+Standard Products,Стандартні вироби
+Other Products,Інші вироби
+Kits,Комплекти
+Do Not Print,Не друкувати
+Group Title in Specification,Заголовок групи в специфікації
+E.g. «Гвинт DIN912»,Напр. «Гвинт DIN912»
+Standard Category,Категорія стандарту
+ESKD Specification,Специфікація ЄСКД
+Default ESKD Item Kind,Вид номенклатури за ЄСКД за замовчуванням
+Empty — inherited from the parent group,Порожнє — успадковується від батьківської групи
+Do Not Print in Specification,Не друкувати в специфікації
+"Glue, paint, solder, raw material of parts. Inherited by subgroups","Клей, фарба, припій, сировина деталей. Успадковується підгрупами"
+Purpose in Specification,Призначення в специфікації
+"Groups rows in Standard and Other Products, e.g. «Кріпильні вироби». Empty — inherited, at the top — the group name","Групує рядки в «Стандартних» та «Інших виробах», напр. «Кріпильні вироби». Порожнє — успадковується, на вершині — назва групи"
+Material Kind,Вид матеріалу
+Ferrous Metals,Чорні метали
+Magnetoelectric and Ferrite Materials,Магнітоелектричні та феритові матеріали
+Non-Ferrous Metals,Кольорові метали
+Cables and Wires,"Кабелі, проводи"
+Plastics,Пластмаси
+Paper and Textile Materials,Паперові й текстильні матеріали
+Timber,Лісоматеріали
+Rubber and Leather Materials,Гумові й шкіряні матеріали
+"Mineral, Ceramic and Glass Materials","Мінеральні, керамічні та скляні матеріали"
+"Varnishes, Paints and Chemicals","Лаки, фарби, хімікати"
+Other Materials,Інші матеріали
+"Order of entries in «Materials» (GOST 2.106). Empty — inherited","Порядок запису в «Матеріалах» (ГОСТ 2.106). Порожнє — успадковується"
+This designation is also used in: {0},Це позначення також у: {0}
+Purchased item with a designation of an in-house part,Покупна номенклатура з позначенням деталі власного виготовлення
+No specification section: set it on the item group,Немає розділу специфікації: задайте його в групі номенклатури
+A similar group title already exists: {0},Схожий заголовок групи вже є: {0}
+"2–6 uppercase Cyrillic letters: УКРП, ВРНК","2–6 літер кирилиці у верхньому регістрі: УКРП, ВРНК"
+Prefix {0} already belongs to company {1},Префікс {0} уже належить компанії {1}
+"Prefix must be 2 to 6 uppercase Cyrillic letters, without dots or spaces","Префікс — 2–6 літер кирилиці у верхньому регістрі, без крапок і пробілів"
+Prefix {0} already has designations — the company cannot be changed,З префіксом {0} уже є позначення — змінити компанію не можна
+Company {0} already has the default prefix {1},У компанії {0} префікс за замовчуванням уже {1}
+ESKD Drawing,Креслення ЄСКД
+ESKD Spec Document,Документ специфікації ЄСКД
+Drawings,Креслення
+Document Kind,Вид документа
+Part Drawing,Креслення деталі
+Part Electronic Model,Електронна модель деталі
+Assembly Drawing,Складальне креслення
+Assembly Electronic Model,Електронна модель складальної одиниці
+General Arrangement Drawing,Креслення загального вигляду
+Overall Dimension Drawing,Габаритне креслення
+Installation Drawing,Монтажне креслення
+Wiring Installation Drawing,Електромонтажне креслення
+Theoretical Drawing,Теоретичне креслення
+Packaging Drawing,Пакувальне креслення
+Scheme,Схема
+Scheme Code,Код схеми
+Scheme Sequence,Порядковий номер схеми
+"Second and further schemes of the same code: Э3.1, Э3.2","Друга й наступні схеми того самого коду: Э3.1, Э3.2"
+Sheets,Аркушів
+Document Designation,Позначення документа
+Uploaded By,Завантажив
+Uploaded On,Завантажено
+Designation Code,Позначення
+Row {0}: «{1}» is not a document kind for {2},Рядок {0}: «{1}» — не вид документа для типу «{2}»
+Row {0}: select the scheme code,Рядок {0}: оберіть код схеми
+Row {0}: {1} revision {2} is already attached,Рядок {0}: {1} ревізія {2} уже додана
+"Use «Change Number» to change the prefix, code or number","Щоб змінити префікс, код чи номер, скористайтеся «Змінити номер»"
+The designation is already selected in items {0}: the number cannot be changed,Позначення вже обрано в номенклатурі {0}: змінити номер не можна
+{0} already exists,{0} уже існує
+Add Drawing,Додати креслення
+Change Number,Змінити номер
+Already exists with code {0},Уже є з кодом {0}
+Next free number for {0}: {1},Наступний вільний номер для {0}: {1}
+Section Changed Manually,Розділ змінено вручну
+Note in Specification,Примітка в специфікації
+Expand in Specification,Розкрити в специфікації
+Print the components of this item's default BOM instead of the row,Замість рядка друкувати склад BOM за замовчуванням цієї номенклатури
+Row {0}: the section is set by the type in the designation register,Рядок {0}: розділ задає тип у реєстрі позначень
+Row {0}: section «{1}» is not allowed for item {2},Рядок {0}: розділ «{1}» недопустимий для номенклатури {2}
+Without Section,Без розділу
+by designation: prefix → code → number,за позначенням: префікс → код → номер
+standard category → purpose → name → standard → size,категорія стандарту → призначення → назва → стандарт → розмір
+purpose → name → size,призначення → назва → розмір
+material kind → name → size,вид матеріалу → назва → розмір
+in the order of the Documentation table,у порядку таблиці «Документація»
+"Documentation table rows first, then items","спершу рядки таблиці «Документація», потім номенклатура"
+Cycle in BOM expansion: {0},Цикл під час розкриття BOM: {0}
+{0}: no default BOM to expand,{0}: немає BOM за замовчуванням для розкриття
+{0}: different units of measure,{0}: різні одиниці виміру
+{0} is not listed in the «Documentation» section,{0} не вписано в розділ «Документація»
+{0}: no section,{0}: немає розділу
+{0}: part or assembly without designation,{0}: деталь / складальна одиниця без позначення
+{0}: designation is annulled,{0}: позначення анульовано
+"{0}: section changed manually, from group: {1}","{0}: розділ змінено вручну, з групи: {1}"
+{0}: standard product without a standard,{0}: стандартний виріб без позначення стандарту
+{0}: material without material kind,{0}: матеріал без виду матеріалу
+The BOM item has no ESKD designation or modification,Номенклатура BOM не має ні позначення ЄСКД, ні модифікації
+Invalid letter {0},Недопустима літера {0}
+changed manually · from group: {0},змінено вручну · з групи: {0}
+auto-numbered,авто
+"Positions 1–{0}: continuous across sections, automatic","Позиції 1–{0}: наскрізно за розділами, автоматично"
+Warnings: {0},Попереджень: {0}
+Empty — signed by hand,Порожньо — від руки
+ESKD Specification,Специфікація ЄСКД
+Title Block,Основний напис
+Print PDF,Друк PDF
+There are warnings,Є попередження
+Print anyway,Друкувати все одно
+Title block: Developed,Розроб.
+Title block: Checked,Перев.
+Title block: Technical Control,Т. контр.
+Title block: Standards Control,Н. контр.
+Title block: Approved,Затв.

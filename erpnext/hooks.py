@@ -98,8 +98,12 @@ doctype_js = {
 	"User": "public/js/custom/user_company_access_button.js",
 	"Address": "public/js/address.js",
 	"Job Card": "public/js/custom/job_card.js",
-	"BOM": ["public/js/custom/bom_capacity.js", "public/js/custom/bom_firmware.js"],
-	"Item": "public/js/custom/bom_capacity.js",
+	"BOM": [
+		"public/js/custom/bom_capacity.js",
+		"public/js/custom/bom_firmware.js",
+		"public/js/custom/bom_eskd.js",
+	],
+	"Item": ["public/js/custom/bom_capacity.js", "public/js/custom/item_eskd.js"],
 	"Communication": "public/js/communication.js",
 	"Event": "public/js/event.js",
 	"Newsletter": "public/js/newsletter.js",
@@ -787,7 +791,9 @@ doc_events = {
 		"validate": [
 			"erpnext.manufacturing.unit_route.validate_bom",
 			"erpnext.manufacturing.flashing.validate_bom_firmware",
-		]
+			"erpnext.technical_documentation.bom_eskd.validate_bom",
+		],
+		"before_update_after_submit": "erpnext.technical_documentation.bom_eskd.validate_bom",
 	},
 	# a card of a flashing operation freezes the firmware version it will flash
 	"Job Card": {"before_insert": "erpnext.manufacturing.flashing.stamp_job_card"},
@@ -981,8 +987,13 @@ doc_events = {
 		"validate": "erpnext.stock.serial_charset.validate_serial_no",
 	},
 	"Item": {
-		"validate": "erpnext.stock.serial_charset.validate_item_serial_series",
+		"validate": [
+			"erpnext.stock.serial_charset.validate_item_serial_series",
+			"erpnext.technical_documentation.item_eskd.validate_item",
+		],
+		"on_update": "erpnext.technical_documentation.bom_eskd.propagate_item",
 	},
+	"Item Group": {"on_update": "erpnext.technical_documentation.bom_eskd.propagate_item_group"},
 	"Item Attribute": {
 		"validate": "erpnext.stock.serial_charset.validate_item_attribute_abbr",
 	},
