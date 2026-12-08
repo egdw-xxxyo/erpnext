@@ -21,6 +21,7 @@ erpnext.label_designer.open_print_dialog = async function (label_template, opts 
 	if (!ctx) return;
 
 	const hooks = { refresh: () => {}, printer: () => {} };
+	let favorite_printer = ctx.favorite_printer || null;
 	const printers = ctx.printers || [];
 	const printer_by_name = Object.fromEntries(printers.map((p) => [p.name, p]));
 	const input_fields = (ctx.inputs || []).map((row) => {
@@ -145,9 +146,22 @@ erpnext.label_designer.open_print_dialog = async function (label_template, opts 
 			`<div class="alert alert-${color} small" style="margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
 				<span style="flex:1;min-width:200px;">${html}</span>${buttons}</div>`;
 		const button = (action, label, primary) =>
-			`<button class="btn btn-xs ${primary ? "btn-primary" : "btn-default"}" data-label-action="${action}">${label}</button>`;
+			`<button class="btn btn-xs ${
+				primary ? "btn-primary" : "btn-default"
+			}" data-label-action="${action}">${label}</button>`;
 		const change = button("start", __("Change Label to {0}", [esc(ctx.label_size)]), true);
 		let note = "";
+
+		if (name) {
+			const is_fav = name === favorite_printer;
+			note += `<div class="small" style="margin:0 0 8px;">
+				<a href="#" data-favorite-printer="${is_fav ? "0" : "1"}" style="color:${
+				is_fav ? "var(--yellow-600)" : "var(--text-muted)"
+			};">
+					<i class="fa ${is_fav ? "fa-star" : "fa-star-o"}"></i>
+					${is_fav ? __("My favorite printer for this label") : __("Set as my favorite printer")}
+				</a></div>`;
+		}
 
 		if (state === "changing") {
 			note = box(
@@ -225,7 +239,9 @@ erpnext.label_designer.open_print_dialog = async function (label_template, opts 
 			cancel: () =>
 				frappe
 					.call({ method: `${PRINTER_API}.cancel_label_change`, args: { printer_name: name } })
-					.then(() => frappe.show_alert({ message: __("Label change cancelled"), indicator: "blue" })),
+					.then(() =>
+						frappe.show_alert({ message: __("Label change cancelled"), indicator: "blue" })
+					),
 		};
 
 		calls[action]().then(() => reload_printer(name));
@@ -285,6 +301,26 @@ erpnext.label_designer.open_print_dialog = async function (label_template, opts 
 	d.fields_dict.printer_note.$wrapper.on("click", "[data-label-action]", (event) =>
 		label_action($(event.currentTarget).data("label-action"))
 	);
+	d.fields_dict.printer_note.$wrapper.on("click", "[data-favorite-printer]", (event) => {
+		event.preventDefault();
+		const set = String($(event.currentTarget).data("favorite-printer")) === "1";
+		const name = d.get_value("label_printer");
+		frappe
+			.call({
+				method: `${LT_METHOD}.set_favorite_printer`,
+				args: { label_template, label_printer: set ? name : null },
+			})
+			.then((res) => {
+				favorite_printer = set ? name : null;
+				const cached = frappe.model.user_settings["Label Template"];
+				if (cached) cached.favorite_printers = res.message || {};
+				frappe.show_alert({
+					message: set ? __("Favorite printer saved") : __("Favorite printer removed"),
+					indicator: "green",
+				});
+				show_printer_note();
+			});
+	});
 	hooks.printer();
 	refresh_preview();
 	return d;

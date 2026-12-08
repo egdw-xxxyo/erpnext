@@ -18648,3 +18648,8 @@ Ledger quantity is not 0 or 1,Кількість у регістрі не 0 і �
 "The employer part is already paid.","Частину роботодавця вже виплачено."
 "Sick pay (employer part) {0}","Лікарняні (частина роботодавця) {0}"
 "Taxes on the sick pay (employer part) {0}","Податки з лікарняних (частина роботодавця) {0}"
+"My favorite printer for this label","Мій улюблений принтер для цієї етикетки"
+"Set as my favorite printer","Зробити моїм улюбленим принтером"
+"Favorite printer saved","Улюблений принтер збережено"
+"Favorite printer removed","Улюблений принтер прибрано"
+"Label Printer {0} not found","Принтер етикеток {0} не знайдено"
