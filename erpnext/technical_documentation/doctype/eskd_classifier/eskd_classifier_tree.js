@@ -48,7 +48,9 @@ frappe.provide("erpnext.eskd_classifier_tree");
 erpnext.eskd_classifier_tree.add_styles = () => {
 	if (document.getElementById("eskd-classifier-tree-css")) return;
 	$(`<style id="eskd-classifier-tree-css">
-		.eskd-classifier-tree .tree-link { display: flex; align-items: center; gap: 6px; width: 100%; }
+		.eskd-classifier-tree .tree-link { display: flex; align-items: flex-start; gap: 6px; width: 100%; }
+		.eskd-classifier-tree .tree-link > span:first-child { flex: 0 0 auto; margin-top: 1px; }
+		.eskd-classifier-tree .tree-link svg { vertical-align: top; }
 		.eskd-classifier-tree .tree-link .tree-label { flex: 0 1 auto; min-width: 0; }
 		.eskd-classifier-tree .tree-node-toolbar { display: none !important; }
 		.eskd-classifier-tree .eskd-node-tail { margin-left: auto; display: flex; align-items: center; gap: 4px; }
