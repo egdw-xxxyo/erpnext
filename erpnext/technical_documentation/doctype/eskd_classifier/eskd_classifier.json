@@ -159,7 +159,7 @@
  ],
  "is_tree": 1,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-09 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Technical Documentation",
  "name": "ESKD Classifier",
@@ -211,5 +211,6 @@
  "sort_field": "code",
  "sort_order": "ASC",
  "states": [],
- "title_field": "title"
+ "title_field": "title",
+ "default_view": "Tree"
 }
