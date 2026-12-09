@@ -263,3 +263,24 @@ def designation_query(doctype, txt, searchfield, start, page_len, filters):
 		.offset(cint(start))
 	).run()
 	return [(name, title, _("{0} · items: {1}").format(company, n)) for name, title, company, n in rows]
+
+
+@frappe.whitelist()
+def get_item_summary(designations):
+	"""Linked Item codes per designation, for the list view column."""
+	import json
+
+	if isinstance(designations, str):
+		designations = json.loads(designations)
+	if not designations:
+		return {}
+	frappe.has_permission(DOCTYPE, "read", throw=True)
+	summary = {name: [] for name in designations}
+	for row in frappe.get_all(
+		"Item",
+		filters={"eskd_designation": ("in", designations)},
+		fields=["name", "eskd_designation"],
+		order_by="name",
+	):
+		summary[row.eskd_designation].append(row.name)
+	return summary

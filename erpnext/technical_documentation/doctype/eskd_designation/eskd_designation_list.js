@@ -14,6 +14,7 @@ frappe.listview_settings["ESKD Designation"] = {
 	},
 	refresh(listview) {
 		erpnext.eskd_designation_list.render_next_free(listview);
+		erpnext.eskd_designation_list.render_items_column(listview);
 	},
 };
 
@@ -40,5 +41,38 @@ erpnext.eskd_designation_list.render_next_free = (listview) => {
 					])
 				)
 				.insertAfter(listview.$result);
+		});
+};
+
+erpnext.eskd_designation_list.render_items_column = (listview) => {
+	const rows = listview.data || [];
+	const $head = listview.$result.find(".list-row-head .level-left");
+	listview.$result.find(".eskd-items-col").remove();
+	if (!rows.length || !$head.length) return;
+
+	const esc = frappe.utils.escape_html;
+	$head.append(`<div class="list-row-col eskd-items-col hidden-xs">${__("Items")}</div>`);
+	frappe
+		.xcall("erpnext.technical_documentation.doctype.eskd_designation.eskd_designation.get_item_summary", {
+			designations: rows.map((d) => d.name),
+		})
+		.then((summary) => {
+			listview.$result.find(".eskd-items-col").not(".list-row-head .eskd-items-col").remove();
+			listview.$result.find(".list-row-container .list-row").each(function () {
+				const name = decodeURIComponent(
+					$(this).find(".level-left a[data-name]").first().attr("data-name") || ""
+				);
+				const items = summary[name];
+				if (items === undefined) return;
+				const html = items.length
+					? `<b>${items.length}</b>: ${items
+							.slice(0, 2)
+							.map((i) => `<a href="/desk/item/${encodeURIComponent(i)}">${esc(i)}</a>`)
+							.join(", ")}${items.length > 2 ? "…" : ""}`
+					: `<span class="text-muted">${__("not linked")}</span>`;
+				$(this)
+					.find(".level-left")
+					.append(`<div class="list-row-col eskd-items-col hidden-xs">${html}</div>`);
+			});
 		});
 };
