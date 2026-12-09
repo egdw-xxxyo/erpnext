@@ -51,7 +51,7 @@ erpnext.eskd_designation_list.render_items_column = (listview) => {
 	if (!rows.length || !$head.length) return;
 
 	const esc = frappe.utils.escape_html;
-	$head.append(`<div class="list-row-col eskd-items-col hidden-xs">${__("Items")}</div>`);
+	$head.append(`<div class="list-row-col eskd-items-col hidden-xs">${__("Linked Items")}</div>`);
 	frappe
 		.xcall("erpnext.technical_documentation.doctype.eskd_designation.eskd_designation.get_item_summary", {
 			designations: rows.map((d) => d.name),
