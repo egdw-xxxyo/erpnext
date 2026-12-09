@@ -261,7 +261,7 @@ def render_spec_preview(bom: str, template_html: str | None = None, zoom: float 
 			"--encoding",
 			"utf-8",
 			"--width",
-			"794",
+			str(int(794 * zoom)),
 			"--zoom",
 			str(zoom),
 			"--quality",
