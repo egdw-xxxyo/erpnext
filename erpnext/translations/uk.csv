@@ -18871,3 +18871,16 @@ Hide inactive,Приховати неактивні
 Activate all,Активувати все
 {0} and all its children activated,{0} і всі вкладені активовано
 Classifier code {0} not found,Код класифікатора {0} не знайдено
+Unpack Selected,Розпакувати вибране
+Unpacked Items,Розпаковані позиції
+Unpacked On,Розпаковано
+Unpacked By,Розпакував
+Package Unpacked Item,Розпакована позиція пакування
+Select at least one item to unpack,Виберіть хоча б одну позицію для розпакування
+Only a packed Package can have items unpacked,Розпакувати позиції можна лише в упакованому пакуванні
+Some selected rows are no longer in this Package. Reload and try again.,Деяких вибраних рядків уже немає в цьому пакуванні. Оновіть сторінку й повторіть.
+Unpacked {0} by {1},Розпаковано {0}: {1}
+Unpack {0} from this Package?,Розпакувати {0} з цього пакування?
+Unpacked {0},Розпаковано {0}
+Tick the items to unpack in the Items table,Позначте позиції для розпакування в таблиці позицій
+Use "Unpack Selected" to take items out of a submitted Package,"Щоб вилучити позиції з проведеного пакування, використайте «Розпакувати вибране»"

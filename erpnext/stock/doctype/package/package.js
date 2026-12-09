@@ -19,28 +19,16 @@ frappe.ui.form.on("Package", {
 		setup_package_print_labels(frm);
 		frm.events.setup_scanner(frm);
 
-		if (frm.doc.docstatus === 1 && frm.doc.status === "Packed" && (frm.doc.items || []).length > 1) {
-			frm.add_custom_button(__("Remove Last Item"), () =>
-				frappe.confirm(__("Remove the last item from this packed Package?"), () =>
-					frappe.call({
-						method: "erpnext.stock.doctype.package.package.remove_last_item",
-						args: { package_name: frm.doc.name },
-						freeze: true,
-						callback: (r) => {
-							frm.reload_doc();
-							frappe.show_alert({
-								message: __("Removed {0}", [r.message.removed]),
-								indicator: "green",
-							});
-						},
-					})
-				)
-			);
+		if (
+			frm.doc.docstatus === 1 &&
+			frm.doc.status === "Packed" &&
+			!frm.doc.shipment &&
+			(frm.doc.items || []).length > 1
+		) {
+			frm.add_custom_button(__("Unpack Selected"), () => frm.events.unpack_selected(frm));
 		}
 
-		if (frm.doc.docstatus === 0 && (frm.doc.items || []).length) {
-			frm.add_custom_button(__("Remove Last Item"), () => frm.events.remove_last_item(frm));
-		}
+		frm.set_df_property("items", "cannot_delete_rows", frm.doc.docstatus === 1 ? 1 : 0);
 
 		if (frm.doc.docstatus === 1 && frm.doc.items) {
 			let count = frm.doc.items.reduce((sum, r) => sum + (r.qty || 1), 0);
@@ -85,24 +73,33 @@ frappe.ui.form.on("Package", {
 		});
 	},
 
-	remove_last_item: function (frm) {
-		let items = frm.doc.items || [];
-		if (!items.length) {
-			frappe.show_alert({ message: __("No items to remove"), indicator: "orange" });
+	unpack_selected: function (frm) {
+		const rows = frm.fields_dict.items.grid.get_selected_children();
+		if (!rows.length) {
+			frappe.show_alert({
+				message: __("Tick the items to unpack in the Items table"),
+				indicator: "orange",
+			});
 			return;
 		}
-		let last = items[items.length - 1];
-		let label = last.serial_no || last.item_code;
-		if (!last.serial_no && (last.qty || 1) > 1) {
-			frappe.model.set_value(last.doctype, last.name, "qty", last.qty - 1);
-		} else {
-			frappe.model.clear_doc(last.doctype, last.name);
-			frm.doc.items = items.slice(0, -1);
-			frm.doc.items.forEach((row, i) => (row.idx = i + 1));
+		if (rows.length >= frm.doc.items.length) {
+			frappe.msgprint(
+				__("A packed Package cannot be left empty. Unpack it instead of removing every item.")
+			);
+			return;
 		}
-		frm.dirty();
-		frm.refresh_field("items");
-		frappe.show_alert({ message: __("Removed {0}", [label]), indicator: "green" });
+		const labels = rows.map((r) => r.serial_no || r.item_code).join(", ");
+		frappe.confirm(__("Unpack {0} from this Package?", [labels]), () =>
+			frappe.call({
+				method: "erpnext.stock.doctype.package.package.unpack_items",
+				args: { package_name: frm.doc.name, row_names: rows.map((r) => r.name) },
+				freeze: true,
+				callback: () => {
+					frm.reload_doc();
+					frappe.show_alert({ message: __("Unpacked {0}", [labels]), indicator: "green" });
+				},
+			})
+		);
 	},
 
 	box_barcode: function (frm) {
