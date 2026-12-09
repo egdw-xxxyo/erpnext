@@ -25,6 +25,8 @@ NEXT_PAGE_LINES = 32
 TITLE_CHARS = 30
 DESIGNATION_CHARS = 30
 NOTE_CHARS = 10
+BLANK_ROWS = False
+PIECE_UOMS = ("шт.", "шт", "Nos", "pcs")
 LETTERS = ("П", "Е", "Т", "О", "О1", "О2", "О3", "А", "Б")
 SIGNATURES = ("developer", "checker", "tech_control", "norm_control", "approver")
 TEMPLATE = "erpnext/technical_documentation/templates/eskd_spec.html"
@@ -55,6 +57,15 @@ def _line(**values):
 	return {"format": "", "pos": "", "designation": "", "title": "", "qty": "", "note": "", **values}
 
 
+def _note(row):
+	"""Unit of measure goes to the note column unless the quantity is in pieces."""
+	note = row.get("note") or ""
+	uom = row.get("uom")
+	if uom and uom not in PIECE_UOMS:
+		return f"{uom} {note}".strip()
+	return note
+
+
 def build_blocks(spec):
 	"""Unbreakable groups of printed lines, in document order."""
 	blocks, first = [], True
@@ -69,7 +80,7 @@ def build_blocks(spec):
 
 			title_lines = _wrap(row["title"], TITLE_CHARS)
 			designation_lines = _wrap(row["designation"], DESIGNATION_CHARS)
-			note_lines = _wrap(row.get("note"), NOTE_CHARS)
+			note_lines = _wrap(_note(row), NOTE_CHARS)
 			for i in range(max(len(title_lines), len(designation_lines), len(note_lines))):
 				lines.append(
 					_line(
@@ -82,9 +93,9 @@ def build_blocks(spec):
 					)
 				)
 
-			block = [] if first else [_line()]
+			block = [_line()] if BLANK_ROWS and not first else []
 			if index == 0:
-				block += [*header, _line()]
+				block += [*header, *([_line()] if BLANK_ROWS else [])]
 			block += lines
 			blocks.append(block)
 			first = False
