@@ -18887,3 +18887,8 @@ Use "Unpack Selected" to take items out of a submitted Package,"Щоб вилу�
 Make inactive,Зробити неактивним
 Linked Items,Номенклатура
 not linked,не прив'язано
+Link Existing Item,Прив'язати наявну номенклатуру
+New Item,Нова номенклатура
+Attach Item,Прив'язати
+Item {0} linked,Номенклатуру {0} прив'язано
+Item {0} already uses {1}. Replace it?,Номенклатура {0} вже має позначення {1}. Замінити?

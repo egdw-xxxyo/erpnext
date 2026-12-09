@@ -99,9 +99,68 @@ erpnext.eskd_designation.render_hint = (frm) => {
 	});
 };
 
+erpnext.eskd_designation.PART_KIND = "Part or Assembly Unit";
+
+erpnext.eskd_designation.render_item_actions = (frm, wrapper) => {
+	if (frm.doc.status === "Annulled") return;
+	const $bar = $(`<div class="mb-3" style="display:flex;gap:8px;"></div>`).appendTo(wrapper);
+	$(`<button class="btn btn-xs btn-default">${__("Link Existing Item")}</button>`)
+		.appendTo($bar)
+		.on("click", () => erpnext.eskd_designation.link_item_dialog(frm));
+	if (frappe.model.can_create("Item")) {
+		$(`<button class="btn btn-xs btn-default">${__("New Item")}</button>`)
+			.appendTo($bar)
+			.on("click", () =>
+				frappe.new_doc("Item", {
+					eskd_kind: erpnext.eskd_designation.PART_KIND,
+					eskd_designation: frm.doc.name,
+				})
+			);
+	}
+};
+
+erpnext.eskd_designation.link_item_dialog = (frm) => {
+	const dialog = new frappe.ui.Dialog({
+		title: __("Link Existing Item"),
+		fields: [
+			{
+				fieldname: "item",
+				fieldtype: "Link",
+				options: "Item",
+				label: __("Item"),
+				reqd: 1,
+				get_query: () => ({ filters: { disabled: 0 } }),
+			},
+		],
+		primary_action_label: __("Attach Item"),
+		async primary_action({ item }) {
+			const current = await frappe.db.get_value("Item", item, "eskd_designation");
+			const other = current.message && current.message.eskd_designation;
+			const link = () =>
+				frappe.db
+					.set_value("Item", item, {
+						eskd_kind: erpnext.eskd_designation.PART_KIND,
+						eskd_designation: frm.doc.name,
+					})
+					.then(() => {
+						dialog.hide();
+						erpnext.eskd_designation.render_items(frm);
+						frappe.show_alert({ message: __("Item {0} linked", [item]), indicator: "green" });
+					});
+			if (other && other !== frm.doc.name) {
+				frappe.confirm(__("Item {0} already uses {1}. Replace it?", [item, other]), link);
+			} else {
+				link();
+			}
+		},
+	});
+	dialog.show();
+};
+
 erpnext.eskd_designation.render_items = (frm) => {
 	const wrapper = frm.get_field("items_html").$wrapper.empty();
 	if (frm.is_new()) return;
+	erpnext.eskd_designation.render_item_actions(frm, wrapper);
 	frappe.db
 		.get_list("Item", {
 			filters: { eskd_designation: frm.doc.name },
@@ -110,7 +169,9 @@ erpnext.eskd_designation.render_items = (frm) => {
 		})
 		.then((rows) => {
 			if (!rows.length) {
-				wrapper.html(`<div class="text-muted">${__("Not selected in any item yet")}</div>`);
+				$(`<div class="text-muted mb-2">${__("Not selected in any item yet")}</div>`).appendTo(
+					wrapper
+				);
 				return;
 			}
 			const esc = frappe.utils.escape_html;
