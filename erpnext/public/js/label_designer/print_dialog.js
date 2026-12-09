@@ -151,10 +151,11 @@ erpnext.label_designer.open_print_dialog = async function (label_template, opts 
 			}" data-label-action="${action}">${label}</button>`;
 		const change = button("start", __("Change Label to {0}", [esc(ctx.label_size)]), true);
 		let note = "";
+		let favorite_note = "";
 
 		if (name) {
 			const is_fav = name === favorite_printer;
-			note += `<div class="small" style="margin:0 0 8px;">
+			favorite_note = `<div class="small" style="margin:0 0 8px;">
 				<a href="#" data-favorite-printer="${is_fav ? "0" : "1"}" style="color:${
 				is_fav ? "var(--yellow-600)" : "var(--text-muted)"
 			};">
@@ -194,6 +195,8 @@ erpnext.label_designer.open_print_dialog = async function (label_template, opts 
 					esc(p.loaded_label_size),
 				])}</div>`;
 		}
+
+		note += favorite_note;
 
 		if (p && p.mock_printing) {
 			note += `<div class="text-muted small" style="margin:0 0 8px;">${__(
