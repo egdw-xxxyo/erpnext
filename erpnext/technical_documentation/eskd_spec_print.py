@@ -8,6 +8,9 @@ position (all of its lines, with its group title)» is never split between sheet
 section title always travels with its first position.
 """
 
+import base64
+import io
+import subprocess
 import textwrap
 
 import frappe
@@ -135,8 +138,8 @@ def build_context(spec, signatures, letter):
 	}
 
 
-def render(spec, signatures, letter):
-	return frappe.render_template(template_source(), build_context(spec, signatures, letter))
+def render(spec, signatures, letter, source=None):
+	return frappe.render_template(source or template_source(), build_context(spec, signatures, letter))
 
 
 def ensure_print_format():
@@ -197,17 +200,7 @@ def eskd_spec_pdf(
 
 	spec = get_eskd_spec(bom)
 	html = render(spec, signatures, letter)
-	pdf = get_pdf(
-		html,
-		{
-			"page-size": "A4",
-			"margin-top": "0mm",
-			"margin-bottom": "0mm",
-			"margin-left": "0mm",
-			"margin-right": "0mm",
-			"disable-smart-shrinking": "",
-		},
-	)
+	pdf = get_pdf(html, PDF_OPTIONS)
 	filename = f"{spec['header']['designation'] or bom}.pdf".replace("/", "-")
 
 	if frappe.db.get_value("BOM", bom, "docstatus") == 1:
@@ -216,6 +209,65 @@ def eskd_spec_pdf(
 	frappe.local.response.filename = filename
 	frappe.local.response.filecontent = pdf
 	frappe.local.response.type = "pdf"
+
+
+PDF_OPTIONS = {
+	"page-size": "A4",
+	"margin-top": "0mm",
+	"margin-bottom": "0mm",
+	"margin-left": "0mm",
+	"margin-right": "0mm",
+	"disable-smart-shrinking": "",
+}
+
+
+@frappe.whitelist()
+def render_spec_preview(bom: str, template_html: str | None = None, zoom: float = 1.5):
+	"""PNG of the sheets as wkhtmltopdf lays them out, plus the real PDF page count.
+
+	For checking the layout without opening a PDF: `pdf_pages` greater than `sheets` means the
+	content overflows an A4 sheet. `template_html` previews an unsaved layout (System Manager).
+	"""
+	frappe.has_permission("BOM", "read", bom, throw=True)
+	if template_html:
+		frappe.only_for("System Manager")
+	defaults = get_print_defaults()
+	signatures = {key: defaults[key] for key in SIGNATURES}
+	spec = get_eskd_spec(bom)
+	html = render(spec, signatures, defaults["letter"], template_html)
+
+	from pypdf import PdfReader
+
+	pdf_pages = len(PdfReader(io.BytesIO(get_pdf(html, PDF_OPTIONS))).pages)
+	result = subprocess.run(
+		[
+			"wkhtmltoimage",
+			"--encoding",
+			"utf-8",
+			"--width",
+			"794",
+			"--zoom",
+			str(zoom),
+			"--quality",
+			"100",
+			"--format",
+			"png",
+			"--disable-smart-width",
+			"-",
+			"-",
+		],
+		input=html.encode("utf-8"),
+		capture_output=True,
+		timeout=60,
+	)
+	if result.returncode != 0:
+		frappe.throw(_("Failed to render HTML to image"))
+	return {
+		"image_base64": base64.b64encode(result.stdout).decode("ascii"),
+		"sheets": len(paginate(build_blocks(spec))),
+		"pdf_pages": pdf_pages,
+		"zoom": zoom,
+	}
 
 
 @frappe.whitelist()
