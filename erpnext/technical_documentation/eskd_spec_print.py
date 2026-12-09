@@ -17,7 +17,6 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 from frappe.utils.file_manager import save_file
-from frappe.utils.pdf import get_pdf
 
 from erpnext.technical_documentation.bom_eskd import get_eskd_spec
 
@@ -200,7 +199,7 @@ def eskd_spec_pdf(
 
 	spec = get_eskd_spec(bom)
 	html = render(spec, signatures, letter)
-	pdf = get_pdf(html, PDF_OPTIONS)
+	pdf = make_pdf(html)
 	filename = f"{spec['header']['designation'] or bom}.pdf".replace("/", "-")
 
 	if frappe.db.get_value("BOM", bom, "docstatus") == 1:
@@ -218,7 +217,24 @@ PDF_OPTIONS = {
 	"margin-left": "0mm",
 	"margin-right": "0mm",
 	"disable-smart-shrinking": "",
+	"disable-javascript": "",
+	"disable-local-file-access": "",
+	"print-media-type": None,
+	"background": None,
+	"quiet": None,
+	"encoding": "UTF-8",
 }
+
+
+def make_pdf(html):
+	"""wkhtmltopdf with exact zero margins.
+
+	`frappe.utils.pdf.get_pdf` forces a 15 mm top and bottom margin on any page without a
+	header/footer block, which shifts the sheet down and spills the title block onto a second page.
+	"""
+	import pdfkit
+
+	return pdfkit.from_string(html, options=dict(PDF_OPTIONS))
 
 
 @frappe.whitelist()
@@ -238,7 +254,7 @@ def render_spec_preview(bom: str, template_html: str | None = None, zoom: float 
 
 	from pypdf import PdfReader
 
-	pdf_pages = len(PdfReader(io.BytesIO(get_pdf(html, PDF_OPTIONS))).pages)
+	pdf_pages = len(PdfReader(io.BytesIO(make_pdf(html))).pages)
 	result = subprocess.run(
 		[
 			"wkhtmltoimage",
