@@ -7,6 +7,8 @@ from frappe.model.document import Document
 from frappe.utils import cint, get_link_to_form
 
 DOCTYPE = "ESKD Designation"
+CHILD_DOCTYPE = "ESKD Designation Item"
+PART_KIND = "Part or Assembly Unit"
 PART_CLASSES = {"71", "72", "73", "74", "75", "76"}
 ANNUL_ROLES = ("System Manager", "Technical Documentation Manager")
 ITEM_FIELDS = {"designation": "specification_code", "title": "eskd_title", "item_type": "eskd_item_type"}
@@ -58,6 +60,9 @@ class ESKDDesignation(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		from erpnext.technical_documentation.doctype.eskd_designation_item.eskd_designation_item import (
+			ESKDDesignationItem,
+		)
 		from erpnext.technical_documentation.doctype.eskd_drawing.eskd_drawing import ESKDDrawing
 
 		classifier: DF.Link
@@ -65,6 +70,7 @@ class ESKDDesignation(Document):
 		designation: DF.Data | None
 		drawing_format: DF.Literal["", "A4", "A3", "A2", "A1"]
 		drawings: DF.Table[ESKDDrawing]
+		items: DF.Table[ESKDDesignationItem]
 		item_type: DF.Literal["", "Complex", "Assembly Unit", "Part", "Kit"]
 		notes: DF.SmallText | None
 		prefix: DF.Link
@@ -87,6 +93,14 @@ class ESKDDesignation(Document):
 		self.validate_unique()
 		self.validate_item_type()
 		self.validate_drawings()
+		self.validate_items()
+
+	def validate_items(self):
+		seen = set()
+		for row in self.items:
+			if row.item in seen:
+				frappe.throw(_("Row {0}: item {1} is listed twice").format(row.idx, row.item))
+			seen.add(row.item)
 
 	def validate_number_change(self):
 		if self.is_new() or self.flags.renumbering:
@@ -165,6 +179,7 @@ class ESKDDesignation(Document):
 		return f"{self.designation}{allowed_doc_kinds(self.item_type).get(row.doc_kind) or ''}"
 
 	def on_update(self):
+		self.sync_item_links()
 		changed = {
 			target: _(self.get(source)) if source == "item_type" else self.get(source)
 			for source, target in ITEM_FIELDS.items()
@@ -174,6 +189,34 @@ class ESKDDesignation(Document):
 			return
 		for item in linked_items(self.name):
 			frappe.db.set_value("Item", item, changed)
+
+
+def _save_item(item, designation):
+	doc = frappe.get_doc("Item", item)
+	doc.eskd_designation = designation
+	if designation:
+		doc.eskd_kind = PART_KIND
+	doc.flags.from_designation = True
+	doc.save(ignore_permissions=True)
+
+
+def sync_item_links(self):
+	"""The Items table is the editable view of Item.eskd_designation."""
+	if self.flags.from_item:
+		return
+	wanted = {row.item for row in self.items if row.item}
+	have = set(linked_items(self.name))
+	for item in wanted - have:
+		_save_item(item, self.name)
+	for item in have - wanted:
+		_save_item(item, None)
+	if wanted:
+		frappe.db.delete(
+			CHILD_DOCTYPE, {"item": ("in", list(wanted)), "parenttype": DOCTYPE, "parent": ("!=", self.name)}
+		)
+
+
+ESKDDesignation.sync_item_links = sync_item_links
 
 
 @frappe.whitelist()

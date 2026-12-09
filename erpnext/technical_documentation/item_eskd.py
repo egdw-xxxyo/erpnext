@@ -147,3 +147,30 @@ def get_group_titles(txt: str = ""):
 @frappe.whitelist()
 def get_default_kind(item_group: str):
 	return group_value(item_group, "eskd_default_kind")
+
+
+def sync_designation_rows(doc, method=None):
+	"""Keep the Items table of ESKD Designation in step with Item.eskd_designation."""
+	if doc.flags.from_designation:
+		return
+	designation = doc.get("eskd_designation") or ""
+	frappe.db.delete(
+		"ESKD Designation Item",
+		{"item": doc.name, "parenttype": "ESKD Designation", "parent": ("!=", designation)},
+	)
+	if designation and not frappe.db.exists(
+		"ESKD Designation Item", {"parent": designation, "item": doc.name}
+	):
+		count = frappe.db.count("ESKD Designation Item", {"parent": designation})
+		frappe.get_doc(
+			{
+				"doctype": "ESKD Designation Item",
+				"parent": designation,
+				"parenttype": "ESKD Designation",
+				"parentfield": "items",
+				"idx": count + 1,
+				"item": doc.name,
+				"item_name": doc.item_name,
+				"item_group": doc.item_group,
+			}
+		).db_insert()

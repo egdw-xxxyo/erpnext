@@ -18,7 +18,7 @@
   "section_drawings",
   "drawings",
   "section_items",
-  "items_html",
+  "items",
   "section_notes",
   "notes"
  ],
@@ -122,8 +122,10 @@
    "label": "Items"
   },
   {
-   "fieldname": "items_html",
-   "fieldtype": "HTML"
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "options": "ESKD Designation Item",
+   "label": "Items"
   },
   {
    "fieldname": "section_notes",
@@ -136,7 +138,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-09 13:00:00.000000",
+ "modified": "2026-12-09 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Technical Documentation",
  "name": "ESKD Designation",

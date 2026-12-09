@@ -21,7 +21,6 @@ frappe.ui.form.on("ESKD Designation", {
 	},
 	refresh(frm) {
 		erpnext.eskd_designation.render_hint(frm);
-		erpnext.eskd_designation.render_items(frm);
 		if (!frm.is_new() && frm.perm[0]?.write) {
 			frm.add_custom_button(__("Add Drawing"), () => erpnext.eskd_designation.add_drawing(frm));
 			frm.add_custom_button(__("Change Number"), () => erpnext.eskd_designation.change_number(frm));
@@ -97,106 +96,6 @@ erpnext.eskd_designation.render_hint = (frm) => {
 		</div>`).appendTo(field.$wrapper);
 		$hint.find("button").on("click", () => frm.set_value("reg_no", hint.next_free));
 	});
-};
-
-erpnext.eskd_designation.PART_KIND = "Part or Assembly Unit";
-
-erpnext.eskd_designation.render_item_actions = (frm, wrapper) => {
-	if (frm.doc.status === "Annulled") return;
-	const $bar = $(`<div class="mb-3" style="display:flex;gap:8px;"></div>`).appendTo(wrapper);
-	$(`<button class="btn btn-xs btn-default">${__("Link Existing Item")}</button>`)
-		.appendTo($bar)
-		.on("click", () => erpnext.eskd_designation.link_item_dialog(frm));
-	if (frappe.model.can_create("Item")) {
-		$(`<button class="btn btn-xs btn-default">${__("New Item")}</button>`)
-			.appendTo($bar)
-			.on("click", () =>
-				frappe.new_doc("Item", {
-					eskd_kind: erpnext.eskd_designation.PART_KIND,
-					eskd_designation: frm.doc.name,
-				})
-			);
-	}
-};
-
-erpnext.eskd_designation.link_item_dialog = (frm) => {
-	const dialog = new frappe.ui.Dialog({
-		title: __("Link Existing Item"),
-		fields: [
-			{
-				fieldname: "item",
-				fieldtype: "Link",
-				options: "Item",
-				label: __("Item"),
-				reqd: 1,
-				get_query: () => ({ filters: { disabled: 0 } }),
-			},
-		],
-		primary_action_label: __("Attach Item"),
-		async primary_action({ item }) {
-			const current = await frappe.db.get_value("Item", item, "eskd_designation");
-			const other = current.message && current.message.eskd_designation;
-			const link = () =>
-				frappe.db
-					.set_value("Item", item, {
-						eskd_kind: erpnext.eskd_designation.PART_KIND,
-						eskd_designation: frm.doc.name,
-					})
-					.then(() => {
-						dialog.hide();
-						erpnext.eskd_designation.render_items(frm);
-						frappe.show_alert({ message: __("Item {0} linked", [item]), indicator: "green" });
-					});
-			if (other && other !== frm.doc.name) {
-				frappe.confirm(__("Item {0} already uses {1}. Replace it?", [item, other]), link);
-			} else {
-				link();
-			}
-		},
-	});
-	dialog.show();
-};
-
-erpnext.eskd_designation.render_items = (frm) => {
-	const wrapper = frm.get_field("items_html").$wrapper.empty();
-	if (frm.is_new()) return;
-	erpnext.eskd_designation.render_item_actions(frm, wrapper);
-	frappe.db
-		.get_list("Item", {
-			filters: { eskd_designation: frm.doc.name },
-			fields: ["name", "item_name", "item_group", "disabled"],
-			limit: 0,
-		})
-		.then((rows) => {
-			if (!rows.length) {
-				$(`<div class="text-muted mb-2">${__("Not selected in any item yet")}</div>`).appendTo(
-					wrapper
-				);
-				return;
-			}
-			const esc = frappe.utils.escape_html;
-			new erpnext.DataTable({
-				parent: wrapper,
-				storage_key: "eskd-designation-items",
-				max_height: "320px",
-				rows,
-				columns: [
-					{
-						key: "name",
-						label: __("Item Code"),
-						html: (row) =>
-							`<a href="/app/item/${encodeURIComponent(row.name)}">${esc(row.name)}</a>`,
-					},
-					{ key: "item_name", label: __("Item Name"), html: (row) => esc(row.item_name) },
-					{ key: "item_group", label: __("Item Group"), html: (row) => esc(row.item_group) },
-					{
-						key: "disabled",
-						label: __("Active"),
-						html: (row) => (row.disabled ? __("No") : __("Yes")),
-					},
-				],
-			});
-		});
 };
 
 const ESKD_PART_DOC_KINDS = ["Part Drawing", "Part Electronic Model", "Other"];

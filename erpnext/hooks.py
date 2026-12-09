@@ -991,7 +991,10 @@ doc_events = {
 			"erpnext.stock.serial_charset.validate_item_serial_series",
 			"erpnext.technical_documentation.item_eskd.validate_item",
 		],
-		"on_update": "erpnext.technical_documentation.bom_eskd.propagate_item",
+		"on_update": [
+			"erpnext.technical_documentation.bom_eskd.propagate_item",
+			"erpnext.technical_documentation.item_eskd.sync_designation_rows",
+		],
 	},
 	"Item Group": {"on_update": "erpnext.technical_documentation.bom_eskd.propagate_item_group"},
 	"Item Attribute": {
@@ -1380,6 +1383,7 @@ global_search_doctypes = {
 
 ignore_links_on_delete = [
 	"Tax Withholding Entry",
+	"ESKD Designation Item",
 ]
 
 additional_timeline_content = {"*": ["erpnext.telephony.doctype.call_log.call_log.get_linked_call_logs"]}
