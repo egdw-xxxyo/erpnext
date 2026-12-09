@@ -68,6 +68,10 @@ class ESKDClassifier(NestedSet):
 		self.set_title_source()
 		self.validate_company_titles()
 
+	def on_update(self):
+		if cint(self.is_active):
+			activate_ancestors(self.code)
+
 	def set_title_source(self):
 		if self.original_title and self.title == self.original_title:
 			self.title_source = self.original_title_source
@@ -80,6 +84,26 @@ class ESKDClassifier(NestedSet):
 			if row.company in seen:
 				frappe.throw(_("Company {0} is listed more than once").format(row.company))
 			seen.add(row.company)
+
+
+def activate_ancestors(code):
+	ancestors = [code[:n] for n in range(2, len(code))]
+	if ancestors:
+		frappe.db.set_value(DOCTYPE, {"name": ("in", ancestors), "is_active": 0}, "is_active", 1)
+	return ancestors
+
+
+@frappe.whitelist()
+def activate_branch(code):
+	frappe.has_permission(DOCTYPE, "write", throw=True)
+	if not frappe.db.exists(DOCTYPE, code):
+		frappe.throw(_("Classifier code {0} not found").format(code))
+	activate_ancestors(code)
+	table = frappe.qb.DocType(DOCTYPE)
+	frappe.qb.update(table).set(table.is_active, 1).where(
+		(table.name == code) | table.name.like(f"{code}%")
+	).run()
+	return [code[:n] for n in range(2, len(code))]
 
 
 @frappe.whitelist()

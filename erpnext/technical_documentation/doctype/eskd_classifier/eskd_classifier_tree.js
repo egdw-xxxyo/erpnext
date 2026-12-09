@@ -190,6 +190,12 @@ erpnext.eskd_classifier_tree.node_actions = (node) => {
 			click: () => frappe.model.delete_doc(ESKD_CLASSIFIER, node.label, () => node.parent.remove()),
 		});
 	}
+	if (!node.is_root && node.expandable && frappe.model.can_write(ESKD_CLASSIFIER)) {
+		actions.push({
+			label: __("Activate all"),
+			click: () => erpnext.eskd_classifier_tree.activate_branch(node),
+		});
+	}
 	if (node.expandable && !erpnext.eskd_classifier_tree.show_inactive()) {
 		const shown = erpnext.eskd_classifier_tree.groups_with_inactive.has(node.data.value || "~root");
 		actions.push({
@@ -230,9 +236,44 @@ erpnext.eskd_classifier_tree.paint_eye = (node, $eye) => {
 	);
 };
 
+erpnext.eskd_classifier_tree.paint_ancestors = (node) => {
+	const tree = erpnext.eskd_classifier_tree.treeview.tree;
+	for (let len = 2; len < node.label.length; len++) {
+		const anc = tree.nodes[node.label.slice(0, len)];
+		if (!anc || anc.data.is_active) continue;
+		anc.data.is_active = 1;
+		anc.$tree_link.removeClass("eskd-node-inactive");
+		erpnext.eskd_classifier_tree.paint_eye(anc, anc.$tree_link.find(".eskd-node-eye"));
+	}
+};
+
+erpnext.eskd_classifier_tree.activate_branch = (node) =>
+	frappe
+		.xcall("erpnext.technical_documentation.doctype.eskd_classifier.eskd_classifier.activate_branch", {
+			code: node.label,
+		})
+		.then(() => {
+			node.data.is_active = 1;
+			node.$tree_link.removeClass("eskd-node-inactive");
+			erpnext.eskd_classifier_tree.paint_eye(node, node.$tree_link.find(".eskd-node-eye"));
+			node.$tree_link.find(".eskd-activate").remove();
+			erpnext.eskd_classifier_tree.paint_ancestors(node);
+			const reload = node.loaded
+				? erpnext.eskd_classifier_tree.treeview.tree.load_children(node)
+				: Promise.resolve();
+			return reload.then(() => {
+				erpnext.eskd_classifier_tree.refresh_menu(node);
+				frappe.show_alert({
+					message: __("{0} and all its children activated", [node.label]),
+					indicator: "green",
+				});
+			});
+		});
+
 erpnext.eskd_classifier_tree.set_active = (node, active) =>
 	frappe.db.set_value(ESKD_CLASSIFIER, node.label, "is_active", active ? 1 : 0).then(() => {
 		node.data.is_active = active ? 1 : 0;
+		if (active) erpnext.eskd_classifier_tree.paint_ancestors(node);
 		node.$tree_link.toggleClass("eskd-node-inactive", !active);
 		erpnext.eskd_classifier_tree.paint_eye(node, node.$tree_link.find(".eskd-node-eye"));
 		node.$tree_link.find(".eskd-activate").toggle(!active);
