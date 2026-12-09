@@ -26,6 +26,15 @@ NOTE_CHARS = 10
 LETTERS = ("П", "Е", "Т", "О", "О1", "О2", "О3", "А", "Б")
 SIGNATURES = ("developer", "checker", "tech_control", "norm_control", "approver")
 TEMPLATE = "erpnext/technical_documentation/templates/eskd_spec.html"
+PRINT_FORMAT = "ESKD Specification"
+CONTEXT_METHOD = "erpnext.technical_documentation.eskd_spec_print.get_print_context"
+STANDALONE_PREAMBLE = (
+	"{% if pages is not defined %}"
+	'{% set data = frappe.call("' + CONTEXT_METHOD + '", bom=doc.name) %}'
+	"{% set pages = data.pages %}{% set header = data.header %}"
+	"{% set letter = data.letter %}{% set signatures = data.signatures %}"
+	"{% endif %}\n"
+)
 
 
 def _wrap(text, width):
@@ -105,18 +114,63 @@ def _person(employee):
 	return full or ""
 
 
-def render(spec, signatures, letter):
-	pages = paginate(build_blocks(spec))
-	return frappe.render_template(
-		TEMPLATE,
-		{
-			"pages": pages,
-			"header": spec["header"],
-			"letter": letter or "",
-			"signatures": {key: _person(signatures.get(key)) for key in SIGNATURES},
-			"_": _,
-		},
+def template_source():
+	"""The layout lives in the Print Format «ESKD Specification»; the file is only its first copy."""
+	html = frappe.db.get_value("Print Format", PRINT_FORMAT, "html")
+	if html:
+		return html
+	return frappe.read_file(
+		frappe.get_app_path("erpnext", "technical_documentation/templates/eskd_spec.html")
 	)
+
+
+def build_context(spec, signatures, letter):
+	pages = paginate(build_blocks(spec))
+	return {
+		"pages": pages,
+		"header": spec["header"],
+		"letter": letter or "",
+		"signatures": {key: _person(signatures.get(key)) for key in SIGNATURES},
+		"_": _,
+	}
+
+
+def render(spec, signatures, letter):
+	return frappe.render_template(template_source(), build_context(spec, signatures, letter))
+
+
+def ensure_print_format():
+	"""Seed the editable Print Format once; later edits in the desk are never overwritten."""
+	if frappe.db.exists("Print Format", PRINT_FORMAT):
+		return
+	source = frappe.read_file(
+		frappe.get_app_path("erpnext", "technical_documentation/templates/eskd_spec.html")
+	)
+	frappe.get_doc(
+		{
+			"doctype": "Print Format",
+			"name": PRINT_FORMAT,
+			"doc_type": "BOM",
+			"module": "Technical Documentation",
+			"standard": "No",
+			"custom_format": 1,
+			"print_format_type": "Jinja",
+			"html": STANDALONE_PREAMBLE + source,
+			"default_print_language": "uk",
+		}
+	).insert(ignore_permissions=True)
+
+
+@frappe.whitelist()
+def get_print_context(bom: str, letter: str | None = None):
+	"""Context of the Print Format when it is opened from the standard Print view of a BOM."""
+	frappe.has_permission("BOM", "read", bom, throw=True)
+	defaults = get_print_defaults()
+	letter = letter or defaults["letter"]
+	signatures = {key: defaults[key] for key in SIGNATURES}
+	context = build_context(get_eskd_spec(bom), signatures, letter)
+	context.pop("_")
+	return frappe._dict(context)
 
 
 @frappe.whitelist()

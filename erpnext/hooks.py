@@ -315,6 +315,7 @@ before_migrate = "erpnext.setup.payment_workflow_setup.before_migrate"
 after_app_install = "erpnext.setup.install.after_app_install"
 after_app_uninstall = "erpnext.setup.install.after_app_uninstall"
 after_migrate = [
+	"erpnext.technical_documentation.eskd_spec_print.ensure_print_format",
 	"erpnext.import_center.seed.seed_import_scripts",
 	"erpnext.patches.setup_custom_fields.setup_service_repair_fields",
 	"erpnext.support.repair_units_setup.execute",
