@@ -162,13 +162,32 @@ erpnext.eskd_classifier_tree.render_node = (node) => {
 		e.stopPropagation();
 		const open = !$menu.hasClass("show");
 		$(".eskd-node-menu.show").removeClass("show").find(".dropdown-menu").removeClass("show");
-		$menu.toggleClass("show", open).find(".dropdown-menu").toggleClass("show", open);
+		const $dropdown = $menu.toggleClass("show", open).find(".dropdown-menu").toggleClass("show", open);
+		if (open) erpnext.eskd_classifier_tree.place_menu($menu.find("button"), $dropdown);
 	});
 };
 
-$(document).on("click", () => {
+erpnext.eskd_classifier_tree.place_menu = ($button, $dropdown) => {
+	const rect = $button[0].getBoundingClientRect();
+	const width = $dropdown.outerWidth();
+	const height = $dropdown.outerHeight();
+	const below = window.innerHeight - rect.bottom;
+	const top = below >= height + 8 || rect.top < height ? rect.bottom + 2 : rect.top - height - 2;
+	$dropdown.css({
+		position: "fixed",
+		top: `${Math.max(4, top)}px`,
+		left: `${Math.max(4, rect.right - width)}px`,
+		right: "auto",
+		transform: "none",
+		margin: 0,
+		zIndex: 1100,
+	});
+};
+
+const eskd_close_menus = () =>
 	$(".eskd-node-menu.show").removeClass("show").find(".dropdown-menu").removeClass("show");
-});
+$(document).on("click", eskd_close_menus);
+document.addEventListener("scroll", eskd_close_menus, true);
 
 erpnext.eskd_classifier_tree.node_actions = (node) => {
 	const actions = [];
