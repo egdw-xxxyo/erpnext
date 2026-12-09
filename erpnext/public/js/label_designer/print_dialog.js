@@ -160,7 +160,7 @@ erpnext.label_designer.open_print_dialog = async function (label_template, opts 
 				is_fav ? "var(--yellow-600)" : "var(--text-muted)"
 			};">
 					<i class="fa ${is_fav ? "fa-star" : "fa-star-o"}"></i>
-					${is_fav ? __("My favorite printer for this label") : __("Set as my favorite printer")}
+					${is_fav ? __("My favorite printer") : __("Set as my favorite printer")}
 				</a></div>`;
 		}
 
@@ -311,12 +311,12 @@ erpnext.label_designer.open_print_dialog = async function (label_template, opts 
 		frappe
 			.call({
 				method: `${LT_METHOD}.set_favorite_printer`,
-				args: { label_template, label_printer: set ? name : null },
+				args: { label_printer: set ? name : null },
 			})
 			.then((res) => {
 				favorite_printer = set ? name : null;
 				const cached = frappe.model.user_settings["Label Template"];
-				if (cached) cached.favorite_printers = res.message || {};
+				if (cached) cached.favorite_printer = res.message || null;
 				frappe.show_alert({
 					message: set ? __("Favorite printer saved") : __("Favorite printer removed"),
 					indicator: "green",

@@ -751,7 +751,7 @@ def get_print_dialog_context(label_template):
 		order_by="name asc",
 	)
 	matching = [p.name for p in printers if p.loaded_label_size == tpl.label_size]
-	favorite = _favorite_printers().get(tpl.name)
+	favorite = _favorite_printer()
 	if favorite not in {p.name for p in printers}:
 		favorite = None
 	return {
@@ -776,30 +776,24 @@ def get_print_dialog_context(label_template):
 	}
 
 
-def _favorite_printers():
+def _favorite_printer():
 	from frappe.model.utils.user_settings import get_user_settings
 
 	settings = json.loads(get_user_settings("Label Template") or "{}")
-	favorites = settings.get("favorite_printers") if isinstance(settings, dict) else None
-	return favorites if isinstance(favorites, dict) else {}
+	favorite = settings.get("favorite_printer") if isinstance(settings, dict) else None
+	return favorite if isinstance(favorite, str) and favorite else None
 
 
 @frappe.whitelist()
-def set_favorite_printer(label_template, label_printer=None):
-	"""Remember (or forget) the current user's favorite printer for one Label Template."""
+def set_favorite_printer(label_printer=None, label_template=None):
+	"""Remember (or forget) the current user's favorite printer, the same for every label."""
 	from frappe.model.utils.user_settings import update_user_settings
 
-	frappe.has_permission("Label Template", "read", label_template, throw=True)
 	if label_printer and not frappe.db.exists("Label Printer", label_printer):
 		frappe.throw(_("Label Printer {0} not found").format(label_printer))
 
-	favorites = _favorite_printers()
-	if label_printer:
-		favorites[label_template] = label_printer
-	else:
-		favorites.pop(label_template, None)
-	update_user_settings("Label Template", {"favorite_printers": favorites})
-	return favorites
+	update_user_settings("Label Template", {"favorite_printer": label_printer or None})
+	return label_printer or None
 
 
 @frappe.whitelist()
