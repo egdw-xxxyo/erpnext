@@ -19,13 +19,16 @@ frappe.ui.form.on("Package", {
 		setup_package_print_labels(frm);
 		frm.events.setup_scanner(frm);
 
-		if (
+		const grid = frm.fields_dict.items.grid;
+		const can_unpack =
 			frm.doc.docstatus === 1 &&
 			frm.doc.status === "Packed" &&
 			!frm.doc.shipment &&
-			(frm.doc.items || []).length > 1
-		) {
-			frm.add_custom_button(__("Unpack Selected"), () => frm.events.unpack_selected(frm));
+			(frm.doc.items || []).length > 1;
+		if (can_unpack) {
+			grid.add_custom_button("Unpack Selected", () => frm.events.unpack_selected(frm));
+		} else if (grid.custom_buttons["Unpack Selected"]) {
+			grid.custom_buttons["Unpack Selected"].addClass("hidden");
 		}
 
 		frm.set_df_property("items", "cannot_delete_rows", frm.doc.docstatus === 1 ? 1 : 0);
