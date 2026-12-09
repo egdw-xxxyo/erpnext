@@ -63,8 +63,10 @@ erpnext.eskd_classifier_tree.add_styles = () => {
 		.eskd-classifier-tree .tree-link.eskd-highlight .eskd-node-menu,
 		.eskd-classifier-tree .eskd-node-menu.show { visibility: visible; }
 		.eskd-classifier-tree .tree-link.eskd-highlight { background: var(--yellow-100); border-radius: 6px; }
-		.eskd-search-wrap { position: relative; width: 520px; max-width: 100%; }
-		.eskd-search-wrap input { height: 36px; font-size: var(--text-base); padding-right: 32px; }
+		.eskd-search-wrap { position: relative; width: 640px !important; min-width: 640px !important; flex: 0 0 640px !important; max-width: 100% !important; }
+		.form-column:has(> .eskd-search-wrap), .form-group:has(> .eskd-search-wrap) { flex: 0 0 640px !important; width: 640px !important; max-width: 100% !important; }
+		.eskd-search-wrap .control-input, .eskd-search-wrap .control-input-wrapper, .eskd-search-wrap input { width: 100% !important; }
+		.eskd-search-wrap input { height: 38px; font-size: var(--text-base); padding-right: 32px; }
 		.eskd-search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); z-index: 2; }
 	</style>`).appendTo(document.head);
 };
@@ -128,15 +130,32 @@ erpnext.eskd_classifier_tree.render_node = (node) => {
 	if (!node.is_root) {
 		$link.toggleClass("eskd-node-inactive", !node.data.is_active);
 
-		const $eye = $(`<button class="btn btn-xs btn-link eskd-node-btn eskd-node-eye"></button>`).appendTo(
-			$tail
-		);
-		erpnext.eskd_classifier_tree.paint_eye(node, $eye);
-		$eye.on("click", (e) => {
-			e.stopPropagation();
-			if (!can_write) return;
-			erpnext.eskd_classifier_tree.set_active(node, !node.data.is_active);
-		});
+		if (frappe.model.can_read(ESKD_CLASSIFIER)) {
+			$(
+				`<button class="btn btn-xs btn-link eskd-node-btn" title="${
+					can_write ? __("Edit") : __("Details")
+				}"><i class="fa fa-pencil"></i></button>`
+			)
+				.appendTo($tail)
+				.on("click", (e) => {
+					e.stopPropagation();
+					frappe.set_route("Form", ESKD_CLASSIFIER, node.label);
+				});
+		}
+
+		if (node.expandable && !erpnext.eskd_classifier_tree.show_inactive()) {
+			const shown = erpnext.eskd_classifier_tree.groups_with_inactive.has(node.data.value);
+			$(
+				`<button class="btn btn-xs btn-link eskd-node-btn eskd-node-eye" title="${
+					shown ? __("Hide inactive") : __("Show inactive")
+				}"><i class="fa ${shown ? "fa-eye" : "fa-eye-slash"}"></i></button>`
+			)
+				.appendTo($tail)
+				.on("click", (e) => {
+					e.stopPropagation();
+					erpnext.eskd_classifier_tree.toggle_group_inactive(node);
+				});
+		}
 	}
 
 	const actions = erpnext.eskd_classifier_tree.node_actions(node);
@@ -191,12 +210,6 @@ document.addEventListener("scroll", eskd_close_menus, true);
 
 erpnext.eskd_classifier_tree.node_actions = (node) => {
 	const actions = [];
-	if (!node.is_root && frappe.model.can_read(ESKD_CLASSIFIER)) {
-		actions.push({
-			label: frappe.model.can_write(ESKD_CLASSIFIER) ? __("Edit") : __("Details"),
-			click: () => frappe.set_route("Form", ESKD_CLASSIFIER, node.label),
-		});
-	}
 	if (node.expandable && frappe.model.can_create(ESKD_CLASSIFIER)) {
 		actions.push({
 			label: __("Add Child"),
@@ -209,17 +222,17 @@ erpnext.eskd_classifier_tree.node_actions = (node) => {
 			click: () => frappe.model.delete_doc(ESKD_CLASSIFIER, node.label, () => node.parent.remove()),
 		});
 	}
+	if (!node.is_root && frappe.model.can_write(ESKD_CLASSIFIER)) {
+		const active = !!node.data.is_active;
+		actions.push({
+			label: active ? __("Make inactive") : __("Make active"),
+			click: () => erpnext.eskd_classifier_tree.set_active(node, !active),
+		});
+	}
 	if (!node.is_root && node.expandable && frappe.model.can_write(ESKD_CLASSIFIER)) {
 		actions.push({
 			label: __("Activate all"),
 			click: () => erpnext.eskd_classifier_tree.activate_branch(node),
-		});
-	}
-	if (node.expandable && !erpnext.eskd_classifier_tree.show_inactive()) {
-		const shown = erpnext.eskd_classifier_tree.groups_with_inactive.has(node.data.value || "~root");
-		actions.push({
-			label: shown ? __("Hide inactive") : __("Show inactive"),
-			click: () => erpnext.eskd_classifier_tree.toggle_group_inactive(node),
 		});
 	}
 	return actions;
@@ -241,20 +254,6 @@ erpnext.eskd_classifier_tree.refresh_menu = (node) => {
 	erpnext.eskd_classifier_tree.render_node(node);
 };
 
-erpnext.eskd_classifier_tree.paint_eye = (node, $eye) => {
-	const active = !!node.data.is_active;
-	$eye.html(`<i class="fa ${active ? "fa-eye" : "fa-eye-slash"}"></i>`).attr(
-		"title",
-		frappe.model.can_write(ESKD_CLASSIFIER)
-			? active
-				? __("Active — click to deactivate")
-				: __("Inactive — click to activate")
-			: active
-			? __("Active")
-			: __("Inactive")
-	);
-};
-
 erpnext.eskd_classifier_tree.paint_ancestors = (node) => {
 	const tree = erpnext.eskd_classifier_tree.treeview.tree;
 	for (let len = 2; len < node.label.length; len++) {
@@ -262,7 +261,7 @@ erpnext.eskd_classifier_tree.paint_ancestors = (node) => {
 		if (!anc || anc.data.is_active) continue;
 		anc.data.is_active = 1;
 		anc.$tree_link.removeClass("eskd-node-inactive");
-		erpnext.eskd_classifier_tree.paint_eye(anc, anc.$tree_link.find(".eskd-node-eye"));
+		erpnext.eskd_classifier_tree.refresh_menu(anc);
 	}
 };
 
@@ -274,8 +273,6 @@ erpnext.eskd_classifier_tree.activate_branch = (node) =>
 		.then(() => {
 			node.data.is_active = 1;
 			node.$tree_link.removeClass("eskd-node-inactive");
-			erpnext.eskd_classifier_tree.paint_eye(node, node.$tree_link.find(".eskd-node-eye"));
-			node.$tree_link.find(".eskd-activate").remove();
 			erpnext.eskd_classifier_tree.paint_ancestors(node);
 			const reload = node.loaded
 				? erpnext.eskd_classifier_tree.treeview.tree.load_children(node)
@@ -294,8 +291,7 @@ erpnext.eskd_classifier_tree.set_active = (node, active) =>
 		node.data.is_active = active ? 1 : 0;
 		if (active) erpnext.eskd_classifier_tree.paint_ancestors(node);
 		node.$tree_link.toggleClass("eskd-node-inactive", !active);
-		erpnext.eskd_classifier_tree.paint_eye(node, node.$tree_link.find(".eskd-node-eye"));
-		node.$tree_link.find(".eskd-activate").toggle(!active);
+		erpnext.eskd_classifier_tree.refresh_menu(node);
 		frappe.show_alert({
 			message: active ? __("{0} activated", [node.label]) : __("{0} deactivated", [node.label]),
 			indicator: active ? "green" : "orange",
@@ -304,7 +300,7 @@ erpnext.eskd_classifier_tree.set_active = (node, active) =>
 
 erpnext.eskd_classifier_tree.reveal = async (treeview, code) => {
 	const tree = treeview.tree;
-	if (!tree) return;
+	if (!tree || !/^\d{2,6}$/.test(code || "")) return;
 	treeview.args.reveal = code;
 	if (!tree.root_node.loaded) await tree.load_children(tree.root_node);
 
@@ -329,6 +325,7 @@ erpnext.eskd_classifier_tree.reveal = async (treeview, code) => {
 	const target = tree.nodes[code];
 	treeview.body.find(".eskd-highlight").removeClass("eskd-highlight");
 	treeview.body.find(".eskd-activate").remove();
+	if (!target || target.is_root) return;
 	tree.set_selected_node(target);
 	tree.select_link(target);
 	target.$tree_link.addClass("eskd-highlight");
