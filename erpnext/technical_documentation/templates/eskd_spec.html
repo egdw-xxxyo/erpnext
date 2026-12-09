@@ -1,3 +1,17 @@
+{#- Layout numbers read by the server (page breaks and text wrapping are computed there).
+    Keep them in step with the row height and column widths below:
+    first_page_lines / next_page_lines = how many 8 mm rows fit under the header on sheet 1 / the next sheets,
+    *_chars = characters that fit in the column on one line, blank_rows = empty row before every position and
+    section, piece_uoms = units that are not repeated in the note column. -#}
+{% set layout = {
+	"first_page_lines": 29,
+	"next_page_lines": 32,
+	"designation_chars": 30,
+	"title_chars": 30,
+	"note_chars": 10,
+	"blank_rows": false,
+	"piece_uoms": ["шт.", "шт", "Nos", "pcs"]
+} %}
 <!DOCTYPE html>
 <html>
 <head>
@@ -21,7 +35,7 @@
 	.c { text-align: center; }
 	.section { text-align: center; text-decoration: underline; }
 	.stamp { position: absolute; left: 0; bottom: 0; width: 185mm; border-top: 0.5mm solid #000; }
-	.stamp td { height: 4.6mm; line-height: 4mm; font-size: 2.6mm; border-bottom: 0.2mm solid #000; padding: 0 0.5mm; vertical-align: middle; }
+	.stamp td { height: 4.6mm; line-height: 4mm; font-size: 2.6mm; border-bottom: 0.3mm solid #000; padding: 0 0.5mm; vertical-align: middle; }
 	.stamp .thick { border-bottom: 0.5mm solid #000; }
 	.stamp .big { font-size: 6mm; line-height: 6mm; text-align: center; }
 	.stamp .mid { font-size: 4.5mm; line-height: 5mm; text-align: center; white-space: normal; }

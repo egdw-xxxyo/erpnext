@@ -20,13 +20,17 @@ from frappe.utils.file_manager import save_file
 
 from erpnext.technical_documentation.bom_eskd import get_eskd_spec
 
-FIRST_PAGE_LINES = 29
-NEXT_PAGE_LINES = 32
-TITLE_CHARS = 30
-DESIGNATION_CHARS = 30
-NOTE_CHARS = 10
-BLANK_ROWS = False
-PIECE_UOMS = ("шт.", "шт", "Nos", "pcs")
+# Used only when the Print Format has no `layout` block; the real values live at the top of the
+# Print Format «ESKD Specification» next to the column widths and row height they depend on.
+DEFAULT_LAYOUT = {
+	"first_page_lines": 29,
+	"next_page_lines": 32,
+	"title_chars": 30,
+	"designation_chars": 30,
+	"note_chars": 10,
+	"blank_rows": False,
+	"piece_uoms": ["шт.", "шт", "Nos", "pcs"],
+}
 LETTERS = ("П", "Е", "Т", "О", "О1", "О2", "О3", "А", "Б")
 SIGNATURES = ("developer", "checker", "tech_control", "norm_control", "approver")
 TEMPLATE = "erpnext/technical_documentation/templates/eskd_spec.html"
@@ -57,16 +61,31 @@ def _line(**values):
 	return {"format": "", "pos": "", "designation": "", "title": "", "qty": "", "note": "", **values}
 
 
-def _note(row):
+def read_layout(source):
+	"""The `{% set layout = {...} %}` block at the top of the Print Format, over the defaults."""
+	layout = dict(DEFAULT_LAYOUT)
+	empty = {"pages": [], "header": {}, "letter": "", "signatures": {}}
+	try:
+		module = frappe.get_jenv().from_string(source).make_module(empty)
+	except Exception:
+		frappe.log_error(title="ESKD Specification: layout block is not readable")
+		return layout
+	custom = getattr(module, "layout", None)
+	if isinstance(custom, dict):
+		layout.update({key: custom[key] for key in DEFAULT_LAYOUT if key in custom})
+	return layout
+
+
+def _note(row, layout):
 	"""Unit of measure goes to the note column unless the quantity is in pieces."""
 	note = row.get("note") or ""
 	uom = row.get("uom")
-	if uom and uom not in PIECE_UOMS:
+	if uom and uom not in layout["piece_uoms"]:
 		return f"{uom} {note}".strip()
 	return note
 
 
-def build_blocks(spec):
+def build_blocks(spec, layout):
 	"""Unbreakable groups of printed lines, in document order."""
 	blocks, first = [], True
 	for section in spec["sections"]:
@@ -78,9 +97,9 @@ def build_blocks(spec):
 				lines.append(_line(title=row["group_title"], group=True))
 			current_group = row.get("group_title")
 
-			title_lines = _wrap(row["title"], TITLE_CHARS)
-			designation_lines = _wrap(row["designation"], DESIGNATION_CHARS)
-			note_lines = _wrap(_note(row), NOTE_CHARS)
+			title_lines = _wrap(row["title"], layout["title_chars"])
+			designation_lines = _wrap(row["designation"], layout["designation_chars"])
+			note_lines = _wrap(_note(row, layout), layout["note_chars"])
 			for i in range(max(len(title_lines), len(designation_lines), len(note_lines))):
 				lines.append(
 					_line(
@@ -93,25 +112,26 @@ def build_blocks(spec):
 					)
 				)
 
-			block = [_line()] if BLANK_ROWS and not first else []
+			block = [_line()] if layout["blank_rows"] and not first else []
 			if index == 0:
-				block += [*header, *([_line()] if BLANK_ROWS else [])]
+				block += [*header, *([_line()] if layout["blank_rows"] else [])]
 			block += lines
 			blocks.append(block)
 			first = False
 	return blocks
 
 
-def paginate(blocks):
-	pages, current, capacity = [], [], FIRST_PAGE_LINES
+def paginate(blocks, layout):
+	first_lines, next_lines = layout["first_page_lines"], layout["next_page_lines"]
+	pages, current, capacity = [], [], first_lines
 	for block in blocks:
 		if current and len(current) + len(block) > capacity:
 			pages.append(current)
-			current, capacity = [], NEXT_PAGE_LINES
+			current, capacity = [], next_lines
 		current += block
 	pages.append(current)
 	for number, page in enumerate(pages):
-		size = FIRST_PAGE_LINES if number == 0 else NEXT_PAGE_LINES
+		size = first_lines if number == 0 else next_lines
 		page += [_line() for _i in range(size - len(page))]
 	return pages
 
@@ -137,8 +157,8 @@ def template_source():
 	)
 
 
-def build_context(spec, signatures, letter):
-	pages = paginate(build_blocks(spec))
+def build_context(spec, signatures, letter, layout):
+	pages = paginate(build_blocks(spec, layout), layout)
 	return {
 		"pages": pages,
 		"header": spec["header"],
@@ -149,7 +169,8 @@ def build_context(spec, signatures, letter):
 
 
 def render(spec, signatures, letter, source=None):
-	return frappe.render_template(source or template_source(), build_context(spec, signatures, letter))
+	source = source or template_source()
+	return frappe.render_template(source, build_context(spec, signatures, letter, read_layout(source)))
 
 
 def ensure_print_format():
@@ -181,7 +202,7 @@ def get_print_context(bom: str, letter: str | None = None):
 	defaults = get_print_defaults()
 	letter = letter or defaults["letter"]
 	signatures = {key: defaults[key] for key in SIGNATURES}
-	context = build_context(get_eskd_spec(bom), signatures, letter)
+	context = build_context(get_eskd_spec(bom), signatures, letter, read_layout(template_source()))
 	context.pop("_")
 	return frappe._dict(context)
 
@@ -261,7 +282,9 @@ def render_spec_preview(bom: str, template_html: str | None = None, zoom: float 
 	defaults = get_print_defaults()
 	signatures = {key: defaults[key] for key in SIGNATURES}
 	spec = get_eskd_spec(bom)
-	html = render(spec, signatures, defaults["letter"], template_html)
+	source = template_html or template_source()
+	layout = read_layout(source)
+	html = render(spec, signatures, defaults["letter"], source)
 
 	from pypdf import PdfReader
 
@@ -291,7 +314,7 @@ def render_spec_preview(bom: str, template_html: str | None = None, zoom: float 
 		frappe.throw(_("Failed to render HTML to image"))
 	return {
 		"image_base64": base64.b64encode(result.stdout).decode("ascii"),
-		"sheets": len(paginate(build_blocks(spec))),
+		"sheets": len(paginate(build_blocks(spec, layout), layout)),
 		"pdf_pages": pdf_pages,
 		"zoom": zoom,
 	}
