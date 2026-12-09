@@ -54,8 +54,8 @@ erpnext.eskd_classifier_tree.add_styles = () => {
 		.eskd-classifier-tree .tree-link .tree-label { flex: 0 1 auto; min-width: 0; }
 		.eskd-classifier-tree .tree-node-toolbar { display: none !important; }
 		.eskd-classifier-tree .eskd-node-tail { margin-left: auto; display: flex; align-items: center; gap: 4px; }
-		.eskd-classifier-tree .eskd-node-inactive .eskd-node-title,
-		.eskd-classifier-tree .eskd-node-inactive b { color: var(--text-muted); }
+		.eskd-classifier-tree .eskd-node-inactive > span:first-child,
+		.eskd-classifier-tree .eskd-node-inactive .tree-label { opacity: 0.45; }
 		.eskd-classifier-tree .eskd-node-btn { padding: 0 6px; color: var(--text-muted); }
 		.eskd-classifier-tree .eskd-node-btn:hover { color: var(--text-color); }
 		.eskd-classifier-tree .tree-link .eskd-node-tail .eskd-node-menu { visibility: hidden; }
@@ -190,7 +190,30 @@ erpnext.eskd_classifier_tree.node_actions = (node) => {
 			click: () => frappe.model.delete_doc(ESKD_CLASSIFIER, node.label, () => node.parent.remove()),
 		});
 	}
+	if (node.expandable && !erpnext.eskd_classifier_tree.show_inactive()) {
+		const shown = erpnext.eskd_classifier_tree.groups_with_inactive.has(node.data.value || "~root");
+		actions.push({
+			label: shown ? __("Hide inactive") : __("Show inactive"),
+			click: () => erpnext.eskd_classifier_tree.toggle_group_inactive(node),
+		});
+	}
 	return actions;
+};
+
+erpnext.eskd_classifier_tree.groups_with_inactive = new Set();
+
+erpnext.eskd_classifier_tree.toggle_group_inactive = (node) => {
+	const groups = erpnext.eskd_classifier_tree.groups_with_inactive;
+	const key = node.data.value || "~root";
+	groups.has(key) ? groups.delete(key) : groups.add(key);
+	const treeview = erpnext.eskd_classifier_tree.treeview;
+	treeview.args.show_inactive_in = [...groups].join(",");
+	treeview.tree.load_children(node).then(() => erpnext.eskd_classifier_tree.refresh_menu(node));
+};
+
+erpnext.eskd_classifier_tree.refresh_menu = (node) => {
+	node.$tree_link.find(".eskd-node-tail").remove();
+	erpnext.eskd_classifier_tree.render_node(node);
 };
 
 erpnext.eskd_classifier_tree.paint_eye = (node, $eye) => {

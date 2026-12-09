@@ -83,7 +83,9 @@ class ESKDClassifier(NestedSet):
 
 
 @frappe.whitelist()
-def get_children(doctype=DOCTYPE, parent="", is_root=False, include_inactive=0, reveal="", **filters):
+def get_children(
+	doctype=DOCTYPE, parent="", is_root=False, include_inactive=0, reveal="", show_inactive_in="", **filters
+):
 	"""Children of a node. Hidden inactive nodes still come back when they lie on the path
 	to `reveal`, the code the user searched for."""
 	if cint(is_root) or parent == DOCTYPE:
@@ -105,6 +107,8 @@ def get_children(doctype=DOCTYPE, parent="", is_root=False, include_inactive=0, 
 		query = query.where(
 			classifier.parent_eskd_classifier.isnull() | (classifier.parent_eskd_classifier == "")
 		)
+	if (parent or "~root") in set(filter(None, (show_inactive_in or "").split(","))):
+		include_inactive = 1
 	if not cint(include_inactive):
 		path = [reveal[:n] for n in range(2, len(reveal or "") + 1)]
 		condition = classifier.is_active == 1
