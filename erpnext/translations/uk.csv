@@ -18919,3 +18919,11 @@ ESKD dictionary imported: {0} created, {1} updated, {2} skipped,Довідник
 ESKD dictionary import failed, see Error Log,Імпорт довідника ЄСКД не вдався, див. Журнал помилок
 Parent Code,Код батьківського вузла
 Parent code plus one free digit,Код батьківського вузла плюс одна вільна цифра
+Prefixes cannot be merged,Префікси не можна обʼєднувати
+Prefix {0} already has designations — it cannot be renamed, their codes start with it,Префікс {0} уже має позначення — його не можна перейменувати, бо з нього починаються їхні коди
+Node Type,Тип вузла
+A group holds other codes; an item is a code you pick in the registry,Група містить інші коди; позиція — код, який обирають у реєстрі
+Node {0} has child nodes and must stay a group,Вузол {0} має дочірні вузли й має лишатися групою
+These parent groups are not in the classifier yet and will be created first, with titles from the dictionary:,Цих батьківських груп ще немає в класифікаторі, їх буде створено першими з назвами з довідника:
+Then the new node {0} opens for editing.,Потім відкриється новий вузол {0} для редагування.
+Created: {0},Створено: {0}

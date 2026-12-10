@@ -42,6 +42,7 @@ class ESKDClassifier(NestedSet):
 		is_group: DF.Check
 		level: DF.Literal["", "Class", "Subclass", "Group", "Subgroup", "Kind"]
 		lft: DF.Int
+		node_type: DF.Literal["Group", "Item"]
 		notes: DF.SmallText | None
 		old_parent: DF.Link | None
 		parent_eskd_classifier: DF.Link | None
@@ -61,7 +62,16 @@ class ESKDClassifier(NestedSet):
 				_("Code {0} does not belong to node {1}").format(self.code, self.parent_eskd_classifier)
 			)
 		self.level = level_of(self.code)
-		self.is_group = cint(len(self.code) < 6)
+		if len(self.code) >= 6:
+			self.node_type = "Item"
+		self.node_type = self.node_type or "Group"
+		self.is_group = cint(self.node_type == "Group")
+		if (
+			not self.is_group
+			and not self.is_new()
+			and frappe.db.exists(DOCTYPE, {"parent_eskd_classifier": self.name})
+		):
+			frappe.throw(_("Node {0} has child nodes and must stay a group").format(self.code))
 		self.parent_eskd_classifier = parent_of(self.code)
 		if self.parent_eskd_classifier and not frappe.db.exists(DOCTYPE, self.parent_eskd_classifier):
 			frappe.throw(_("Create node {0} first").format(self.parent_eskd_classifier))
@@ -69,6 +79,7 @@ class ESKDClassifier(NestedSet):
 		self.validate_company_titles()
 
 	def on_update(self):
+		super().on_update()
 		if cint(self.is_active):
 			activate_ancestors(self.code)
 
@@ -198,3 +209,43 @@ def get_free_codes(parent=""):
 		else []
 	)
 	return [{"code": code, "title": titles.get(code) or ""} for code in free]
+
+
+def _dictionary_titles(codes):
+	if not codes:
+		return {}
+	return dict(
+		frappe.get_all(
+			"ESKD Dictionary Entry", filters={"name": ("in", codes)}, fields=["name", "title"], as_list=True
+		)
+	)
+
+
+@frappe.whitelist()
+def get_copy_plan(code):
+	"""What copying a dictionary entry into the classifier needs: its missing parents, top down,
+	each with the title the dictionary has for it."""
+	frappe.has_permission(DOCTYPE, "read", throw=True)
+	if not CODE_RE.match(code or ""):
+		frappe.throw(_("Classifier code must be 2 to 6 digits"))
+	chain = [code[:n] for n in range(2, len(code))]
+	present = set(frappe.get_all(DOCTYPE, filters={"name": ("in", chain)}, pluck="name")) if chain else set()
+	missing = [c for c in chain if c not in present]
+	titles = _dictionary_titles(missing)
+	return {
+		"exists": bool(frappe.db.exists(DOCTYPE, code)),
+		"missing": [{"code": c, "title": titles.get(c) or c} for c in missing],
+	}
+
+
+@frappe.whitelist()
+def create_missing_parents(code):
+	"""Create, top down, the groups above `code` that the classifier does not have yet."""
+	frappe.has_permission(DOCTYPE, "create", throw=True)
+	created = []
+	for node in get_copy_plan(code)["missing"]:
+		frappe.get_doc(
+			{"doctype": DOCTYPE, "code": node["code"], "title": node["title"], "node_type": "Group"}
+		).insert()
+		created.append(node["code"])
+	return created

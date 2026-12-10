@@ -11,6 +11,7 @@
   "free_code",
   "title",
   "column_break_main",
+  "node_type",
   "level",
   "is_group",
   "is_active",
@@ -67,6 +68,16 @@
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "node_type",
+   "fieldtype": "Select",
+   "label": "Node Type",
+   "options": "Group\nItem",
+   "default": "Group",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "A group holds other codes; an item is a code you pick in the registry"
+  },
+  {
    "fieldname": "level",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -81,7 +92,8 @@
    "fieldname": "is_group",
    "fieldtype": "Check",
    "label": "Group",
-   "read_only": 1
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "default": "1",

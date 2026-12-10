@@ -364,14 +364,40 @@ erpnext.eskd_classifier_tree.show_dictionary = () => {
 	const $list = dialog.fields_dict.list.$wrapper;
 	const $crumbs = dialog.fields_dict.crumbs.$wrapper;
 
-	const copy_to_new = (row) => {
+	const open_new = (row) => {
 		dialog.hide();
 		frappe.new_doc(ESKD_CLASSIFIER, {
 			code: row.code,
 			title: row.title,
+			node_type: row.is_group ? "Group" : "Item",
 			parent_eskd_classifier: row.code.length > 2 ? row.code.slice(0, -1) : "",
 		});
 	};
+
+	const copy_to_new = (row) =>
+		frappe.xcall(`${ESKD_CLASSIFIER_MODULE}.get_copy_plan`, { code: row.code }).then((plan) => {
+			if (!plan.missing.length) return open_new(row);
+			const list = plan.missing
+				.map((node) => `<li><b>${esc(node.code)}</b> ${esc(node.title)}</li>`)
+				.join("");
+			frappe.confirm(
+				`${__(
+					"These parent groups are not in the classifier yet and will be created first, with titles from the dictionary:"
+				)}
+				<ul class="mt-2 mb-2">${list}</ul>
+				${__("Then the new node {0} opens for editing.", [`<b>${esc(row.code)}</b>`])}`,
+				() =>
+					frappe
+						.xcall(`${ESKD_CLASSIFIER_MODULE}.create_missing_parents`, { code: row.code })
+						.then((created) => {
+							frappe.show_alert({
+								message: __("Created: {0}", [created.join(", ")]),
+								indicator: "green",
+							});
+							open_new(row);
+						})
+			);
+		});
 
 	const render_crumbs = () => {
 		const parts = [`<a href="#" data-path="">${__("All Classes")}</a>`].concat(

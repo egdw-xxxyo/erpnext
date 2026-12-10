@@ -32,13 +32,27 @@ frappe.ui.form.on("ESKD Classifier", {
 		const code = (frm.doc.code || "").trim();
 		const valid = /^\d{2,6}$/.test(code);
 		frm.set_value("level", valid ? ESKD_LEVELS[code.length] : "");
-		frm.set_value("is_group", valid && code.length < 6 ? 1 : 0);
 		if (valid && code.length > 2) frm.set_value("parent_eskd_classifier", code.slice(0, -1));
 		frm.toggle_display("free_code", false);
+		frm.trigger("sync_node_type");
+	},
+	node_type(frm) {
+		frm.set_value("is_group", frm.doc.node_type === "Group" ? 1 : 0);
+	},
+	sync_node_type(frm) {
+		// A six-digit code is always an item; shorter ones can be either, under the same parent.
+		const code = frm.doc.code || "";
+		const parent = frm.doc.parent_eskd_classifier || "";
+		const length = code.length || (parent ? parent.length + 1 : 2);
+		if (length >= 6) frm.set_value("node_type", "Item");
+		frm.set_df_property("node_type", "read_only", length >= 6 ? 1 : 0);
+		frm.set_value("is_group", frm.doc.node_type === "Group" ? 1 : 0);
 	},
 	load_free_codes(frm) {
 		frm.toggle_display("free_code", true);
 		const parent = frm.doc.parent_eskd_classifier || "";
+		frm.set_value("level", ESKD_LEVELS[parent ? parent.length + 1 : 2] || "");
+		frm.trigger("sync_node_type");
 		if (parent.length >= 6) {
 			frm.set_df_property("free_code", "options", []);
 			return;
