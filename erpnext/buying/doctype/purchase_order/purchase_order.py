@@ -874,6 +874,8 @@ def make_purchase_invoice_from_portal(purchase_order_name):
 
 
 def get_mapped_purchase_invoice(source_name, target_doc=None, ignore_permissions=False, args=None):
+	from erpnext.buying.order_justification import prefill
+
 	if args is None:
 		args = {}
 	if isinstance(args, str):
@@ -965,7 +967,7 @@ def get_mapped_purchase_invoice(source_name, target_doc=None, ignore_permissions
 		ignore_permissions=ignore_permissions,
 	)
 
-	return doc
+	return prefill(doc)
 
 
 def get_list_context(context=None):

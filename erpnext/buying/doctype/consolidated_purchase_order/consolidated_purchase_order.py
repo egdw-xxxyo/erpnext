@@ -808,7 +808,7 @@ def _get_material_request_summaries_by_names(material_request_names):
 	return material_requests
 
 
-def sync_consolidated_purchase_order_progress(source_name):
+def sync_consolidated_purchase_order_progress(source_name, *, notify=True):
 	if not source_name or not frappe.db.exists("Consolidated Purchase Order", source_name):
 		return
 
@@ -832,7 +832,7 @@ def sync_consolidated_purchase_order_progress(source_name):
 
 	from erpnext.buying.procurement_automation import sync_procurement_completion_status
 
-	sync_procurement_completion_status(source_name, receipt_summary)
+	sync_procurement_completion_status(source_name, receipt_summary, notify=notify)
 
 
 def sync_linked_consolidated_purchase_order_progress(doc, method=None):
@@ -874,7 +874,7 @@ def sync_all_consolidated_purchase_order_progress():
 	if not frappe.db.table_exists("Consolidated Purchase Order"):
 		return
 	for source_name in frappe.get_all("Consolidated Purchase Order", pluck="name"):
-		sync_consolidated_purchase_order_progress(source_name)
+		sync_consolidated_purchase_order_progress(source_name, notify=False)
 
 
 def _get_purchase_order_summary(source_name):

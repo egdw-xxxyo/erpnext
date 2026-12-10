@@ -1,4 +1,7 @@
 const recurringPurchaseMethod = "erpnext.buying.doctype.recurring_purchase.recurring_purchase.";
+const recurringPurchaseOverviews = new WeakMap();
+const recurringPurchaseSuppliers = new WeakMap();
+const recurringPurchaseVat = new WeakMap();
 
 frappe.ui.form.on("Recurring Purchase", {
 	setup(frm) {
@@ -13,7 +16,11 @@ frappe.ui.form.on("Recurring Purchase", {
 		await frm.set_value("conversion_rate", 1);
 		await frm.set_value("taxes_and_charges", "");
 	},
-	supplier: render_recurring_vat,
+	supplier(frm) {
+		recurringPurchaseSuppliers.delete(frm.doc);
+		if (recurring_purchase_modern_view(frm)) render_recurring_details(frm);
+		return render_recurring_vat(frm);
+	},
 	currency: render_recurring_vat,
 	refresh(frm) {
 		const editable =
@@ -67,6 +74,7 @@ frappe.ui.form.on("Recurring Purchase", {
 		render_recurring_vat(frm);
 		render_recurring_purchase(frm);
 	},
+	render_recurring_purchase_view,
 	before_workflow_action(frm) {
 		if (
 			![
@@ -104,42 +112,256 @@ frappe.ui.form.on("Recurring Purchase", {
 });
 
 async function render_recurring_purchase(frm) {
-	const name = frm.doc.name;
-	let data = { invoices: [], votes: [], approvers: [], users: {} };
-	if (!frm.is_new()) {
+	const doc = frm.doc;
+	if (frm.is_new()) {
+		render_recurring_purchase_view(frm);
+		return;
+	}
+	const request = { data: recurringPurchaseOverviews.get(doc)?.data, loading: true };
+	recurringPurchaseOverviews.set(doc, request);
+	render_recurring_purchase_view(frm);
+	try {
 		const response = await frappe.call({
 			method: recurringPurchaseMethod + "get_overview",
-			args: { name },
+			args: { name: doc.name },
 		});
-		if (frm.doc.name !== name) return;
-		data = response.message;
+		request.data = response.message;
+	} finally {
+		request.loading = false;
+		if (frm.doc === doc && recurringPurchaseOverviews.get(doc) === request) {
+			render_recurring_purchase_view(frm);
+		}
 	}
-	render_recurring_route(frm, data);
-	const user = (id) => recurring_user_link(data, id);
-	const escape = frappe.utils.escape_html;
-	const rows = data.invoices
-		.map(
-			(row) => `<tr>
-		<td>${erpnext.entity.doc_link({
-			doctype: "Purchase Invoice",
-			name: row.name,
-		})}</td>
-		<td>${user(row.owner)}</td><td>${escape(
-				frappe.datetime.str_to_user(row.posting_date)
-			)}</td><td>${recurring_invoice_status(row)}</td>
-		<td>${format_currency(row.grand_total, row.currency)}</td><td>${
-				row.docstatus === 1 ? format_currency(row.outstanding_amount, row.currency) : "—"
-			}</td></tr>`
+}
+
+function recurring_purchase_modern_view(frm) {
+	return frm.wrapper?.classList.contains("procurement-form-ui");
+}
+
+function render_recurring_purchase_view(frm) {
+	const overview = recurringPurchaseOverviews.get(frm.doc);
+	const data = overview?.data || {
+		invoices: [],
+		votes: [],
+		approvers: [],
+		users: {},
+		submitted_by: frm.doc.submitted_by,
+	};
+	render_recurring_route(frm, data, Boolean(overview?.data));
+	render_recurring_invoices(frm, data, overview);
+	render_recurring_details(frm);
+	const vat = recurringPurchaseVat.get(frm.doc);
+	if (vat) render_recurring_vat_totals(frm, vat);
+}
+
+function recurring_card_fact(label, value) {
+	return `<div><dt>${frappe.utils.escape_html(label)}</dt><dd>${value}</dd></div>`;
+}
+
+function render_recurring_details(frm) {
+	const body = frm.layout.sections_dict.details_section.body;
+	body.children(".rp-details-card, .rp-party-cards").remove();
+	const modern = recurring_purchase_modern_view(frm);
+	const title = frm.get_field("title");
+	const title_status = title.get_status();
+	title.$wrapper.toggleClass(
+		"rp-card-field",
+		Boolean(
+			modern &&
+				!Number(title.df.mask) &&
+				(title_status === "Write" || (frm.doc.title && title_status === "Read"))
 		)
+	);
+	const facts = [];
+	const supplier_field = frm.get_field("supplier");
+	const supplier_status = supplier_field.get_status();
+	const show_supplier = Boolean(
+		modern && frm.doc.supplier && !Number(supplier_field.df.mask) && supplier_status !== "None"
+	);
+	supplier_field.$wrapper.toggleClass("rp-card-field", show_supplier && supplier_status === "Read");
+	for (const fieldname of ["company", "currency", "valid_from", "valid_until"]) {
+		const field = frm.get_field(fieldname);
+		const value = frm.doc[fieldname];
+		const summarize = modern && value && !field.df.mask && field.get_status() === "Read";
+		field.$wrapper.toggleClass("rp-card-field", Boolean(summarize));
+		if (!summarize) continue;
+		let formatted = frappe.utils.escape_html(value);
+		if (field.df.fieldtype === "Date") {
+			formatted = frappe.utils.escape_html(frappe.datetime.str_to_user(value));
+		} else if (fieldname === "company") {
+			formatted = erpnext.entity.doc_link({ doctype: field.df.options, name: value });
+		}
+		facts.push(recurring_card_fact(__(field.df.label), formatted));
+	}
+	if (facts.length) {
+		body.prepend(
+			`<article class="procurement-created-card rp-details-card"><dl>${facts.join("")}</dl></article>`
+		);
+	}
+	if (show_supplier) {
+		const selection = load_recurring_supplier(frm);
+		body.append(`<div class="rp-party-cards">${render_recurring_supplier_cards(selection)}</div>`);
+	}
+}
+
+function load_recurring_supplier(frm) {
+	const doc = frm.doc;
+	const supplier = doc.supplier;
+	const current = recurringPurchaseSuppliers.get(doc);
+	if (current?.supplier === supplier) return current;
+
+	const selection = { supplier };
+	recurringPurchaseSuppliers.set(doc, selection);
+	Promise.allSettled([
+		frappe.db.get_value("Supplier", supplier, [
+			"supplier_name",
+			"supplier_type",
+			"tax_id",
+			"edrpou",
+			"custom_is_vat_payer",
+			"image",
+		]),
+		frappe.xcall(
+			"erpnext.buying.doctype.consolidated_purchase_order.consolidated_purchase_order.get_supplier_contacts",
+			{ suppliers: [supplier] }
+		),
+	]).then(([details, contacts]) => {
+		if (frm.doc !== doc || doc.supplier !== supplier || recurringPurchaseSuppliers.get(doc) !== selection)
+			return;
+		selection.details = details.status === "fulfilled" ? details.value.message : null;
+		selection.contact = contacts.status === "fulfilled" ? contacts.value?.[0] : null;
+		if (recurring_purchase_modern_view(frm)) render_recurring_details(frm);
+	});
+	return selection;
+}
+
+function render_recurring_supplier_cards({ supplier, details = {}, contact }) {
+	const escape = frappe.utils.escape_html;
+	const { supplier_name, supplier_type, image, tax_id, edrpou, custom_is_vat_payer } = details || {};
+	const identity = erpnext.entity.html({
+		name:
+			supplier_name ||
+			contact?.supplier_name ||
+			frappe.utils.get_link_title("Supplier", supplier) ||
+			supplier,
+		key: supplier,
+		image,
+		sub: __("Supplier"),
+		route: ["Form", "Supplier", supplier],
+	});
+	const payer = Number(custom_is_vat_payer);
+	const vat =
+		custom_is_vat_payer == null
+			? ""
+			: `<span class="indicator-pill no-indicator-dot ${payer ? "green" : "gray"}">${escape(
+					payer ? __("Is a VAT payer") : __("Is not a VAT payer")
+			  )}</span>`;
+	const facts = [
+		[__("Supplier Type"), supplier_type && __(supplier_type)],
+		[__("Tax ID"), tax_id],
+		[__("EDRPOU Code"), edrpou],
+	]
+		.filter(([, value]) => value)
+		.map(([label, value]) => recurring_card_fact(label, escape(value)))
 		.join("");
-	frm.get_field("invoices_html").$wrapper.html(
-		rows
-			? `<div class="table-responsive rp-invoices"><table class="table table-bordered"><thead><tr>
-		<th>${__("Purchase Invoice")}</th><th>${__("Created by")}</th><th>${__("Date")}</th><th>${__(
-					"Status"
-			  )}</th><th>${__("Grand Total")}</th><th>${__("Outstanding Amount")}</th>
+	let contact_card = "";
+	if (contact?.has_contact) {
+		contact_card = render_recurring_supplier_contact(contact);
+	} else if (contact?.has_contact === false) {
+		contact_card = `<article class="procurement-created-card"><span class="text-muted">${escape(
+			__("No primary contact")
+		)}</span></article>`;
+	}
+	return `<article class="procurement-created-card">
+		<div class="procurement-created-card-heading">${identity}${vat}</div>
+		${facts ? `<dl>${facts}</dl>` : ""}
+	</article>${contact_card}`;
+}
+
+function render_recurring_supplier_contact(contact) {
+	const escape = frappe.utils.escape_html;
+	const identity = erpnext.entity.html({
+		name: contact.full_name || contact.contact || __("Primary Contact"),
+		key: contact.contact || contact.supplier,
+		image: contact.image,
+		sub: [contact.designation, contact.department].filter(Boolean).join(" · ") || __("Contact Person"),
+		route: contact.contact ? ["Form", "Contact", contact.contact] : null,
+	});
+	let number = (contact.phone || "").replace(/\D/g, "");
+	if (/^0\d{9}$/.test(number)) number = `38${number}`;
+	else if (number.startsWith("00")) number = number.slice(2);
+	const can_call = /^[1-9]\d{9,14}$/.test(number);
+	const phone = escape(contact.phone || __("Not specified"));
+	const email = escape(contact.email || __("Not specified"));
+	const actions = [
+		[__("Telegram"), "paper-plane", `https://t.me/+${number}`],
+		[__("WhatsApp"), "whatsapp", `https://wa.me/${number}`],
+		[__("Viber"), "phone", `viber://chat?number=%2B${number}`],
+	].map(([label, icon, url]) => {
+		const content = `<i class="fa fa-${icon}" aria-hidden="true"></i> ${escape(label)}`;
+		return can_call
+			? `<a class="btn btn-xs btn-default" href="${url}" target="_blank" rel="noopener noreferrer">${content}</a>`
+			: `<button type="button" class="btn btn-xs btn-default" disabled>${content}</button>`;
+	});
+	return `<article class="procurement-supplier-card">
+		<div class="procurement-supplier-heading">${identity}</div>
+		<div class="procurement-supplier-details">
+			<div><div class="text-muted small mb-1">${__("Phone")}</div>${
+		can_call ? `<a href="tel:+${number}">${phone}</a>` : phone
+	}</div>
+			<div><div class="text-muted small mb-1">${__("Email")}</div>${
+		contact.email ? `<a href="mailto:${email}">${email}</a>` : email
+	}</div>
+		</div>
+		<div class="procurement-supplier-actions">${actions.join("")}</div>
+	</article>`;
+}
+
+function render_recurring_invoices(frm, data, overview) {
+	const wrapper = frm.get_field("invoices_html").$wrapper;
+	if (!data.invoices.length) {
+		const message =
+			overview?.loading && !overview.data
+				? __("Loading linked invoices…")
+				: overview && !overview.data
+				? __("Could not load linked invoices.")
+				: __("No invoices have been created from this recurring purchase.");
+		wrapper.html(`<p class="text-muted">${frappe.utils.escape_html(message)}</p>`);
+		return;
+	}
+	const modern = recurring_purchase_modern_view(frm);
+	const escape = frappe.utils.escape_html;
+	const labels = [__("Created by"), __("Date"), __("Grand Total"), __("Outstanding Amount")];
+	const rows = data.invoices
+		.map((row) => {
+			const link = erpnext.entity.doc_link({ doctype: "Purchase Invoice", name: row.name });
+			const status = recurring_invoice_status(row);
+			const values = [
+				recurring_user_link(data, row.owner),
+				escape(frappe.datetime.str_to_user(row.posting_date)),
+				escape(format_currency(row.grand_total, row.currency)),
+				row.docstatus === 1 ? escape(format_currency(row.outstanding_amount, row.currency)) : "—",
+			];
+			if (modern) {
+				const facts = values
+					.map((value, index) => recurring_card_fact(labels[index], value))
+					.join("");
+				return `<article class="procurement-created-card">
+					<div class="procurement-created-card-heading"><h5 class="procurement-created-card-title">${link}</h5>${status}</div>
+					<dl>${facts}</dl>
+				</article>`;
+			}
+			const [owner, date, total, outstanding] = values;
+			return `<tr><td>${link}</td><td>${owner}</td><td>${date}</td><td>${status}</td><td>${total}</td><td>${outstanding}</td></tr>`;
+		})
+		.join("");
+	wrapper.html(
+		modern
+			? `<div class="procurement-created-grid rp-invoices rp-invoice-cards">${rows}</div>`
+			: `<div class="table-responsive rp-invoices"><table class="table table-bordered"><thead><tr>
+		<th>${__("Purchase Invoice")}</th><th>${labels[0]}</th><th>${labels[1]}</th><th>${__("Status")}</th>
+		<th>${labels[2]}</th><th>${labels[3]}</th>
 		</tr></thead><tbody>${rows}</tbody></table></div>`
-			: `<p class="text-muted">${__("No invoices have been created from this recurring purchase.")}</p>`
 	);
 }
 
@@ -172,7 +394,7 @@ function recurring_user_link(data, id) {
 	});
 }
 
-function render_recurring_route(frm, data) {
+function render_recurring_route(frm, data, has_approval_details) {
 	const state = frm.doc.workflow_state || "Чернетка";
 	const rejected = state === "Відхилено" || frm.doc.docstatus === 2;
 	const indexes = {
@@ -207,7 +429,7 @@ function render_recurring_route(frm, data) {
 			} else if (index === 2 && data.department_head)
 				role = __("Approved by Department Head on behalf of all CEOs");
 			else if (index === 2 && data.administrator) role = __("Approved by Administrator");
-			else if (index === 2 && (done || active))
+			else if (index === 2 && has_approval_details && (done || active))
 				role += ` · ${data.votes.length}/${data.approvers.length}`;
 			if (!actor && !(index === 2 && data.automatic && done))
 				actor = escape(
@@ -286,14 +508,15 @@ function recurring_invoice_status(row) {
 }
 
 async function render_recurring_vat(frm) {
-	const supplier = frm.doc.supplier;
+	const doc = frm.doc;
+	const supplier = doc.supplier;
 	const editable =
 		!frm.doc.docstatus &&
 		["Чернетка", "Потребує доопрацювання"].includes(frm.doc.workflow_state || "Чернетка");
 	const { message: party } = supplier
 		? await frappe.db.get_value("Supplier", supplier, "custom_is_vat_payer")
 		: { message: {} };
-	if (frm.doc.supplier !== supplier) return;
+	if (frm.doc !== doc || doc.supplier !== supplier) return;
 	const legacy =
 		!frm.is_new() &&
 		!frm.doc.supplier_vat_pricing &&
@@ -330,16 +553,34 @@ async function render_recurring_vat(frm) {
 		frm.doc.net_total = gross - vat;
 		frm.refresh_fields(["grand_total", "net_total"]);
 	}
+	const totals = { payer, legacy };
+	recurringPurchaseVat.set(doc, totals);
+	render_recurring_vat_totals(frm, totals);
+}
+
+function render_recurring_vat_totals(frm, { payer, legacy }) {
 	const money = (value) => frappe.utils.escape_html(format_currency(value, frm.doc.currency));
-	frm.fields_dict.vat_totals_html.$wrapper.html(
-		legacy
-			? `<p class="text-muted">${__(
-					"This approved document retains its original tax template and amounts."
-			  )}</p>`
-			: `<div>${__("VAT")}: <strong>${money(
-					payer ? frm.doc.grand_total - frm.doc.net_total : 0
-			  )}</strong></div><small class="text-muted">${
-					payer ? __("VAT calculation uses 20% for VAT payers.") : __("Without VAT")
-			  }</small>`
+	const wrapper = frm.fields_dict.vat_totals_html.$wrapper;
+	const vat_amount = payer ? frm.doc.grand_total - frm.doc.net_total : 0;
+	const note = legacy
+		? __("This approved document retains its original tax template and amounts.")
+		: payer
+		? __("VAT calculation uses 20% for VAT payers.")
+		: __("Without VAT");
+	const fields = [frm.fields_dict.grand_total, frm.fields_dict.net_total];
+	const card = Boolean(
+		recurring_purchase_modern_view(frm) &&
+			fields.every((field) => !field.df.mask && field.get_status() === "Read")
 	);
+	for (const field of fields) field?.$wrapper.toggleClass("rp-card-field", card);
+	if (card) {
+		const facts = fields.map(({ df }) => recurring_card_fact(__(df.label), money(frm.doc[df.fieldname])));
+		if (!legacy) facts.push(recurring_card_fact(__("VAT"), money(vat_amount)));
+		wrapper.html(`<article class="procurement-created-card rp-totals-card">
+			<dl>${facts.join("")}</dl><p class="text-muted">${note}</p>
+		</article>`);
+		return;
+	}
+	const vat_total = legacy ? "" : `<div>${__("VAT")}: <strong>${money(vat_amount)}</strong></div>`;
+	wrapper.html(`${vat_total}<small class="text-muted">${note}</small>`);
 }

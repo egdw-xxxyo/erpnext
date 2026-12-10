@@ -539,7 +539,13 @@
 		const route = frm.get_field("custom_payment_route_section")?.wrapper;
 		if (route?.length && route.parent()[0] === parent[0]) {
 			parent.prepend(route);
-			route.after(layout.section.wrapper);
+			const justification = frm.get_field("custom_order_justification_section")?.wrapper;
+			if (justification?.length) {
+				route.after(justification);
+				justification.after(layout.section.wrapper);
+			} else {
+				route.after(layout.section.wrapper);
+			}
 		} else {
 			parent.prepend(layout.section.wrapper);
 		}
