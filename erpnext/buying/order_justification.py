@@ -22,43 +22,64 @@ PLACEMENT = {
 def setup():
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-	create_custom_fields(
+	create_custom_fields({doctype: _layout_fields(doctype, anchor) for doctype, anchor in PLACEMENT.items()})
+	_arrange_material_request_justification()
+
+
+def _layout_fields(doctype, anchor):
+	fields = []
+	if doctype != "Material Request":
+		fields.append({"fieldname": SECTION, "fieldtype": "Section Break", "insert_after": anchor})
+		anchor = SECTION
+	return [
+		*fields,
 		{
-			doctype: [
-				{"fieldname": SECTION, "fieldtype": "Section Break", "insert_after": anchor},
-				{
-					"fieldname": FIELD,
-					"fieldtype": "Small Text",
-					"label": "Order Justification",
-					"insert_after": SECTION,
-				},
-				{
-					"fieldname": AUTHORS,
-					"fieldtype": "Small Text",
-					"label": "Order Justification Authors",
-					"read_only": 1,
-					"hidden": 1,
-					"no_copy": 1,
-					"insert_after": FIELD,
-				},
-				{
-					"fieldname": INHERITED,
-					"fieldtype": "Check",
-					"label": "Inherited Order Justification",
-					"read_only": 1,
-					"hidden": 1,
-					"no_copy": 1,
-					"insert_after": AUTHORS,
-				},
-			]
-			for doctype, anchor in PLACEMENT.items()
-		}
-	)
-	# Keep the original comment immediately below the new full-width section.
-	name = "Material Request-custom_procurement_comment"
-	if (anchor := frappe.db.get_value("Custom Field", name, "insert_after")) and anchor != INHERITED:
-		frappe.db.set_value("Custom Field", name, "insert_after", INHERITED, update_modified=False)
-		frappe.clear_cache(doctype="Material Request")
+			"fieldname": FIELD,
+			"fieldtype": "Small Text",
+			"label": "Order Justification",
+			"insert_after": anchor,
+		},
+		{
+			"fieldname": AUTHORS,
+			"fieldtype": "Small Text",
+			"label": "Order Justification Authors",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+			"insert_after": FIELD,
+		},
+		{
+			"fieldname": INHERITED,
+			"fieldtype": "Check",
+			"label": "Inherited Order Justification",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+			"insert_after": AUTHORS,
+		},
+	]
+
+
+def _arrange_material_request_justification():
+	doctype = "Material Request"
+	comment_field = "custom_procurement_comment"
+	comment = f"{doctype}-{comment_field}"
+	if (anchor := frappe.db.get_value("Custom Field", comment, "insert_after")) and anchor != INHERITED:
+		frappe.db.set_value("Custom Field", comment, "insert_after", INHERITED, update_modified=False)
+		frappe.clear_cache(doctype=doctype)
+
+	if section := frappe.db.exists(
+		"Custom Field", {"dt": doctype, "fieldname": SECTION, "fieldtype": "Section Break"}
+	):
+		frappe.delete_doc("Custom Field", section, ignore_permissions=True)
+
+	if frappe.get_meta(doctype).get("field_order"):
+		from erpnext.patches.setup_custom_fields import _arrange_field_order
+
+		_arrange_field_order(
+			doctype,
+			((FIELD, "items"), (AUTHORS, FIELD), (INHERITED, AUTHORS), (comment_field, INHERITED)),
+		)
 
 
 def _applies(doc):

@@ -3,7 +3,20 @@
 	min-height: calc(2lh + 16px);
 }
 .order-justification-author {
+	display: grid;
+	gap: 6px;
 	margin-top: 6px;
+}
+.order-justification-author-row,
+.order-justification-author-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+}
+.order-justification-author-actions:empty {
+	display: none;
 }
 
 :is(.procurement-form-ui, .procurement-dialog-theme, .procurement-assistant-toggle, .procurement-assistant-controls) {
