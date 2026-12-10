@@ -46,6 +46,8 @@
   "allow_zero_qty_in_quotation",
   "column_break_zwvf",
   "allow_zero_qty_in_sales_order",
+  "sales_order_updates_section",
+  "sales_order_update_recipients",
   "blanket_orders_section",
   "blanket_order_allowance",
   "advanced_features_tab",
@@ -64,6 +66,18 @@
   "transaction_naming_html"
  ],
  "fields": [
+  {
+   "fieldname": "sales_order_updates_section",
+   "fieldtype": "Section Break",
+   "label": "Sales Order Updates"
+  },
+  {
+   "description": "Copied into newly created sales orders. Each order can have its own recipients.",
+   "fieldname": "sales_order_update_recipients",
+   "fieldtype": "Table MultiSelect",
+   "label": "Default Sales Order Update Recipients",
+   "options": "Sales Order Update Recipient"
+  },
   {
    "default": "Customer Name",
    "fieldname": "cust_master_name",
@@ -412,7 +426,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-04-29 11:05:48.836362",
+ "modified": "2026-12-02 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Selling",
  "name": "Selling Settings",

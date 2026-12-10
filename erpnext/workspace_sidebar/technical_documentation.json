@@ -105,6 +105,54 @@
   {
    "child": 0,
    "collapsible": 1,
+   "indent": 0,
+   "keep_closed": 0,
+   "show_arrow": 0,
+   "type": "Link",
+   "link_type": "DocType",
+   "icon": "book-text",
+   "label": "ESKD Designation",
+   "link_to": "ESKD Designation"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "indent": 0,
+   "keep_closed": 0,
+   "show_arrow": 0,
+   "type": "Link",
+   "link_type": "DocType",
+   "icon": "folder-tree",
+   "label": "ESKD Classifier",
+   "link_to": "ESKD Classifier"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "indent": 0,
+   "keep_closed": 0,
+   "show_arrow": 0,
+   "type": "Link",
+   "link_type": "DocType",
+   "icon": "tag",
+   "label": "ESKD Prefix",
+   "link_to": "ESKD Prefix"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "indent": 0,
+   "keep_closed": 0,
+   "show_arrow": 0,
+   "type": "Link",
+   "link_type": "DocType",
+   "icon": "book-open-text",
+   "label": "ESKD Standard",
+   "link_to": "ESKD Standard"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
    "icon": "settings",
    "indent": 1,
    "keep_closed": 1,
@@ -169,7 +217,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-09-18 12:00:00.000000",
+ "modified": "2026-12-09 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Technical Documentation",
  "name": "Technical Documentation",

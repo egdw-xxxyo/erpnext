@@ -1,0 +1,62 @@
+const ESKD_LEVELS = { 2: "Class", 3: "Subclass", 4: "Group", 5: "Subgroup", 6: "Kind" };
+const ESKD_CLASSIFIER_API = "erpnext.technical_documentation.doctype.eskd_classifier.eskd_classifier";
+
+frappe.ui.form.on("ESKD Classifier", {
+	setup(frm) {
+		frm.set_query("parent_eskd_classifier", () => ({ filters: { is_group: 1 } }));
+	},
+	refresh(frm) {
+		if (!frm.is_new()) return;
+		// A node opened from the tree (parent known) or copied from the dictionary (code known)
+		// keeps those values fixed; only the free digit and the title are left to fill.
+		const prefilled = !!frm.doc.parent_eskd_classifier || !!frm.doc.code;
+		frm.set_df_property("parent_eskd_classifier", "read_only", prefilled ? 1 : 0);
+		if (frm.doc.code) {
+			frm.trigger("apply_code");
+		} else {
+			frm.trigger("load_free_codes");
+		}
+	},
+	parent_eskd_classifier(frm) {
+		const parent = frm.doc.parent_eskd_classifier || "";
+		if (!frm.is_new() || (frm.doc.code && parent && frm.doc.code.startsWith(parent))) return;
+		frm.set_value("code", "");
+		frm.trigger("load_free_codes");
+	},
+	free_code(frm) {
+		if (!frm.is_new() || !frm.doc.free_code) return;
+		frm.set_value("code", frm.doc.free_code);
+		frm.trigger("apply_code");
+	},
+	apply_code(frm) {
+		const code = (frm.doc.code || "").trim();
+		const valid = /^\d{2,6}$/.test(code);
+		frm.set_value("level", valid ? ESKD_LEVELS[code.length] : "");
+		frm.set_value("is_group", valid && code.length < 6 ? 1 : 0);
+		if (valid && code.length > 2) frm.set_value("parent_eskd_classifier", code.slice(0, -1));
+		frm.toggle_display("free_code", false);
+	},
+	load_free_codes(frm) {
+		frm.toggle_display("free_code", true);
+		const parent = frm.doc.parent_eskd_classifier || "";
+		if (parent.length >= 6) {
+			frm.set_df_property("free_code", "options", []);
+			return;
+		}
+		frappe.xcall(`${ESKD_CLASSIFIER_API}.get_free_codes`, { parent }).then((free) => {
+			const options = [{ label: "", value: "" }].concat(
+				free.map((row) => ({
+					value: row.code,
+					label: row.title ? `${row.code} — ${row.title}` : row.code,
+				}))
+			);
+			frm.set_df_property("free_code", "options", options);
+			frm.set_df_property(
+				"free_code",
+				"description",
+				free.length ? __("Next free numbers on this level") : __("No free numbers on this level")
+			);
+			frm.refresh_field("free_code");
+		});
+	},
+});

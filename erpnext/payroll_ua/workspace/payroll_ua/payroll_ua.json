@@ -100,6 +100,28 @@
    "dependencies": "",
    "hidden": 0,
    "is_query_report": 0,
+   "label": "Sick Payments",
+   "link_count": 0,
+   "link_to": "sick-payments",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Vacation Schedule",
+   "link_count": 0,
+   "link_to": "vacation-schedule",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "Incapacity Case",
    "link_count": 0,
    "link_to": "Incapacity Case",
@@ -286,7 +308,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-10-05 00:00:00.000000",
+ "modified": "2026-11-30 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Payroll UA",
  "name": "Payroll UA",
@@ -347,6 +369,16 @@
   {
    "label": "Vacation Payments",
    "link_to": "vacation-payments",
+   "type": "Page"
+  },
+  {
+   "label": "Sick Payments",
+   "link_to": "sick-payments",
+   "type": "Page"
+  },
+  {
+   "label": "Vacation Schedule",
+   "link_to": "vacation-schedule",
    "type": "Page"
   },
   {

@@ -44,7 +44,7 @@ function poll_now(frm) {
 	frappe.call({
 		method: "erpnext.devices.doctype.mobile_app_settings.mobile_app_settings.poll_now",
 		freeze: true,
-		freeze_message: __("Checking GitHub for a new release..."),
+		freeze_message: __("Checking the repository for a new release..."),
 		callback(r) {
 			const result = r.message || {};
 			frm.reload_doc();

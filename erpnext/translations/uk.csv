@@ -3173,7 +3173,7 @@ Data Source,Джерело даних
 Date,Дата
 Date ,Дата
 Date Based On,Дата заснована на
-Date Of Retirement,Дата вибуття
+Date Of Retirement,Дата виходу на пенсію
 Date Settings,Налаштування дати
 Date must be between {0} and {1},Дата повинна бути між {0} та {1}
 Date of Birth,Дата народження
@@ -3183,7 +3183,7 @@ Date of Commencement should be greater than Date of Incorporation,"Дата по
 Date of Establishment,Дата заснування
 Date of Incorporation,Дата реєстрації
 Date of Issue,Дата випуску
-Date of Joining,Дата влаштування
+Date of Joining,Дата прийняття
 Date of Transaction,Дата здійснення операції
 Date: ,Дата:
 Date: {0} to {1},Дата: {0} до {1}
@@ -14660,6 +14660,70 @@ New Consolidated Purchase Order,Нове зведене замовлення н�
 New Material Request,Нове замовлення матеріалів
 New Payment Entry,Нова оплата
 New Incoming Invoice,Новий вхідний рахунок-фактура
+New Sales Order,Нове замовлення клієнта
+Order Fulfilment,Виконання замовлення
+Packing,Пакування,Sales Order
+Sales Order Updates,Зміни в замовленні клієнта
+Sales order {0} created,Створено замовлення клієнта {0}
+Sales order {0} updated,Оновлено замовлення клієнта {0}
+Sales order submitted,Замовлення проведено
+Added item {0} (quantity: {1}),Додано позицію {0} (кількість: {1})
+Removed item {0} (quantity: {1}),Видалено позицію {0} (кількість: {1})
+Item {0}: quantity {1} → {2},Позиція {0}: кількість {1} → {2}
+Item {0}: {1} changed,Позиція {0}: змінено «{1}»
+Attached {0}: {1},Додано {0}: {1}
+Removed {0}: {1},Видалено {0}: {1}
+Changed: {0},Змінено «{0}»
+And {0} more changes,Ще змін: {0}
+Default Sales Order Update Recipients,Отримувачі сповіщень за замовчуванням
+Copied into newly created sales orders. Each order can have its own recipients.,Список копіюється в нові замовлення клієнта. Його можна змінити в кожному замовленні.
+Update Recipients,Отримувачі сповіщень
+Add Update Recipient,Додати отримувача
+Remove Update Recipient,Видалити отримувача
+No update recipients selected,Отримувачів ще не вибрано
+Contact phone is unavailable,Телефон контакту недоступний
+Each update recipient can only be selected once.,Кожного отримувача можна вибрати лише один раз.
+Select active Desk users as update recipients.,Виберіть активних користувачів ERPNext.
+Open chat,Відкрити чат
+Order Entry Mode,Режим заповнення
+Guided Entry,Покроково
+Full Form,Повна форма
+Customer and Dates,Клієнт і дати
+Step {0} of {1},Крок {0} з {1}
+Previous Step,Попередній крок
+Next Step,Наступний крок
+Saving draft,Збереження чернетки
+The wizard only saves Sales Order drafts.,У покроковому режимі можна зберігати лише чернетки замовлення клієнта.
+Reload the order to continue from the saved step.,Перезавантажте замовлення й продовжте зі збереженого кроку.
+Complete unfinished item rows in the full form before continuing.,Заповніть незавершені рядки позицій у повній формі перед продовженням.
+Shipped,Відвантажено,Sales Order
+Packed,Упаковано,Sales Order
+Packed,Запаковано,Sales Order Packing Progress
+Packing,Пакується,Sales Order Packing Status
+Cancelled,Скасовано,Sales Order
+All,Усі,Sales Order Packing
+Box,Коробка,Sales Order
+Boxes,Коробки,Sales Order
+Pallet,Палета
+BpAK,БпАК
+Packing View,Режим перегляду пакування
+View Packing,Переглянути пакування
+"Search pallet, BpAK, box or serial number","Пошук палети, БпАК, коробки або серійного номера"
+All Statuses,Усі статуси
+On Pallets,На палетах
+Without Pallet,Без палети
+Boxes Without a Pallet,Коробки без палети
+Manage Attachments,Керування вкладеннями
+No Package/BpAK/Pallet attachments,"До замовлення ще не додано коробок, палет або БпАК"
+No boxes,Немає коробок
+No items,Немає позицій
+No results found,Нічого не знайдено
+Unable to load packing.,Не вдалося завантажити пакування.
+Planned Items,Заплановані позиції
+Previous,Назад
+{0}–{1} of {2},{0}–{1} з {2}
+Use New Sales Order UI,Увімкнути новий інтерфейс замовлення
+Edit Sales Order Title,Змінити заголовок замовлення
 Created from a consolidated purchase order,Створено на основі зведеного замовлення на придбання
 Created from a recurring purchase,Створено на основі регулярної закупівлі
 According to invoice,Згідно з рахунком
@@ -18280,3 +18344,578 @@ Serial number template of {0} has no board serial prefix,Шаблон серій
 Board serial prefix {0} must be 6 characters A-Z or 0-9,Префікс серійного номера плати {0} має містити 6 символів A-Z або 0-9
 Board serial numbers with prefix {0} are used up,Номери плат з префіксом {0} вичерпано
 No unit carries board serial {0},Жоден виріб не має серійного номера плати {0}
+USB,USB
+Not a UF2 file,Це не файл UF2
+The board has no PICOBOOT interface,У плати немає інтерфейсу PICOBOOT
+Verification failed at {0},Перевірка не пройшла за адресою {0}
+Board in BOOTSEL mode connected,Плату в режимі BOOTSEL підключено
+Waiting for a board in BOOTSEL mode,Очікування плати в режимі BOOTSEL
+Connect board,Підключити плату
+Flash automatically when a board is connected,Прошивати автоматично при підключенні плати
+Flash over USB,Прошити по USB
+Writing,Запис
+Verifying,Перевірка
+Restarting the board…,Перезапуск плати…
+Live log,Живий журнал
+Not stored. Gone on reload,Не зберігається. Зникає після перезавантаження
+"Fill in before submitting: {0}","Перед проведенням заповніть: {0}"
+Already Superseded,Вже замінена
+"Revision is entered as history: on submit it becomes superseded right away and the document's revision in force stays as it is","Редакцію вносять як історію: після проведення вона одразу стає «Замінена», а чинна редакція документа не змінюється"
+Expiry Date,Дата завершення,Technical Document Revision
+Revision,Редакція,Technical Document Revision
+Vacation Schedule,Табель відпусток
+Official Vacation,Офіційна відпустка
+Official Vacation {0},Офіційна відпустка {0}
+New Official Vacation,Нова офіційна відпустка
+Taken,Взято
+Spent,Використано
+Vacation Days,Днів відпустки
+Earned in Month,Нараховано за місяць
+Accrued (total),Накопичено (всього)
+Spent (total),Використано (всього)
+No employees.,Немає працівників.
+Delete this vacation?,Видалити цю відпустку?
+"Select days in an employee row to register an official vacation; click a vacation to edit it.","Виділіть дні в рядку працівника, щоб зареєструвати офіційну відпустку; клікніть на відпустці, щоб змінити її."
+The first day cannot be later than the last day.,Перший день не може бути пізнішим за останній.
+Vacation cannot start before the employee joined ({0}).,Відпустка не може починатися раніше прийому працівника на роботу ({0}).
+Vacation cannot end after the employee was relieved ({0}).,Відпустка не може закінчуватися після звільнення працівника ({0}).
+The employee already has an official vacation in these dates: {0},У працівника вже є офіційна відпустка в ці дати: {0}
+Only HR can work with the vacation schedule.,Лише кадри можуть працювати з табелем відпусток.
+May (month name),Травень
+Work Years,Робочі роки
+"Annual vacation must be given by the end of the work year, at the latest 12 months after it (Law on Vacations, art. 12).","Щорічну відпустку треба надати до кінця робочого року, не пізніше ніж за 12 місяців після нього (Закон про відпустки, ст. 12)."
+Work Year,Робочий рік
+Paid Before ERP,Оплачено до ERP
+"Paid before ERP, year not set","Оплачено до ERP, рік не вказано"
+Used (total),Використано (всього)
+Use Not Later Than,Використати не пізніше
+"Days Used and Paid Before ERP — work year {0}",Дні використані й оплачені до ERP — робочий рік {0}
+"Days Used and Paid Before ERP — year not set","Дні використані й оплачені до ERP — рік не вказано"
+Vacation Opening,Вхідний залишок відпусток
+Work Year Starting In,Робочий рік починається в
+Calendar year in which the work year starts (it starts on the hire date anniversary).,Календарний рік початку робочого року (він починається в річницю прийому на роботу).
+Days Already Used and Paid,Дні вже використані й оплачені
+The days already paid cannot be negative.,Оплачені дні не можуть бути від'ємними.
+The employee already has an opening balance for this work year: {0},У працівника вже є вхідний залишок за цей робочий рік: {0}
+Vacations,Відпустки
+Initial Used Days,Початково використано
+"Initial used days, year not set","Початково використано, рік не вказано"
+Initial Used Days — work year {0},Початково використано — робочий рік {0}
+Initial Used Days — year not set,Початково використано — рік не вказано
+More than the annual {0} days,Більше ніж {0} днів на рік
+Taken in advance of accrual,Взято наперед нарахування
+{0} days is more than the annual {1} days for one work year.,{0} днів — більше ніж {1} днів на рік за один робочий рік.
+as of {0},станом на {0}
+Allow Editing Initial Vacation Days,Дозволити редагувати початково використані дні відпусток
+"Lets HR enter the initial used vacation days in the Vacation Schedule. Needed once during migration, then turn it off.","Дозволяє кадрам вносити початково використані дні відпусток у Табелі відпусток. Потрібно один раз під час міграції; потім вимкніть."
+Editing the initial vacation days is turned off in Payroll Tax Settings.,Редагування початково використаних днів відпусток вимкнено в Налаштуваннях податків на зарплату.
+Taken OV,Взято ОВ
+Taken UV,Взято УВ
+UV − OV,УВ − ОВ
+Spent OV,Використано ОВ
+Balance OV,Баланс ОВ
+Was on vacation per the attendance sheet but no official vacation,"У табелі відвідуваності є відпустка, а офіційної немає"
+More official vacation days than the attendance sheet shows,"Офіційних днів відпустки більше, ніж у табелі відвідуваності"
+OV — official vacation (this schedule); UV — vacation per the attendance sheet.,ОВ — офіційна відпустка (цей табель); УВ — відпустка за табелем відвідуваності.
+Firmware Source,Джерело прошивок
+Firmware Source Asset,Файл прошивки в релізі
+Repository URL,URL репозиторію
+"Repository page, e.g. http://172.16.51.20/TraktorTeam/CRSF_SFP_HUB or https://github.com/owner/repo. GitHub and Gitea are supported","Сторінка репозиторію, напр. http://172.16.51.20/TraktorTeam/CRSF_SFP_HUB або https://github.com/owner/repo. Підтримуються GitHub і Gitea"
+Include Pre-releases,Враховувати пре-релізи
+Import release candidates marked Pre-release,"Імпортувати релізи, позначені як Pre-release"
+Access token with read access to the repository,Токен із правом читання репозиторію
+Last Synced On,Остання синхронізація
+Firmwares in a Release,Прошивки в релізі
+Release File Pattern,Шаблон файлу релізу
+"Shell-style pattern for the release file, e.g. *_gc9a01.uf2","Шаблон назви файлу релізу, напр. *_gc9a01.uf2"
+Version Regex,Regex версії
+Optional. Regex applied to the file name; the first group becomes the version (e.g. (v[\d.]+-rc\d+)). Empty: the release tag,Необов'язково. Regex для назви файлу; перша група стає версією (напр. (v[\d.]+-rc\d+)). Порожньо — тег релізу
+Imported From,Імпортовано з
+Release Tag,Тег релізу
+Sync Releases,Синхронізувати релізи
+Downloading releases…,Завантаження релізів…
+Sync finished with errors: {0},Синхронізацію завершено з помилками: {0}
+{0} new firmware version(s) imported,Імпортовано нових версій прошивки: {0}
+Repository URL must look like https://host/owner/name,URL репозиторію має виглядати як https://host/owner/name
+Row {0}: invalid version regex: {1},Рядок {0}: некоректний regex версії: {1}
+Firmwares,Прошивки
+Release Source,Джерело релізів
+APK File Pattern,Шаблон файлу APK
+Repository the Android app is published to (set an APK File Pattern on it). It is checked once an hour together with the firmware releases,"Репозиторій, у який публікується Android-застосунок (на ньому має бути вказано шаблон файлу APK). Перевіряється раз на годину разом із релізами прошивок"
+"Set when this repository also publishes the Android app, e.g. *.apk. The newest stable release's APK is mirrored onto this site (see Mobile App Settings)","Вкажіть, якщо репозиторій також публікує Android-застосунок, напр. *.apk. APK найновішого стабільного релізу копіюється на цей сайт (див. «Налаштування мобільного застосунку»)"
+Checking the repository for a new release...,Перевіряємо репозиторій на новий реліз...
+Choose a Release Source first,Спочатку виберіть джерело релізів
+No published release in the repository,У репозиторії немає опублікованого релізу
+Release {0} has no file matching {1},У релізі {0} немає файлу за шаблоном {1}
+Browser Log,Лог браузера
+Full flashing log from the operator's browser. Kept for the last 100 attempts only,Повний лог прошивання з браузера оператора. Зберігається лише для останніх 100 спроб
+How Many Can We Make,Скільки можна зібрати
+"How Many Can We Make: {0}","Скільки можна зібрати: {0}"
+From {0},Зі складу {0}
+From all warehouses,З усіх складів
+"Units of {0}, counted from components already in stock","Одиниць {0}, рахуємо з комплектуючих, які вже є на складі"
+In Warehouse,На складі
+Can Make Here,Можна зібрати тут
+Can Make Total,Можна зібрати всього
+In {0},На {0}
+All warehouses,Усі склади
+Check Stock of Item,Перевірити залишок номенклатури
+Limited by {0},Обмежує: {0}
+Sub-assembly,Підзбірка
+Can Build Here,Можна дозібрати тут
+Can Build Total,Можна дозібрати всього
+Deduct Reservations,Вирахувати резерви
+"Subtract stock already reserved for sales orders, work orders, subcontracting and production plans","Відняти залишок, уже зарезервований під замовлення клієнтів, наряди на роботу, субпідряд і плани виробництва"
+Include Rejected Warehouses,Враховувати склади браку
+Include Sub-assemblies,Враховувати підзбірки
+"Use finished sub-assemblies first, then build the missing ones from their components, on every level","Спершу беремо готові підзбірки, а яких бракує — збираємо з їхніх комплектуючих, на всіх рівнях"
+Item and Qty in BOM,Номенклатура і кількість у нормі
+Needed for {0},Потрібно на {0}
+To Build,Дозібрати
+Shortage,Не вистачає
+To Order for {0},Замовити на {0}
+Copy List,Скопіювати список
+Everything is in stock,Усе є на складі
+How Many Do We Want to Make,Скільки хочемо зібрати
+Shows what is missing and the list to order,"Покаже, чого не вистачає, і список на замовлення"
+Show Free Stock,Показати вільні залишки
+"Minus stock already reserved for sales orders, work orders, subcontracting and production plans","За мінусом уже зарезервованого під замовлення клієнтів, наряди на роботу, субпідряд і плани виробництва"
+BOM Capacity Analysis,Аналіз залишків за нормою
+Qty in BOM,Кількість у нормі
+Only Items to Order,"Лише те, що треба замовити"
+Items to Order for {0},Позицій замовити на {0}
+"{0} in {1}, {2}","{0} на {1}, {2}"
+"{0} in all warehouses, {1}","{0} на всіх складах, {1}"
+In Purchasing,У закупівлі
+Order More,Замовити ще
+Exploded Items,Розгорнутий склад
+Include Exploded Items,Враховувати розгорнутий склад
+Show exploded view,Показати розгорнутий склад
+Fetch exploded BOM (including sub-assemblies),Отримати розгорнутий склад норми (разом із підзбірками)
+BOM Explosion Item,Позиція розгорнутого складу норми
+"On expanding a row in the Items to Manufacture table, you'll see an option to 'Include Exploded Items'. Ticking this includes raw materials of the sub-assembly items in the production process.",При розгортанні рядка в таблиці «Вироби для виготовлення» ви побачите опцію «Враховувати розгорнутий склад». Встановлення цього прапорця додає у виробничий процес сировину з підзбірок.
+To add subcontracted Item's raw materials if include exploded items is disabled.,"Для додавання сировини по субпідрядних товарах, якщо вимкнено параметр «Враховувати розгорнутий склад»."
+Stock Qty,Кількість в одиницях запасу
+Qty Consumed Per Unit,Витрата на одиницю
+Sourced by Supplier,Забезпечує постачальник
+Include Item In Manufacturing,Враховувати у виробництві
+Is Sub Assembly Item,Є підзбіркою
+Without a work order,Без наряду на роботу
+empty: keep the board's own,порожньо: залишити власний номер плати
+Flash,Прошити
+No firmware has a released version,Немає прошивки з випущеною версією
+No serial is written: the board keeps its own,Номер не записується: плата залишає свій
+Board is flashed,Плата прошита
+Choose a released version of {0},Виберіть випущену версію {0}
+Firmware {0} is disabled,Прошивку {0} вимкнено
+"This flash writes no serial, so there is nothing to read back from the console","Це прошивання не записує номер, тож у консолі нічого перевіряти"
+Repository the Android app is published to (add a Mobile App row to its Firmwares table). It is checked once an hour together with the firmware releases,"Репозиторій, у який публікується Android-застосунок (додайте рядок «Мобільний застосунок» у таблицю прошивок). Перевіряється раз на годину разом із релізами прошивок"
+App,Застосунок
+Mobile app key; its newest stable release is mirrored onto this site,Ключ мобільного застосунку; його найновіший стабільний реліз копіюється на цей сайт
+"Shell-style pattern for the release file, e.g. *_gc9a01.uf2 or *.apk","Шаблон назви файлу релізу, напр. *_gc9a01.uf2 або *.apk"
+Check Files,Перевірити файли
+Reading releases…,Читання релізів…
+Files in the latest releases,Файли в останніх релізах
+Release,Реліз
+Picked For,Для чого вибрано
+Stable,Стабільний
+Pre-release,Пре-реліз
+Firmware Image,Образ прошивки
+Firmware File,Файл прошивки
+Built firmware image. Locked once released,Зібраний образ прошивки. Після випуску блокується
+Image Blocks,Блоків образу
+Attach the firmware file first,Спочатку прикріпіть файл прошивки
+Firmware Input,Поле вводу прошивки
+Values the operator enters when flashing; the flash configuration turns them into what is written to the board,"Значення, які оператор вводить під час прошивання; конфігурація прошивання перетворює їх на те, що записується в плату"
+Flash Configuration,Конфігурація прошивання
+"Chip family, extra records written beside the firmware, verification and operator instructions. Use Load Preset for a starting point","Сімейство чипа, додаткові записи поруч із прошивкою, перевірка та інструкція оператору. «Завантажити пресет» дає відправну точку"
+Lowercase name used as {key} in the flash configuration,"Назва малими літерами, що використовується як {key} у конфігурації прошивання"
+Choices,Варіанти
+One choice per line,Один варіант на рядок
+Max Length,Макс. довжина
+Allowed Pattern,Дозволений шаблон
+Regular expression the whole value must match,"Регулярний вираз, якому має відповідати все значення"
+Uppercase,Великі літери
+Names the Board,Називає плату
+Shown as the board's name on the flashing page and in the file name,Показується як назва плати на сторінці прошивання та в назві файлу
+From Work Order,З наряду на роботу
+Filled automatically from the unit's board serial when flashing from the queue,Заповнюється автоматично серійним номером плати одиниці при прошиванні з черги
+Hint,Підказка
+Choice,Вибір
+Input Values,Введені значення
+Load Preset,Завантажити пресет
+Preset,Пресет
+Load,Завантажити
+Preset loaded. Save to keep it,"Пресет завантажено. Збережіть, щоб залишити"
+Test Mapping,Перевірити відображення
+Show Bytes,Показати байти
+Written to the board,Записується в плату
+Nothing is written beside the firmware,Крім прошивки нічого не записується
+Save the firmware first: the test uses the saved configuration,Спочатку збережіть прошивку: перевірка використовує збережену конфігурацію
+Unknown preset {0},Невідомий пресет {0}
+Flash configuration is not valid JSON: {0},Конфігурація прошивання не є коректним JSON: {0}
+Flash configuration must be a JSON object,Конфігурація прошивання має бути JSON-об'єктом
+"{0} must be a number, got {1}","{0} має бути числом, а не {1}"
+{0}: from_end needs target.flash_size,{0}: для from_end потрібен target.flash_size
+{0}: give offset or from_end,{0}: вкажіть offset або from_end
+{0}: encoding must be one of {1},{0}: encoding має бути одним із {1}
+{0}: every field needs a value template,{0}: кожне поле потребує шаблону значення
+Write {0},Запис {0}
+verify.mode must be Console or Operator,verify.mode має бути Console або Operator
+verify.pattern is required for console verification,Для перевірки через консоль потрібен verify.pattern
+"Input key {0} must be lowercase letters, digits and _, starting with a letter","Ключ поля {0} має складатися з малих літер, цифр і _ та починатися з літери"
+Input key {0} is used twice,Ключ поля {0} використано двічі
+Input {0}: invalid regex: {1},Поле {0}: некоректний регулярний вираз: {1}
+{0}: at most {1} characters,{0}: щонайбільше {1} символів
+{0}: {1} has characters that cannot be written,"{0}: у значенні {1} є символи, які не можна записати"
+{0}: choose one of {1},{0}: виберіть одне з {1}
+Input {0} has no value,Поле {0} не має значення
+{0} contains characters outside ASCII,{0} містить символи поза ASCII
+{0} is longer than {1} bytes,{0} довше за {1} байт
+{0} is not a hex string,{0} не є hex-рядком
+{0} does not fit {1},{0} не вміщується в {1}
+The flash configuration uses inputs that do not exist: {0},"Конфігурація прошивання використовує поля, яких немає: {0}"
+Firmware {0} has no flash configuration,Для прошивки {0} не задано конфігурацію прошивання
+Configure flashing on the Firmware first,Спочатку налаштуйте прошивання в самій прошивці
+This flash has nothing to read back from the console,У цього прошивання немає чого перевіряти в консолі
+"The firmware reaches 0x{0}, overlapping the record at 0x{1}",Прошивка сягає 0x{0} і перекриває запис за адресою 0x{1}
+Firmware Attribute,Атрибут прошивки
+"Written onto the produced unit (its Serial No) when a board from the queue is flashed. Add any attribute: firmware version, hardware revision, variant ...","Записується на виготовлену одиницю (її Serial No) після прошивання плати з черги. Можна додати будь-який атрибут: версію прошивки, ревізію плати, варіант тощо"
+"Template: {firmware}, {version} and any input key, e.g. {firmware} {version} or {revision}. An empty result leaves the attribute untouched","Шаблон: {firmware}, {version} і будь-який ключ поля вводу, напр. {firmware} {version} або {revision}. Порожній результат не змінює атрибут"
+Input key {0} is reserved,Ключ поля {0} зарезервований
+Row {0}: the value uses inputs that do not exist: {1},"Рядок {0}: значення використовує поля, яких немає: {1}"
+Apply To,Застосувати до
+Serial No and Item,Serial No і товар
+Release Imported Versions,Випускати імпортовані версії
+Imported versions become Released at once. Untick to review each one as a Draft first,"Імпортовані версії одразу стають «Випущені». Зніміть, щоб спершу перевіряти кожну як чернетку"
+"Per-product metadata (the firmware last flashed, and anything added later)","Метадані товару (остання прошита прошивка та все, що додасться пізніше)"
+Source Status,Статус у репозиторії
+Status of the release in the repository: Release or Pre-release,Статус релізу в репозиторії: Release або Pre-release
+Row {0}: version {1} does not belong to firmware {2},Рядок {0}: версія {1} не належить прошивці {2}
+Row {0}: version {1} is not released,Рядок {0}: версію {1} не випущено
+Override parameters,Перезаписати параметри
+Keep Board Parameters,Залишити параметри плати
+Only the firmware was written; the serial and other parameters stayed as the board had them,Записано лише прошивку; серійний номер та інші параметри лишились такими, як були на платі
+Order Amount for {0},Сума до замовлення на {0}
+Order Amount (no purchase rate),Сума до замовлення (немає ціни закупівлі)
+Items Without Purchase Rate,Позицій без ціни закупівлі
+How Many Do We Need,Скільки потрібно
+"Balance after {0}, {1}","Залишок після {0}, {1}"
+"Order More, {0}","Замовити ще, {0}"
+Amount to Order,Сума до замовлення
+"In {0}, {1}","На складі {0}, {1}"
+"In All Warehouses, {0}","На всіх складах, {0}"
+"In Purchasing, {0}","У закупівлі, {0}"
+Entered Manually,Введено вручну
+Item Check: {0},Перевірка номенклатури: {0}
+Leave empty to take it from the BOM,"Порожньо — береться з норми на «Скільки хочемо зібрати»"
+"To Build, {0}","Дозібрати, {0}"
+BOM Summary: {0},Підсумок за нормою: {0}
+"Stock Entry {0} did not post both sides of the move of {1}. Nothing was packed.","Рух ТМЦ {0} не провів обидві сторони переміщення {1}. Нічого не запаковано."
+Row {0}: Serial No {1} is not in {2},Рядок {0}: серійний номер {1} відсутній на складі {2}
+Serial number is not in the source warehouse,Серійного номера немає на складі-відправнику
+Serial Ledger Mismatch,Розбіжність серійних номерів і складського регістру
+Ledger Qty,Кількість у регістрі
+Serial No Warehouse,Склад у серійному номері
+Ledger quantity is not 0 or 1,Кількість у регістрі не 0 і не 1
+"Ledger says in stock, Serial No says otherwise","Регістр: на складі, серійний номер: інакше"
+"Official Absence","Офіційний прогул"
+"Absence Kind","Вид відсутності"
+"Personal tracking (cash salary only)","Особистий облік (лише готівкова зарплата)"
+"Official absence without cause (official salary and cash)","Офіційний прогул без причини (офіційна зарплата і готівка)"
+"An official absence also reduces the official salary and the advance. Personal tracking reduces only the cash salary at the end of the month.","Офіційний прогул зменшує також офіційну зарплату й аванс. Особистий облік зменшує лише готівкову зарплату наприкінці місяця."
+"Unexcused absence recorded officially: reduces the official salary and the advance. Unchecked, the day is personal tracking and reduces only the cash salary.","Прогул без поважної причини, проведений офіційно: зменшує офіційну зарплату й аванс. Без позначки день — особистий облік і зменшує лише готівкову зарплату."
+"Reservation Minimum Applies","Мінімум бронювання діє"
+"Counted Towards the Minimum","Враховано до мінімуму"
+"Official salary for the month plus the top-up; vacation pay accrued in this month and sick pay as the Payroll Tax Settings say.","Офіційна зарплата за місяць плюс доплата; відпускні, нараховані в цьому місяці, і лікарняні — як сказано в налаштуваннях зарплатних податків."
+"Below the Minimum By","Менше за мінімум на"
+"Reservation Top-up","Доплата до мінімуму бронювання"
+"Gross amount added to the official salary to reach the minimum. The cash half takes back what of it was paid out: the net, taxes are not withheld from cash.","Нарахована сума, додана до офіційної зарплати до мінімуму. Готівкова половина забирає з неї виплачене — суму після податків; податки з готівки не утримуються."
+"Set the minimum salary for reservation in the Payroll Tax Settings first.","Спершу вкажіть мінімальну зарплату для бронювання в налаштуваннях зарплатних податків."
+"Nobody needs a top-up: every salary already meets the minimum.","Доплата нікому не потрібна: кожна зарплата вже не нижча за мінімум."
+"Top Up to Reservation Minimum","Доплатити до мінімуму бронювання"
+"Top Up to Minimum","Доплатити до мінімуму"
+"Remove Top-up","Зняти доплату"
+"Top-up","Доплата"
+"Reservation","Бронювання"
+"{0} employees are below the reservation minimum — top up their official salary.","{0} працівників нижче мінімуму бронювання — доплатіть їм офіційну зарплату."
+"The top-up is accrued with taxes. The cash half takes back only what was paid out: the amount after PIT and military levy.","Доплата нараховується з податками. Готівкова половина забирає лише виплачене: суму після ПДФО й військового збору."
+"Top up the official salary to the reservation minimum for every unpaid employee below it? The cash half will take the paid part back.","Доплатити офіційну зарплату до мінімуму бронювання кожному невиплаченому працівнику нижче нього? Готівкова половина забере виплачену частину."
+"Official vacation — paid by the vacation pay sheet","Офіційна відпустка — оплачується відомістю відпускних"
+"Sick Payments","Виплати лікарняних"
+"No unpaid sick leaves.","Невиплачених лікарняних немає."
+"The employer part is paid during the month; the month's payroll counts it and does not pay it again.","Частина роботодавця платиться протягом місяця; зарплата за місяць її враховує й не платить вдруге."
+"Sick Leave Case","Випадок лікарняного"
+"Employer Days","Дні роботодавця"
+"Paid through {0}","Виплачено через {0}"
+"Employer Part Payment Entry","Проведення виплати частини роботодавця"
+"Employer Part Tax Entry","Проведення податків частини роботодавця"
+"Sick Pay Paid During the Month","Лікарняні, виплачені протягом місяця"
+"Employer part of the sick pay already paid from the Sick Payments page, before taxes — the month is taxed on what is left after it.","Частина роботодавця лікарняного, уже виплачена зі сторінки «Виплати лікарняних», до податків — місяць обкладається податками із залишку."
+"The employer pays nothing in this case.","У цьому випадку роботодавець нічого не платить."
+"The employer part is already paid.","Частину роботодавця вже виплачено."
+"Sick pay (employer part) {0}","Лікарняні (частина роботодавця) {0}"
+"Taxes on the sick pay (employer part) {0}","Податки з лікарняних (частина роботодавця) {0}"
+"My favorite printer for this label","Мій улюблений принтер для цієї етикетки"
+"Set as my favorite printer","Зробити моїм улюбленим принтером"
+"Favorite printer saved","Улюблений принтер збережено"
+"Favorite printer removed","Улюблений принтер прибрано"
+"Label Printer {0} not found","Принтер етикеток {0} не знайдено"
+ESKD Prefix,Префікс ЄСКД
+An inactive prefix cannot be the default,Неактивний префікс не може бути за замовчуванням
+ESKD Classifier,Класифікатор ЄСКД
+ESKD Classifier Company Title,Назва вузла класифікатора ЄСКД у компанії
+ESKD,ЄСКД
+All Classes,Усі класи
+Class,Клас
+Subclass,Підклас
+Subgroup,Підгрупа
+Parent Node,Батьківський вузол
+Title (RU),Назва (рос.)
+Imported Title,Назва з імпорту
+Imported Title Source,Джерело назви з імпорту
+Title Source,Джерело назви
+Manual Title,Ручна
+Machine Translation,Машинний переклад
+Service Title,Службова
+Titles in Companies,Назви у компаніях
+Title in Company,Назва у компанії
+"2–6 digits: class, subclass, group, subgroup, kind","2–6 цифр: клас, підклас, група, підгрупа, вид"
+Not printed: reference for choosing the code,Не друкується: довідка для вибору коду
+Cannot be selected in the registry,Не можна обрати в реєстрі
+Classifier code must be 2 to 6 digits,Код класифікатора має містити від 2 до 6 цифр
+Create node {0} first,Спочатку створіть вузол {0}
+Company {0} is listed more than once,Компанію {0} вказано більше одного разу
+Search by code or title,Пошук за кодом або назвою
+Import CSV,Імпорт CSV
+"2–5 digits, navigation only","2–5 цифр, тільки для навігації"
+"6 digits, selected in the registry","6 цифр, обирається в реєстрі"
+"Import started, you will be notified when it finishes","Імпорт запущено, ви отримаєте сповіщення після завершення"
+Revert to Imported Title,Повернути назву з імпорту
+"ESKD classifier imported: {0} created, {1} updated, {2} skipped","Класифікатор ЄСКД імпортовано: створено {0}, оновлено {1}, пропущено {2}"
+"ESKD classifier import failed, see Error Log","Помилка імпорту класифікатора ЄСКД, див. журнал помилок"
+CSV is missing columns: {0},У CSV бракує колонок: {0}
+{0}: invalid code,{0}: некоректний код
+{0}: parent {1} not found,{0}: батьківський вузол {1} не знайдено
+{0}: empty title,{0}: порожня назва
+ESKD Standard,Стандарт ЄСКД
+ESKD Designation,Позначення ЄСКД
+Standard Designation,Позначення стандарту
+"DIN 912, ГОСТ 17473-80, ДСТУ ISO 4762","DIN 912, ГОСТ 17473-80, ДСТУ ISO 4762"
+Order of the values is the order of entries in the specification section,Порядок значень — порядок запису в розділі специфікації
+Interstate (GOST),Міждержавний (ГОСТ)
+National (DSTU),Державний (ДСТУ)
+"Industry (GSTU, SOU, OST)","Галузевий (ГСТУ, СОУ, ОСТ)"
+Enterprise (STP),Стандарт підприємства (СТП)
+"Foreign (ISO, DIN, EN, IEC)","Зарубіжний (ISO, DIN, EN, IEC)"
+Standard {0} already exists,Стандарт {0} уже існує
+Classifier Code,Код класифікатора
+Item Type,Тип виробу
+Complex,Комплекс
+Assembly Unit,Складальна одиниця
+Part,Деталь
+Kit,Комплект
+Title per Drawing,Найменування за кресленням
+Registration Number,Порядковий номер
+Full Designation,Позначення
+Valid,Діє
+Annulled,Анульовано
+Drawing Format,Формат креслення
+Registration number must be from 001 to 999,Порядковий номер — від 001 до 999
+Select an active classifier kind (6 digits),Оберіть активний вид класифікатора (6 цифр)
+"Code {0}: the zero subclass is reserved for documents, not products","Код {0}: нульовий підклас призначено для документів, не для виробів"
+Prefix {0} is disabled,Префікс {0} вимкнений
+{0} already exists: {1},{0} уже є: {1}
+Class {0} is not for parts,Клас {0} — не для деталей
+Classes 71–76 are for parts only,Деталь — тільки класи 71–76
+Remove the designation from items first: {0},Спочатку зніміть позначення з номенклатури {0}
+{0} · items: {1},{0} · номенклатур: {1}
+Annul,Анулювати
+Annul designation {0}? The number stays taken.,Анулювати позначення {0}? Номер залишиться зайнятим.
+next free: {0},наступний вільний: {0}
+taken: {0},зайняті: {0}
+Fill in next free,Підставити
+A similar title already exists — maybe it is the same part,"Схоже найменування вже є — можливо, це та сама деталь"
+Not selected in any item yet,Ще не обрано в жодній картці номенклатури
+Design Data,Конструкторські дані
+ESKD Item Kind,Вид номенклатури за ЄСКД
+Finished Product,Готовий виріб
+Part or Assembly Unit,Деталь / складальна одиниця
+"Purchased, Standard, Material","Покупне, стандартне, матеріал"
+Not printed: defines where the section and designation come from,"Не друкується: визначає, звідки розділ і позначення"
+Specification (Modification),Специфікація (модифікація)
+In specification: «Designation» column; in its own specification — the title block,У специфікації: графа «Позначення»; у власній специфікації — основний напис
+In specification: «Name» column if Name for Specification is empty,"У специфікації: графа «Найменування», якщо поле «Найменування для специфікації» порожнє"
+Technical Specifications (TU),Технічні умови (ТУ)
+ESKD Type,Тип за ЄСКД
+In specification: the section follows from the type,У специфікації: розділ — через тип
+Name for Specification,Найменування для специфікації
+"In specification: «Name» column. For standard products — the size, e.g. М3Х10","У специфікації: графа «Найменування». Для стандартних виробів — типорозмір, напр. М3Х10"
+Specification Section,Розділ специфікації
+Complexes,Комплекси
+Assembly Units,Складальні одиниці
+Parts,Деталі
+Standard Products,Стандартні вироби
+Other Products,Інші вироби
+Kits,Комплекти
+Do Not Print,Не друкувати
+Group Title in Specification,Заголовок групи в специфікації
+E.g. «Гвинт DIN912»,Напр. «Гвинт DIN912»
+Standard Category,Категорія стандарту
+ESKD Specification,Специфікація ЄСКД
+Default ESKD Item Kind,Вид номенклатури за ЄСКД за замовчуванням
+Empty — inherited from the parent group,Порожнє — успадковується від батьківської групи
+Do Not Print in Specification,Не друкувати в специфікації
+"Glue, paint, solder, raw material of parts. Inherited by subgroups","Клей, фарба, припій, сировина деталей. Успадковується підгрупами"
+Purpose in Specification,Призначення в специфікації
+"Groups rows in Standard and Other Products, e.g. «Кріпильні вироби». Empty — inherited, at the top — the group name","Групує рядки в «Стандартних» та «Інших виробах», напр. «Кріпильні вироби». Порожнє — успадковується, на вершині — назва групи"
+Material Kind,Вид матеріалу
+Ferrous Metals,Чорні метали
+Magnetoelectric and Ferrite Materials,Магнітоелектричні та феритові матеріали
+Non-Ferrous Metals,Кольорові метали
+Cables and Wires,"Кабелі, проводи"
+Plastics,Пластмаси
+Paper and Textile Materials,Паперові й текстильні матеріали
+Timber,Лісоматеріали
+Rubber and Leather Materials,Гумові й шкіряні матеріали
+"Mineral, Ceramic and Glass Materials","Мінеральні, керамічні та скляні матеріали"
+"Varnishes, Paints and Chemicals","Лаки, фарби, хімікати"
+Other Materials,Інші матеріали
+"Order of entries in «Materials» (GOST 2.106). Empty — inherited","Порядок запису в «Матеріалах» (ГОСТ 2.106). Порожнє — успадковується"
+This designation is also used in: {0},Це позначення також у: {0}
+Purchased item with a designation of an in-house part,Покупна номенклатура з позначенням деталі власного виготовлення
+No specification section: set it on the item group,Немає розділу специфікації: задайте його в групі номенклатури
+A similar group title already exists: {0},Схожий заголовок групи вже є: {0}
+"2–6 uppercase Cyrillic letters: УКРП, ВРНК","2–6 літер кирилиці у верхньому регістрі: УКРП, ВРНК"
+Prefix {0} already belongs to company {1},Префікс {0} уже належить компанії {1}
+"Prefix must be 2 to 6 uppercase Cyrillic letters, without dots or spaces","Префікс — 2–6 літер кирилиці у верхньому регістрі, без крапок і пробілів"
+Prefix {0} already has designations — the company cannot be changed,З префіксом {0} уже є позначення — змінити компанію не можна
+Company {0} already has the default prefix {1},У компанії {0} префікс за замовчуванням уже {1}
+ESKD Drawing,Креслення ЄСКД
+ESKD Spec Document,Документ специфікації ЄСКД
+Drawings,Креслення
+Document Kind,Вид документа
+Part Drawing,Креслення деталі
+Part Electronic Model,Електронна модель деталі
+Assembly Drawing,Складальне креслення
+Assembly Electronic Model,Електронна модель складальної одиниці
+General Arrangement Drawing,Креслення загального вигляду
+Overall Dimension Drawing,Габаритне креслення
+Installation Drawing,Монтажне креслення
+Wiring Installation Drawing,Електромонтажне креслення
+Theoretical Drawing,Теоретичне креслення
+Packaging Drawing,Пакувальне креслення
+Scheme,Схема
+Scheme Code,Код схеми
+Scheme Sequence,Порядковий номер схеми
+"Second and further schemes of the same code: Э3.1, Э3.2","Друга й наступні схеми того самого коду: Э3.1, Э3.2"
+Sheets,Аркушів
+Document Designation,Позначення документа
+Uploaded By,Завантажив
+Uploaded On,Завантажено
+Designation Code,Позначення
+Row {0}: «{1}» is not a document kind for {2},Рядок {0}: «{1}» — не вид документа для типу «{2}»
+Row {0}: select the scheme code,Рядок {0}: оберіть код схеми
+Row {0}: {1} revision {2} is already attached,Рядок {0}: {1} ревізія {2} уже додана
+"Use «Change Number» to change the prefix, code or number","Щоб змінити префікс, код чи номер, скористайтеся «Змінити номер»"
+The designation is already selected in items {0}: the number cannot be changed,Позначення вже обрано в номенклатурі {0}: змінити номер не можна
+{0} already exists,{0} уже існує
+Add Drawing,Додати креслення
+Change Number,Змінити номер
+Already exists with code {0},Уже є з кодом {0}
+Next free number for {0}: {1},Наступний вільний номер для {0}: {1}
+Section Changed Manually,Розділ змінено вручну
+Note in Specification,Примітка в специфікації
+Expand in Specification,Розкрити в специфікації
+Print the components of this item's default BOM instead of the row,Замість рядка друкувати склад BOM за замовчуванням цієї номенклатури
+Row {0}: the section is set by the type in the designation register,Рядок {0}: розділ задає тип у реєстрі позначень
+Row {0}: section «{1}» is not allowed for item {2},Рядок {0}: розділ «{1}» недопустимий для номенклатури {2}
+Without Section,Без розділу
+by designation: prefix → code → number,за позначенням: префікс → код → номер
+standard category → purpose → name → standard → size,категорія стандарту → призначення → назва → стандарт → розмір
+purpose → name → size,призначення → назва → розмір
+material kind → name → size,вид матеріалу → назва → розмір
+in the order of the Documentation table,у порядку таблиці «Документація»
+"Documentation table rows first, then items","спершу рядки таблиці «Документація», потім номенклатура"
+Cycle in BOM expansion: {0},Цикл під час розкриття BOM: {0}
+{0}: no default BOM to expand,{0}: немає BOM за замовчуванням для розкриття
+{0}: different units of measure,{0}: різні одиниці виміру
+{0} is not listed in the «Documentation» section,{0} не вписано в розділ «Документація»
+{0}: no section,{0}: немає розділу
+{0}: part or assembly without designation,{0}: деталь / складальна одиниця без позначення
+{0}: designation is annulled,{0}: позначення анульовано
+"{0}: section changed manually, from group: {1}","{0}: розділ змінено вручну, з групи: {1}"
+{0}: standard product without a standard,{0}: стандартний виріб без позначення стандарту
+{0}: material without material kind,{0}: матеріал без виду матеріалу
+The BOM item has no ESKD designation or modification,Номенклатура BOM не має ні позначення ЄСКД, ні модифікації
+Invalid letter {0},Недопустима літера {0}
+changed manually · from group: {0},змінено вручну · з групи: {0}
+auto-numbered,авто
+"Positions 1–{0}: continuous across sections, automatic","Позиції 1–{0}: наскрізно за розділами, автоматично"
+Warnings: {0},Попереджень: {0}
+Empty — signed by hand,Порожньо — від руки
+ESKD Specification,Специфікація ЄСКД
+Title Block,Основний напис
+Print PDF,Друк PDF
+There are warnings,Є попередження
+Print anyway,Друкувати все одно
+Title block: Developed,Розроб.
+Title block: Checked,Перев.
+Title block: Technical Control,Т. контр.
+Title block: Standards Control,Н. контр.
+Title block: Approved,Затв.
+Imported codes are inactive until checked,Імпортовані коди неактивні до перевірки
+inactive — not offered in the registry,неактивний — не пропонується в реєстрі
+Inactive shown,Неактивні показано
+Inactive hidden,Неактивні приховано
+"Search by code, title or title in company","Пошук за кодом, назвою або назвою у компанії"
+Active — click to deactivate,"Активний — натисніть, щоб вимкнути"
+Inactive — click to activate,"Неактивний — натисніть, щоб увімкнути"
+{0} activated,{0} увімкнено
+{0} deactivated,{0} вимкнено
+Make active,Зробити активним
+Show inactive,Показати неактивні
+Hide inactive,Приховати неактивні
+Activate all,Активувати все
+{0} and all its children activated,{0} і всі вкладені активовано
+Classifier code {0} not found,Код класифікатора {0} не знайдено
+Unpack Selected,Розпакувати вибране
+Unpacked Items,Розпаковані позиції
+Unpacked On,Розпаковано
+Unpacked By,Розпакував
+Package Unpacked Item,Розпакована позиція пакування
+Select at least one item to unpack,Виберіть хоча б одну позицію для розпакування
+Only a packed Package can have items unpacked,Розпакувати позиції можна лише в упакованому пакуванні
+Some selected rows are no longer in this Package. Reload and try again.,Деяких вибраних рядків уже немає в цьому пакуванні. Оновіть сторінку й повторіть.
+Unpacked {0} by {1},Розпаковано {0}: {1}
+Unpack {0} from this Package?,Розпакувати {0} з цього пакування?
+Unpacked {0},Розпаковано {0}
+Tick the items to unpack in the Items table,Позначте позиції для розпакування в таблиці позицій
+Use "Unpack Selected" to take items out of a submitted Package,"Щоб вилучити позиції з проведеного пакування, використайте «Розпакувати вибране»"
+Make inactive,Зробити неактивним
+Linked Items,Номенклатура
+not linked,не прив'язано
+Link Existing Item,Прив'язати наявну номенклатуру
+New Item,Нова номенклатура
+Attach Item,Прив'язати
+Item {0} linked,Номенклатуру {0} прив'язано
+Item {0} already uses {1}. Replace it?,Номенклатура {0} вже має позначення {1}. Замінити?
+Row {0}: item {1} is listed twice,Рядок {0}: номенклатура {1} зустрічається двічі
+My favorite printer,Мій улюблений принтер
+Free Codes,Вільні коди
+Show ESKD Dictionary,Показати ЄСКД довідник
+ESKD Dictionary,Довідник ЄСКД
+ESKD Dictionary Entry,Запис довідника ЄСКД
+Already in classifier,Уже в класифікаторі
+Nothing found,Нічого не знайдено
+Load more,Показати ще
+Copy to a new classifier node,Скопіювати в новий вузол класифікатора
+Next free numbers on this level,Наступні вільні номери на цьому рівні
+No free numbers on this level,На цьому рівні вільних номерів немає
+Open group,Відкрити групу
+Code {0} does not belong to node {1},Код {0} не належить вузлу {1}
+The ESKD dictionary is read-only,Довідник ЄСКД лише для читання
+ESKD dictionary imported: {0} created, {1} updated, {2} skipped,Довідник ЄСКД імпортовано: створено {0}, оновлено {1}, пропущено {2}
+ESKD dictionary import failed, see Error Log,Імпорт довідника ЄСКД не вдався, див. Журнал помилок
+Parent Code,Код батьківського вузла
+Parent code plus one free digit,Код батьківського вузла плюс одна вільна цифра

@@ -1,0 +1,24 @@
+{
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "user"
+ ],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "User",
+   "link_filters": "[[\"User\",\"enabled\",\"=\",1],[\"User\",\"user_type\",\"=\",\"System User\"],[\"User\",\"name\",\"!=\",\"Guest\"]]",
+   "options": "User",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-02 00:00:00.000000",
+ "module": "Selling",
+ "name": "Sales Order Update Recipient",
+ "permissions": []
+}

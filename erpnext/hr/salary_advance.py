@@ -59,6 +59,7 @@ EMPTY_STATS = {
 	"unpaid_leave_days": 0.0,
 	"sick_days": 0.0,
 	"absent_days": 0.0,
+	"official_absent_days": 0.0,
 	"overtime_hours": 0.0,
 	"shortfall_hours": 0.0,
 }
@@ -147,6 +148,18 @@ def plan_advance(
 			holiday_dates,
 		),
 	)
+	leaves = _with_official_vacations(
+		leaves,
+		[employee.name for employee in employees],
+		period_start,
+		cutoff,
+		lambda name: _holiday_dates(
+			holiday_lists.get(name),
+			add_days(period_start, -average_pay.LOOKBACK_DAYS),
+			period_end,
+			holiday_dates,
+		),
+	)
 	# Лікарняний платиться випадком: частину роботодавця несе лише зарплата за повний місяць,
 	# аванс її не платить (див. `erpnext.payroll_ua.sick_rules.employer_pay`).
 	from erpnext.payroll_ua import sick_rules
@@ -225,7 +238,12 @@ def plan_advance(
 		)
 		# Офіційна половина: оклад — лише за дні, коли людина не була у відпустці чи на
 		# лікарняному; ті дні оплачуються окремо за середньою.
-		official_days = flt(max(planned_days - leave.working_days, 0), 2)
+		# Офіційну частину зменшують лише офіційні підстави: відпустка з табеля відпусток,
+		# випадок лікарняного й прогул без поважної причини, проведений як офіційний. Решта
+		# відміток табеля — особистий облік, що впливає лише на готівку (див. `plan_month`).
+		official_days = flt(
+			max(planned_days - leave.working_days - flt(attendance.official_absent_days), 0), 2
+		)
 		# Відпускні тут не платяться: їх оплачує «Відомість відпускних» блоком днів (див.
 		# `erpnext.payroll_ua.doctype.vacation_pay_sheet`). Лікарняний — частина роботодавця
 		# закритих випадків, і лише в зарплаті за місяць; частину фонду платить сам випадок.
@@ -283,6 +301,7 @@ def plan_advance(
 				sick_calendar_days=cint(sick.sick_calendar_days),
 				sick_pay=flt(sick.sick_pay),
 				sick_pay_fund=flt(sick.sick_pay_fund),
+				sick_paid=flt(sick.sick_paid),
 				sick_average=flt(sick.sick_average),
 				sick_percent=flt(sick.sick_percent),
 				sick_cases="\n".join(sick.sick_cases or []),
@@ -307,6 +326,71 @@ def plan_advance(
 		row.paid_cash = row.advance_cash
 
 	return rows
+
+
+def official_sick_dates(employees: list, start, end) -> dict:
+	"""Календарні дні лікарняного за випадками: `{працівник: [дати]}` у межах `start`–`end`.
+
+	Відмітка в табелі з'являється лише по сьогодні, а випадок знає весь свій період — тож
+	аванс не платить окладу за дні, які ще попереду.
+	"""
+	if not employees:
+		return {}
+
+	start, end = getdate(start), getdate(end)
+	result = {}
+
+	for row in frappe.get_all(
+		"Sick Leave Case",
+		filters={
+			"employee": ("in", employees),
+			"docstatus": ("<", 2),
+			"status": ("!=", "Cancelled"),
+			"start_date": ("<=", end),
+			"end_date": (">=", start),
+		},
+		fields=["employee", "start_date", "end_date"],
+	):
+		day = max(getdate(row.start_date), start)
+		last = min(getdate(row.end_date), end)
+		days = result.setdefault(row.employee, set())
+
+		while day <= last:
+			days.add(day)
+			day = add_days(day, 1)
+
+	return {employee: sorted(days) for employee, days in result.items()}
+
+
+def _with_official_vacations(leaves: dict, employees: list, start, end, holidays_of) -> dict:
+	"""Підміняє відпустки й лікарняні календаря офіційними: «Офіційна відпустка» і випадок
+	лікарняного.
+
+	Відпустка чи лікарняний за відміткою табеля або заявкою — особистий облік і офіційної
+	зарплати не чіпають. Офіційна відпустка відміток не створює, а випадок лікарняного
+	ставить їх лише по сьогодні, тож без цього оклад за такі дні лишався в авансі й у зарплаті,
+	хоч їх оплачують «Відомість відпускних» і «Випадок лікарняного».
+	"""
+	from erpnext.payroll_ua import vacation_schedule
+
+	start, end = getdate(start), getdate(end)
+	since = add_days(start, -average_pay.LOOKBACK_DAYS)
+	sources = (
+		(average_pay.VACATION, vacation_schedule.official_days(employees, since, end)),
+		(average_pay.SICK, official_sick_dates(employees, since, end)),
+	)
+
+	for kinds in leaves.values():
+		kinds[average_pay.VACATION] = {}
+		kinds[average_pay.SICK] = {}
+
+	for kind, official in sources:
+		for employee, dates in official.items():
+			kinds = leaves.setdefault(employee, {average_pay.VACATION: {}, average_pay.SICK: {}})
+			days = average_pay._bridged(set(dates), holidays_of(employee))
+			kinds[kind] = {day: case for day, case in average_pay._cases(days).items() if start <= day <= end}
+
+	return leaves
 
 
 def apply_advance(company, year, month, rows) -> list:
@@ -510,6 +594,7 @@ def attendance_stats(employees: list, start, end) -> dict:
 			"employee",
 			"status",
 			"leave_application",
+			"custom_official_absence",
 			"overtime_hours",
 			"shortfall_hours",
 		],
@@ -533,6 +618,7 @@ def attendance_stats(employees: list, start, end) -> dict:
 			entry.sick_days += 1
 		elif row.status == "Absent":
 			entry.absent_days += 1
+			entry.official_absent_days += cint(row.custom_official_absence)
 		elif row.status == "On Leave":
 			entry["unpaid_leave_days" if lwp else "leave_days"] += 1
 
@@ -857,6 +943,7 @@ def attendance_calendar(employee: str, start: str, end: str, part: str = "offici
 			"leave_application",
 			"overtime_hours",
 			"shortfall_hours",
+			"custom_official_absence",
 		],
 	)
 
@@ -906,7 +993,17 @@ def attendance_calendar(employee: str, start: str, end: str, part: str = "offici
 	unpaid_days = (absence_days([employee], start, end) or {}).get(employee) or {}
 	# Офіційна половина лікарняний не платить зовсім: його оплачує «Випадок лікарняного» —
 	# частину роботодавця разом із зарплатою за місяць, решту фонд.
-	case_days = set() if part == "cash" else sick_dates([employee], start, end).get(employee, set())
+	case_days = (
+		set() if part == "cash" else set(official_sick_dates([employee], start, end).get(employee, []))
+	)
+	# Офіційна відпустка оклад не платить — її оплачує «Відомість відпускних». Готівкова
+	# половина закону не знає й платить ці дні як робочі.
+	vacation_days = set()
+
+	if part != "cash":
+		from erpnext.payroll_ua import vacation_schedule
+
+		vacation_days = set(vacation_schedule.official_days([employee], start, end).get(employee, []))
 
 	# Готівкова половина за прогул не платить — у її календарі ці дні стоять неоплачуваними.
 	if part == "cash":
@@ -914,6 +1011,13 @@ def attendance_calendar(employee: str, start: str, end: str, part: str = "offici
 
 		for row in rows:
 			if row.status == "Absent":
+				unpaid_days[getdate(row.attendance_date)] = 1
+	else:
+		# Офіційну половину зменшує лише прогул, проведений як офіційний.
+		unpaid_days = dict(unpaid_days)
+
+		for row in rows:
+			if row.status == "Absent" and cint(row.custom_official_absence):
 				unpaid_days[getdate(row.attendance_date)] = 1
 
 	day = start
@@ -942,6 +1046,8 @@ def attendance_calendar(employee: str, start: str, end: str, part: str = "offici
 				entry["outside_employment"] = True
 			elif day in case_days:
 				entry["paid_by_case"] = True
+			elif day in vacation_days:
+				entry["paid_by_vacation"] = True
 			else:
 				entry["paid"] = flt(max(1 - flt(unpaid_days.get(day, 0)), 0), 2)
 

@@ -259,6 +259,10 @@ class Package(Document):
 		row.db_insert()
 
 	def before_update_after_submit(self):
+		if not self.flags.unpacking_items:
+			stored = frappe.db.count("Package Item", {"parent": self.name, "parenttype": "Package"})
+			if len(self.items) < stored:
+				frappe.throw(_('Use "Unpack Selected" to take items out of a submitted Package'))
 		if self.status != "Packed":
 			return
 		if not any(row.item_code for row in self.items):
@@ -593,22 +597,52 @@ def unpack_packages(package_names, employee=None):
 
 
 @frappe.whitelist()
-def remove_last_item(package_name):
-	"""Take the last item out of a packed box; the serial is freed for repacking."""
+def unpack_items(package_name, row_names):
+	"""Take the chosen item rows out of a packed box.
+
+	Each row leaves `items` (so its serial is free for repacking) and is
+	recorded in `unpacked_items`, so the box shows what is still inside and
+	what was taken out.
+	"""
+	import json
+
+	if isinstance(row_names, str):
+		row_names = json.loads(row_names)
+	row_names = set(row_names or [])
+	if not row_names:
+		frappe.throw(_("Select at least one item to unpack"))
+
 	pkg = frappe.get_doc("Package", _resolve_package(package_name))
 	if pkg.docstatus != 1 or pkg.status != "Packed":
-		frappe.throw(_("Only a packed Package can have its last item removed"))
+		frappe.throw(_("Only a packed Package can have items unpacked"))
 	if pkg.shipment:
 		frappe.throw(_("Package {0} is linked to Shipment {1}").format(pkg.name, pkg.shipment))
-	if len(pkg.items) < 2:
+
+	pkg.flags.unpacking_items = True
+	chosen = [row for row in pkg.items if row.name in row_names]
+	if len(chosen) != len(row_names):
+		frappe.throw(_("Some selected rows are no longer in this Package. Reload and try again."))
+	if len(chosen) >= len(pkg.items):
 		frappe.throw(_("A packed Package cannot be left empty. Unpack it instead of removing every item."))
 
-	last = pkg.items[-1]
-	label = last.serial_no or last.item_code
-	if not last.serial_no and (last.qty or 1) > 1:
-		last.qty -= 1
-	else:
-		pkg.remove(last)
+	now = frappe.utils.now_datetime()
+	labels = []
+	for row in chosen:
+		pkg.append(
+			"unpacked_items",
+			{
+				"item_code": row.item_code,
+				"item_name": row.item_name,
+				"serial_no": row.serial_no,
+				"batch_no": row.batch_no,
+				"qty": row.qty,
+				"unpacked_on": now,
+				"unpacked_by": frappe.session.user,
+			},
+		)
+		labels.append(row.serial_no or row.item_code)
+		pkg.remove(row)
+
 	pkg.save()
-	pkg.add_comment("Comment", _("Removed {0} by {1}").format(label, frappe.session.user))
-	return {"removed": label}
+	pkg.add_comment("Comment", _("Unpacked {0} by {1}").format(", ".join(labels), frappe.session.user))
+	return {"unpacked": labels, "left": len(pkg.items)}

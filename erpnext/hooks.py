@@ -101,6 +101,12 @@ doctype_js = {
 	"User": "public/js/custom/user_company_access_button.js",
 	"Address": "public/js/address.js",
 	"Job Card": "public/js/custom/job_card.js",
+	"BOM": [
+		"public/js/custom/bom_capacity.js",
+		"public/js/custom/bom_firmware.js",
+		"public/js/custom/bom_eskd.js",
+	],
+	"Item": ["public/js/custom/bom_capacity.js", "public/js/custom/item_eskd.js"],
 	"Communication": "public/js/communication.js",
 	"Event": "public/js/event.js",
 	"Newsletter": "public/js/newsletter.js",
@@ -150,6 +156,13 @@ doctype_js = {
 		"public/js/procurement_supplier_invoice_files.js",
 		"public/js/custom/supplier_vat_display.js",
 		"public/js/custom/payment_entry_form.js",
+		"public/js/custom/procurement_form.js",
+	],
+	"Sales Order": [
+		"public/js/custom/sales_order_packing.js",
+		"public/js/custom/sales_order_recipients.js",
+		"public/js/custom/sales_order_wizard.js",
+		"public/js/custom/sales_order_form.js",
 		"public/js/custom/procurement_form.js",
 	],
 	"Delivery Note": [
@@ -307,6 +320,7 @@ before_migrate = "erpnext.setup.payment_workflow_setup.before_migrate"
 after_app_install = "erpnext.setup.install.after_app_install"
 after_app_uninstall = "erpnext.setup.install.after_app_uninstall"
 after_migrate = [
+	"erpnext.technical_documentation.eskd_spec_print.ensure_print_format",
 	"erpnext.import_center.seed.seed_import_scripts",
 	"erpnext.patches.setup_custom_fields.setup_service_repair_fields",
 	"erpnext.support.repair_units_setup.execute",
@@ -320,6 +334,7 @@ after_migrate = [
 	"erpnext.crm.crm_sidebar.add_commercial_offer",
 	"erpnext.crm.crm_sidebar.add_client_base",
 	"erpnext.manufacturing.manufacturing_sidebar.add_production_line_pages",
+	"erpnext.manufacturing.capacity_setup.after_migrate",
 	"erpnext.setup.organization_sidebar.add_organization_links",
 	"erpnext.buying.buying_sidebar.add_buying_links",
 	"erpnext.stock.stock_sidebar.add_stock_links",
@@ -752,6 +767,7 @@ doc_events = {
 		],
 		"on_submit": [
 			"erpnext.support.service_repair.submit_stock_entry",
+			"erpnext.stock.transfer_receipts.ensure_receipt_posted",
 			"erpnext.stock.package_shipping.mark_shipped",
 			"erpnext.stock.doctype.material_request.material_request.update_completed_and_requested_qty",
 			# record which fiber reel each produced optical spool was wound from
@@ -770,15 +786,20 @@ doc_events = {
 		],
 		"after_insert": "erpnext.crm.doctype.lead_expense.lead_expense.sync_stock_entry_status",
 		"on_trash": "erpnext.crm.doctype.lead_expense.lead_expense.sync_stock_entry_status",
-		# a serial is issued only after the receipt that brought it in is posted
-		"before_submit": "erpnext.stock.serial_receipt_guard.block_unreceived",
+		# a serial is issued only after the receipt that brought it in is posted, and only from where it is
+		"before_submit": [
+			"erpnext.stock.serial_receipt_guard.block_unreceived",
+			"erpnext.stock.serial_location_guard.validate_serials_at_source",
+		],
 	},
 	# the route of a unit: which BOM step puts it into stock, and the steps after that
 	"BOM": {
 		"validate": [
 			"erpnext.manufacturing.unit_route.validate_bom",
 			"erpnext.manufacturing.flashing.validate_bom_firmware",
-		]
+			"erpnext.technical_documentation.bom_eskd.validate_bom",
+		],
+		"before_update_after_submit": "erpnext.technical_documentation.bom_eskd.validate_bom",
 	},
 	# a card of a flashing operation freezes the firmware version it will flash
 	"Job Card": {"before_insert": "erpnext.manufacturing.flashing.stamp_job_card"},
@@ -978,8 +999,16 @@ doc_events = {
 		"validate": "erpnext.stock.serial_charset.validate_serial_no",
 	},
 	"Item": {
-		"validate": "erpnext.stock.serial_charset.validate_item_serial_series",
+		"validate": [
+			"erpnext.stock.serial_charset.validate_item_serial_series",
+			"erpnext.technical_documentation.item_eskd.validate_item",
+		],
+		"on_update": [
+			"erpnext.technical_documentation.bom_eskd.propagate_item",
+			"erpnext.technical_documentation.item_eskd.sync_designation_rows",
+		],
 	},
+	"Item Group": {"on_update": "erpnext.technical_documentation.bom_eskd.propagate_item_group"},
 	"Item Attribute": {
 		"validate": "erpnext.stock.serial_charset.validate_item_attribute_abbr",
 	},
@@ -1093,6 +1122,7 @@ scheduler_events = {
 			"erpnext.correspondence.mail_forward.sync_delivery_status",
 			"erpnext.utilities.todo_reminder.send_due_reminders",
 			"erpnext.access_control.sensitive_monitor.expire_unlocks",
+			"erpnext.stock.transfer_receipts.repair_recent",
 		],
 		"0/15 * * * *": [
 			"erpnext.manufacturing.doctype.bom_update_log.bom_update_log.resume_bom_cost_update_jobs",
@@ -1116,7 +1146,7 @@ scheduler_events = {
 		"erpnext.crm.notification_channels.sync_all",
 		"erpnext.projects.doctype.project.project.hourly_reminder",
 		"erpnext.devices.doctype.scanner.scanner.cleanup_scan_logs",
-		"erpnext.devices.doctype.mobile_app_release.mobile_app_release.poll_github_releases",
+		"erpnext.manufacturing.doctype.firmware_source.firmware_source.poll_sources",
 		"erpnext.correspondence.doctype.mail_forward_settings.mail_forward_settings.sync_all_mailboxes",
 		"erpnext.correspondence.mail_forward.check_forwarding_health",
 	],
@@ -1138,6 +1168,7 @@ scheduler_events = {
 		"erpnext.crm.opportunity_rules.refresh_overdue_flags",
 		"erpnext.crm.chat_archive.auto_archive_entity_chats",
 		"erpnext.crm.chat_archive.auto_deep_archive",
+		"erpnext.crm.chat_archive.purge_empty_threads",
 		"erpnext.payroll_ua.doctype.salary_advance.salary_advance.create_monthly_advance",
 		"erpnext.manufacturing.doctype.production_line.production_line.check_critical_stock",
 	],
@@ -1364,6 +1395,7 @@ global_search_doctypes = {
 
 ignore_links_on_delete = [
 	"Tax Withholding Entry",
+	"ESKD Designation Item",
 ]
 
 additional_timeline_content = {"*": ["erpnext.telephony.doctype.call_log.call_log.get_linked_call_logs"]}

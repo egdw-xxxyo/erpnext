@@ -26,5 +26,24 @@ frappe.pages["employee-chat"].on_page_show = function (wrapper) {
 	if (ro.thread || frappe.utils.get_url_arg("thread")) {
 		frappe.route_options = null;
 		view.route_to(ro);
+		return;
+	}
+	const ref_doctype = ro.ref_doctype || frappe.utils.get_url_arg("ref_doctype");
+	const ref_name = ro.ref_name || frappe.utils.get_url_arg("ref_name");
+	if (ref_doctype && ref_name) {
+		frappe.route_options = null;
+		open_record_chat(view, ref_doctype, ref_name);
 	}
 };
+
+// A record's chat nobody has written in yet is not stored: open it as a draft.
+async function open_record_chat(view, reference_doctype, reference_name) {
+	await view.refresh(true);
+	const res = await frappe.xcall("erpnext.crm.page.employee_chat.employee_chat.open_document_thread", {
+		reference_doctype,
+		reference_name,
+	});
+	const id = res.name || `draft::${reference_doctype}::${reference_name}`;
+	if (!view.chats[id]) view.chats[id] = view.source.shape(res.thread);
+	view.open(id);
+}

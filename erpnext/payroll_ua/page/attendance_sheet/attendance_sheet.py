@@ -11,7 +11,7 @@ a document, because the write itself runs with permissions ignored.
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, flt, formatdate, getdate
+from frappe.utils import cint, cstr, flt, formatdate, getdate
 from hrms.utils import get_date_range
 
 from erpnext.payroll_ua import attendance_notes, sick_marking, sick_rules
@@ -508,6 +508,7 @@ def save_attendance(
 	shortfall_hours: float = 0,
 	shift: str | None = None,
 	company: str | None = None,
+	official: int | str = 0,
 ) -> dict:
 	"""Marks every day of the period for every employee given, as an approved record.
 
@@ -538,6 +539,7 @@ def save_attendance(
 					"overtime_hours": flt(overtime_hours),
 					"shortfall_hours": flt(shortfall_hours),
 					"shift": shift,
+					"custom_official_absence": 1 if status == "Absent" and cint(official) else 0,
 				},
 			)
 
@@ -682,7 +684,23 @@ def get_leave_details(employee: str, date: str) -> dict:
 			for leave_type, allocation in allocations.items()
 		},
 		"lwps": frappe.get_all("Leave Type", filters={"is_lwp": 1}, pluck="name"),
+		"unrestricted": unrestricted_leave_types(),
 	}
+
+
+def unrestricted_leave_types() -> list:
+	"""Види відпустки, що не потребують виділення днів: брати можна скільки треба й коли треба.
+
+	Табель відвідуваності пропонував лише види з `Leave Allocation`, тож без виділення на рік
+	(новий працівник, наступний рік) відпустку поставити було не можна. Лікарняні йдуть окремо.
+	"""
+	from erpnext.hr import average_pay
+
+	return frappe.get_all(
+		"Leave Type",
+		filters={"allow_negative": 1, "name": ("not in", list(average_pay.SICK_LEAVE_TYPES) or [""])},
+		pluck="name",
+	)
 
 
 def leave_balance(employee: str, leave_type: str, allocation: dict, date: str, precision: int) -> dict:

@@ -32,6 +32,9 @@ def execute():
 	create_workflow()
 	create_custom_fields_on_item()
 	create_item_specification_tab()
+	create_eskd_item_fields()
+	create_eskd_item_group_fields()
+	create_eskd_bom_fields()
 	create_custom_fields_on_pr_item()
 	create_custom_fields_on_pr()
 	create_custom_field_on_qi()
@@ -43,6 +46,7 @@ def execute():
 	create_unit_route_fields()
 	remove_flight_test_status_from_serial_no()
 	create_additional_attributes_on_serial_no()
+	create_additional_attributes_on_item()
 	create_additional_attributes_on_intake()
 	seed_firmware_additional_attribute()
 	seed_packing_additional_attribute()
@@ -846,6 +850,7 @@ def create_custom_fields_on_item():
 		"item_qc_profile",
 		"item_specification",
 		"label_template",
+		"specification",
 		"requires_incoming_qc",
 		"specification_number_template",
 		"specification_product_type",
@@ -855,16 +860,62 @@ def create_custom_fields_on_item():
 			frappe.delete_doc("Custom Field", old_cf, force=True)
 			print(f"  Removed old Custom Field: Item.{old_field}")
 
+
+ESKD_KIND_PART = "Part or Assembly Unit"
+ESKD_KIND_PRODUCT = "Finished Product"
+ESKD_KIND_PURCHASED = "Purchased, Standard, Material"
+ESKD_KINDS = f"\n{ESKD_KIND_PRODUCT}\n{ESKD_KIND_PART}\n{ESKD_KIND_PURCHASED}"
+ESKD_SECTIONS = (
+	"\nDocumentation\nComplexes\nAssembly Units\nParts\nStandard Products\nOther Products"
+	"\nMaterials\nKits\nDo Not Print"
+)
+
+
+def create_eskd_item_fields():
+	"""«Конструкторські дані» tab on Item (ТЗ ЄСКД, розділ 5). Logic: technical_documentation.item_eskd."""
+	part_or_product = f'eval:["{ESKD_KIND_PART}", "{ESKD_KIND_PRODUCT}"].includes(doc.eskd_kind)'
 	fields = [
 		{
 			"dt": "Item",
-			"fieldname": "specification",
+			"fieldname": "eskd_tab",
+			"fieldtype": "Tab Break",
+			"label": "Design Data",
+			"insert_after": "label_templates",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_kind",
+			"fieldtype": "Select",
+			"label": "ESKD Item Kind",
+			"options": ESKD_KINDS,
+			"mandatory_depends_on": "eval:doc.__islocal",
+			"description": "Not printed: defines where the section and designation come from",
+			"insert_after": "eskd_tab",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_designation",
 			"fieldtype": "Link",
-			"label": "Specification",
-			"options": "Specification",
-			"insert_after": "item_name",
-			"in_standard_filter": 1,
-			"description": "ЄСКД specification this item belongs to",
+			"label": "ESKD Designation",
+			"options": "ESKD Designation",
+			"depends_on": f'eval:doc.eskd_kind == "{ESKD_KIND_PART}"',
+			"insert_after": "eskd_kind",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_spec",
+			"fieldtype": "Link",
+			"label": "Specification (Modification)",
+			"options": "Product Modification",
+			"depends_on": f'eval:doc.eskd_kind == "{ESKD_KIND_PRODUCT}"',
+			"insert_after": "eskd_designation",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_details_section",
+			"fieldtype": "Section Break",
+			"depends_on": "eval:doc.eskd_kind",
+			"insert_after": "eskd_spec",
 		},
 		{
 			"dt": "Item",
@@ -872,13 +923,264 @@ def create_custom_fields_on_item():
 			"fieldtype": "Data",
 			"label": "Шифр",
 			"read_only": 1,
-			"fetch_from": "specification.display_code",
-			"insert_after": "specification",
 			"in_list_view": 1,
+			"depends_on": part_or_product,
+			"description": "In specification: «Designation» column; in its own specification — the title block",
+			"insert_after": "eskd_details_section",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_title",
+			"fieldtype": "Data",
+			"label": "Title per Drawing",
+			"read_only": 1,
+			"depends_on": part_or_product,
+			"description": "In specification: «Name» column if Name for Specification is empty",
+			"insert_after": "specification_code",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_tu",
+			"fieldtype": "Data",
+			"label": "Technical Specifications (TU)",
+			"read_only": 1,
+			"depends_on": f'eval:doc.eskd_kind == "{ESKD_KIND_PRODUCT}"',
+			"insert_after": "eskd_title",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_details_column",
+			"fieldtype": "Column Break",
+			"insert_after": "eskd_tu",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_item_type",
+			"fieldtype": "Data",
+			"label": "ESKD Type",
+			"read_only": 1,
+			"depends_on": part_or_product,
+			"description": "In specification: the section follows from the type",
+			"insert_after": "eskd_details_column",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "spec_title",
+			"fieldtype": "Data",
+			"label": "Name for Specification",
+			"description": "In specification: «Name» column. For standard products — the size, e.g. М3Х10",
+			"insert_after": "eskd_item_type",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_spec_section",
+			"fieldtype": "Select",
+			"label": "Specification Section",
+			"options": ESKD_SECTIONS,
+			"read_only": 1,
+			"insert_after": "spec_title",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_standard_section",
+			"fieldtype": "Section Break",
+			"depends_on": f'eval:doc.eskd_kind == "{ESKD_KIND_PURCHASED}"',
+			"insert_after": "eskd_spec_section",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "spec_group_title",
+			"fieldtype": "Autocomplete",
+			"label": "Group Title in Specification",
+			"description": "E.g. «Гвинт DIN912»",
+			"insert_after": "eskd_standard_section",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "eskd_standard_column",
+			"fieldtype": "Column Break",
+			"insert_after": "spec_group_title",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "std_designation",
+			"fieldtype": "Link",
+			"label": "Standard Designation",
+			"options": "ESKD Standard",
+			"insert_after": "eskd_standard_column",
+		},
+		{
+			"dt": "Item",
+			"fieldname": "std_category",
+			"fieldtype": "Data",
+			"label": "Standard Category",
+			"read_only": 1,
+			"fetch_from": "std_designation.category",
+			"insert_after": "std_designation",
 		},
 	]
 	_create_custom_fields(fields)
-	_sync_custom_field_properties(fields, ("options", "fetch_from", "insert_after"))
+	_sync_custom_field_properties(fields, ("insert_after", "depends_on", "description", "label"))
+
+	shifr = frappe.db.exists("Custom Field", {"dt": "Item", "fieldname": "specification_code"})
+	if shifr and frappe.db.get_value("Custom Field", shifr, "fetch_from"):
+		frappe.db.set_value("Custom Field", shifr, "fetch_from", None)
+		frappe.clear_cache(doctype="Item")
+		print("  Item.specification_code no longer fetched from Specification")
+
+	search_fields = frappe.get_meta("Item").search_fields or ""
+	if "specification_code" not in search_fields:
+		frappe.make_property_setter(
+			{
+				"doctype": "Item",
+				"doctype_or_field": "DocType",
+				"property": "search_fields",
+				"value": ",".join(filter(None, [search_fields, "specification_code"])),
+				"property_type": "Data",
+			},
+			validate_fields_for_doctype=False,
+		)
+
+
+def create_eskd_item_group_fields():
+	"""Item Group defaults inherited by items for the ESKD specification (ТЗ ЄСКД, розділ 5)."""
+	fields = [
+		{
+			"dt": "Item Group",
+			"fieldname": "eskd_section_break",
+			"fieldtype": "Section Break",
+			"label": "ESKD Specification",
+			"collapsible": 1,
+			"insert_after": "item_group_defaults",
+		},
+		{
+			"dt": "Item Group",
+			"fieldname": "eskd_default_kind",
+			"fieldtype": "Select",
+			"label": "Default ESKD Item Kind",
+			"options": ESKD_KINDS,
+			"description": "Empty — inherited from the parent group",
+			"insert_after": "eskd_section_break",
+		},
+		{
+			"dt": "Item Group",
+			"fieldname": "eskd_spec_section",
+			"fieldtype": "Select",
+			"label": "Specification Section",
+			"options": "\nStandard Products\nOther Products\nMaterials\nKits",
+			"description": "Empty — inherited from the parent group",
+			"insert_after": "eskd_default_kind",
+		},
+		{
+			"dt": "Item Group",
+			"fieldname": "eskd_not_in_spec",
+			"fieldtype": "Check",
+			"label": "Do Not Print in Specification",
+			"description": "Glue, paint, solder, raw material of parts. Inherited by subgroups",
+			"insert_after": "eskd_spec_section",
+		},
+		{
+			"dt": "Item Group",
+			"fieldname": "eskd_group_column",
+			"fieldtype": "Column Break",
+			"insert_after": "eskd_not_in_spec",
+		},
+		{
+			"dt": "Item Group",
+			"fieldname": "eskd_purpose",
+			"fieldtype": "Data",
+			"label": "Purpose in Specification",
+			"description": "Groups rows in Standard and Other Products, e.g. «Кріпильні вироби». "
+			"Empty — inherited, at the top — the group name",
+			"insert_after": "eskd_group_column",
+		},
+		{
+			"dt": "Item Group",
+			"fieldname": "eskd_material_kind",
+			"fieldtype": "Select",
+			"label": "Material Kind",
+			"options": "\nFerrous Metals\nMagnetoelectric and Ferrite Materials\nNon-Ferrous Metals"
+			"\nCables and Wires\nPlastics\nPaper and Textile Materials\nTimber"
+			"\nRubber and Leather Materials\nMineral, Ceramic and Glass Materials"
+			"\nVarnishes, Paints and Chemicals\nOther Materials",
+			"description": "Order of entries in «Materials» (GOST 2.106). Empty — inherited",
+			"insert_after": "eskd_purpose",
+		},
+	]
+	_create_custom_fields(fields)
+
+
+def create_eskd_bom_fields():
+	"""ESKD columns of BOM Item and the «Документація» table of BOM (ТЗ ЄСКД, розділ 5)."""
+	fields = [
+		{
+			"dt": "BOM Item",
+			"fieldname": "eskd_designation",
+			"fieldtype": "Data",
+			"label": "ESKD Designation",
+			"read_only": 1,
+			"in_list_view": 1,
+			"allow_on_submit": 1,
+			"fetch_from": "item_code.specification_code",
+			"columns": 2,
+			"insert_after": "item_code",
+		},
+		{
+			"dt": "BOM Item",
+			"fieldname": "eskd_section",
+			"fieldtype": "Select",
+			"label": "Section",
+			"options": ESKD_SECTIONS,
+			"in_list_view": 1,
+			"allow_on_submit": 1,
+			"columns": 1,
+			"insert_after": "eskd_designation",
+		},
+		{
+			"dt": "BOM Item",
+			"fieldname": "eskd_section_manual",
+			"fieldtype": "Check",
+			"label": "Section Changed Manually",
+			"read_only": 1,
+			"allow_on_submit": 1,
+			"insert_after": "eskd_section",
+		},
+		{
+			"dt": "BOM Item",
+			"fieldname": "spec_note",
+			"fieldtype": "Data",
+			"label": "Note in Specification",
+			"allow_on_submit": 1,
+			"insert_after": "eskd_section_manual",
+		},
+		{
+			"dt": "BOM Item",
+			"fieldname": "eskd_expand",
+			"fieldtype": "Check",
+			"label": "Expand in Specification",
+			"description": "Print the components of this item's default BOM instead of the row",
+			"allow_on_submit": 1,
+			"insert_after": "spec_note",
+		},
+		{
+			"dt": "BOM",
+			"fieldname": "eskd_documents_section",
+			"fieldtype": "Section Break",
+			"label": "Documentation",
+			"collapsible": 1,
+			"insert_after": "items",
+		},
+		{
+			"dt": "BOM",
+			"fieldname": "eskd_documents",
+			"fieldtype": "Table",
+			"label": "Documentation",
+			"options": "ESKD Spec Document",
+			"allow_on_submit": 1,
+			"insert_after": "eskd_documents_section",
+		},
+	]
+	_create_custom_fields(fields)
 
 
 def _sync_custom_field_properties(fields, properties):
@@ -1162,6 +1464,16 @@ def create_firmware_fields():
 			"insert_after": "operation",
 			"in_list_view": 1,
 			"description": "Заповнено — крок прошиває плату цією прошивкою; версія береться з останнього випуску",
+		},
+		{
+			"dt": "BOM Operation",
+			"fieldname": "firmware_version",
+			"fieldtype": "Link",
+			"options": "Firmware Version",
+			"label": "Версія прошивки",
+			"insert_after": "firmware",
+			"depends_on": "firmware",
+			"description": "Порожньо — береться остання випущена версія. Заповнено — саме цю версію буде прошито",
 		},
 		{
 			"dt": "Serial Number Template",
@@ -1518,6 +1830,21 @@ def create_average_pay_fields():
 			"fieldtype": "HTML",
 			"label": "Salary History",
 			"insert_after": "custom_salary_history_section",
+		},
+		{
+			"dt": "Attendance",
+			"fieldname": "custom_official_absence",
+			"fieldtype": "Check",
+			"label": "Official Absence",
+			"insert_after": "status",
+			"default": "0",
+			"depends_on": "eval:doc.status=='Absent'",
+			"description": (
+				"Unexcused absence recorded officially: reduces the official salary and the advance. "
+				"Unchecked, the day is personal tracking and reduces only the cash salary."
+			),
+			"in_list_view": 0,
+			"allow_on_submit": 0,
 		},
 		{
 			"dt": "Employee",
@@ -4362,6 +4689,22 @@ def create_additional_attributes_on_serial_no():
 			"options": "Additional Attribute Row",
 			"insert_after": "inspection_status",
 			"description": "Per-unit metadata (firmware build, and anything added later)",
+		},
+	]
+	_create_custom_fields(fields)
+
+
+def create_additional_attributes_on_item():
+	"""The same table on Item: what a firmware's «Attributes» mapping writes for the product."""
+	fields = [
+		{
+			"dt": "Item",
+			"fieldname": "additional_attributes",
+			"fieldtype": "Table",
+			"label": "Additional Attributes",
+			"options": "Additional Attribute Row",
+			"insert_after": "serial_no_series",
+			"description": "Per-product metadata (the firmware last flashed, and anything added later)",
 		},
 	]
 	_create_custom_fields(fields)

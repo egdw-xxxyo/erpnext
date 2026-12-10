@@ -50,6 +50,7 @@
   "bpak_progress_html",
   "items_section",
   "items",
+  "items_description",
   "section_break_31",
   "total_qty",
   "total_net_weight",
@@ -102,6 +103,9 @@
   "packed_items",
   "pricing_rule_details",
   "pricing_rules",
+  "update_recipients_tab",
+  "update_recipients_section",
+  "update_recipients",
   "contact_info",
   "billing_address_column",
   "customer_address",
@@ -182,9 +186,49 @@
   "column_break_yvzv",
   "inter_company_order_reference",
   "party_account_currency",
+  "update_recipients_initialized",
+  "creation_notification_pending",
+  "order_wizard_step",
   "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "update_recipients_tab",
+   "fieldtype": "Tab Break",
+   "label": "Update Recipients"
+  },
+  {
+   "fieldname": "update_recipients_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "update_recipients",
+   "fieldtype": "Table MultiSelect",
+   "label": "Update Recipients",
+   "no_copy": 1,
+   "options": "Sales Order Update Recipient"
+  },
+  {
+   "fieldname": "update_recipients_initialized",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "creation_notification_pending",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "order_wizard_step",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
   {
    "fieldname": "customer_section",
    "fieldtype": "Section Break",
@@ -641,6 +685,13 @@
    "oldfieldtype": "Table",
    "options": "Sales Order Item",
    "reqd": 1
+  },
+  {
+   "default": "Додайте детальну специфікацію:\nТип керування:\nВідстань:\nСтек:\nКамера:\nПКБЧ:\nVTX:\nБатарея:\nЕлементи:\nСтанція:",
+   "fieldname": "items_description",
+   "fieldtype": "Small Text",
+   "label": "Description",
+   "print_hide": 1
   },
   {
    "fieldname": "pricing_rule_details",
@@ -1793,7 +1844,7 @@
  "idx": 105,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-08-12 12:00:00.000000",
+ "modified": "2026-12-02 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Selling",
  "name": "Sales Order",

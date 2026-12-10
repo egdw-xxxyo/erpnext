@@ -82,7 +82,9 @@ erpnext.chat_sources.Employee = class EmployeeChatSource {
 	shape(t, prev) {
 		prev = prev || {};
 		const chat = {
-			id: t.name,
+			id: t.name || `draft::${t.reference_doctype}::${t.reference_name}`,
+			// A record's chat nobody has written in yet: it exists only on this page.
+			draft: !t.name,
 			raw: t,
 			title: t.display_title || t.title || t.name,
 			thread_type: t.thread_type,
@@ -294,6 +296,7 @@ erpnext.chat_sources.Employee = class EmployeeChatSource {
 	// ------------------------------------------------------------------ messages
 
 	async fetch(chat, opts) {
+		if (chat.draft) return [];
 		const rows = await frappe.xcall(`${EC_API}.get_messages`, {
 			thread: chat.id,
 			before: opts.before || null,
@@ -453,9 +456,30 @@ erpnext.chat_sources.Employee = class EmployeeChatSource {
 	}
 
 	async post(chat, args) {
-		const row = await frappe.xcall(`${EC_API}.send_message`, { thread: chat.id, ...args });
+		const target = chat.draft
+			? { reference_doctype: chat.reference_doctype, reference_name: chat.reference_name }
+			: { thread: chat.id };
+		const row = await frappe.xcall(`${EC_API}.send_message`, { ...target, ...args });
 		if (row) await this.decrypt([row]);
+		if (chat.draft && row && row.thread) this.promote(chat, row.thread);
 		return row;
+	}
+
+	// The first message brought the chat into being: the draft takes its real id.
+	promote(chat, id) {
+		const view = this.view;
+		const old = chat.id;
+		chat.id = id;
+		chat.draft = false;
+		chat.is_member = true;
+		if (view) {
+			delete view.chats[old];
+			view.chats[id] = chat;
+			if (view.active === old) view.active = id;
+		}
+		this.chats = this.chats.filter((c) => c.id !== old);
+		this.chats.push(chat);
+		if (view) view.render_list();
 	}
 
 	async send_text(chat, text, reply, extra) {
@@ -682,6 +706,7 @@ erpnext.chat_sources.Employee = class EmployeeChatSource {
 	}
 
 	mark_read(chat, upto) {
+		if (chat.draft) return Promise.resolve();
 		return frappe.xcall(`${EC_API}.mark_read`, { thread: chat.id, upto: upto || null });
 	}
 
@@ -690,6 +715,7 @@ erpnext.chat_sources.Employee = class EmployeeChatSource {
 	}
 
 	notify_typing(chat) {
+		if (chat.draft) return;
 		frappe.xcall(`${EC_API}.typing`, { thread: chat.id }).catch(() => {});
 	}
 
@@ -956,6 +982,7 @@ erpnext.chat_sources.Employee = class EmployeeChatSource {
 	// ------------------------------------------------------------------ info dialog
 
 	async show_info(chat, view) {
+		if (chat.draft) return;
 		const info = await frappe.xcall(`${EC_API}.get_thread_info`, { thread: chat.id });
 		const media = [];
 		const files = [];

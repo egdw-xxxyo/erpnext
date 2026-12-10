@@ -24,7 +24,7 @@ from erpnext.hr.salary_advance import (
 	ATTENDANCE_FIELDS,
 	plan_month,
 )
-from erpnext.payroll_ua import enforcement, sick_rules
+from erpnext.payroll_ua import enforcement, reservation, sick_rules
 from erpnext.payroll_ua.doctype.salary_approval.salary_approval import (
 	get_coverage,
 	missing_attendance_note,
@@ -121,6 +121,12 @@ class PayrollSheetBase(Document):
 		bonuses = self._approved_bonuses()
 		official_paid = self._official_paid()
 		debts = self._debt_carried()
+		# Доплата до мінімуму бронювання — рішення бухгалтера, а не наслідок розрахунку: вона
+		# живе лише в рядку, тож перед перебудовою таблиці її запам'ятовуємо.
+		topups = {row.employee: flt(row.reservation_topup) for row in self.employees}
+		reserved = self._reserved(plan)
+		vacation_accrued = self._vacation_accrued(plan)
+		reservation_minimum = payroll_tax.reservation_minimum()
 		# Таблиця будується наново, а сліди виплати живуть лише тут — переносимо їх.
 		paid_marks = {
 			row.employee: (
@@ -151,32 +157,44 @@ class PayrollSheetBase(Document):
 			# Офіційна частина — нарахована сума: з неї утримуються ПДФО і військовий збір, тож
 			# на картку йде вже залишок. Дні беруться ті самі, що й в авансі — за календарем,
 			# а не за табелем (див. `plan_month`).
-			taxes = payroll_tax.split(flt(entry.paid_official, 2), employee)
+			topup = flt(topups.get(employee)) if self.pays_officially else 0.0
+			taxes = payroll_tax.split(flt(entry.paid_official, 2) + topup, employee)
 			earned_card = taxes.net
-			# Прогул оплачує лише офіційна половина — оклад за місяць фіксований. Готівкова за
-			# ці дні не платить і забирає назад те, що за них уже пішло на картку: людина може
-			# лишитися з меншою готівкою, а то й винною компанії (`debt_forward`).
+			# Те, що рахується до мінімуму бронювання: оклад за дні плюс доплата; відпускні й
+			# лікарняні й відпускні (лікарняний роботодавця вже сидить у `paid_official`).
+			required = employee in reserved and reservation_minimum > 0
+			counted = flt(
+				reservation.counted(
+					entry.paid_official, entry.get("sick_pay_fund"), vacation_accrued.get(employee)
+				)
+				+ topup,
+				2,
+			)
+			# Будь-який прогул (офіційний чи особистий облік) забирає зі своєї готівки день окладу:
+			# вона платить лише за відпрацьоване, а вже виплачене на картку повертається в
+			# `debt_forward`. Офіційну частину зменшує лише прогул, проведений як офіційний, — і
+			# робить це вже `plan_month` (дні в `paid_official`), тож окремого утримання немає.
 			absent_days = flt(entry.absent_days, 2)
 			month_days = flt(entry.month_working_days)
 			absent_cash = flt(flt(entry.cash_salary) / month_days * absent_days, 2) if month_days else 0
-			absent_official = (
-				flt(payroll_tax.net(flt(entry.official_salary) / month_days * absent_days, employee), 2)
-				if month_days
-				else 0
-			)
+			absent_official = 0.0
 			# Понаднормові — лише готівкою, за годинною ставкою повного окладу (див.
 			# `erpnext.payroll_ua.overtime`).
 			overtime_pay = flt(entry.get("overtime_pay"), 2)
 			earned_cash = flt(flt(entry.paid_cash, 2) - absent_cash + bonus_cash + overtime_pay, 2)
 			advance_days = flt(advance.get(ADVANCE_DAYS))
 			advance_official = flt(advance.get(ADVANCE_OFFICIAL))
+			# Лікарняне, яке вже виплатила сторінка «Виплати лікарняних», — така ж передоплата,
+			# як аванс: з нього місяць не платиться вдруге, і податки з нього вже сплачені.
+			sick_paid = flt(entry.get("sick_paid"), 2)
+			prepaid_official = flt(advance_official + sick_paid, 2)
 			advance_card = flt(advance.get(ADVANCE_CARD))
 			advance_cash = flt(advance.get(ADVANCE_CASH))
 			deposit = flt(extra.get(DEPOSIT_COMPONENT))
 			# Офіційно виплачене може бути більшим за зароблене: аванс видається 15-го, а
 			# відпустку без збереження чи прогул проводять пізніше — і тоді людина вже
 			# отримала на картку більше, ніж їй належить за оплачувані дні.
-			paid_officially = flt(official_paid.get(employee, advance_official), 2)
+			paid_officially = flt(official_paid.get(employee, prepaid_official), 2)
 			overpaid = max(flt(paid_officially - taxes.gross, 2), 0)
 			# Утримуємо те, що людина справді отримала на руки — переплата на картку прийшла
 			# вже без ПДФО і збору.
@@ -185,7 +203,7 @@ class PayrollSheetBase(Document):
 			cash_due = flt(earned_cash - advance_cash - deduction, 2)
 			# Виконавчі документи утримуються лише з офіційних грошей на руки (див.
 			# `erpnext.payroll_ua.enforcement`), і саме з цієї виплати.
-			card_net = max(flt(payroll_tax.net(taxes.gross - advance_official), 2), 0)
+			card_net = max(flt(payroll_tax.net(taxes.gross - prepaid_official), 2), 0)
 			enforcement_withheld, enforcement_orders = 0.0, ""
 
 			if employee in paid_enforcement:
@@ -214,6 +232,15 @@ class PayrollSheetBase(Document):
 					"official_salary": flt(entry.official_salary, 2),
 					"cash_salary": flt(entry.cash_salary, 2),
 					"earned_official": taxes.gross,
+					"reservation_required": 1 if required and self.pays_officially else 0,
+					"reservation_minimum": reservation_minimum if required and self.pays_officially else 0,
+					"reservation_counted": counted if required and self.pays_officially else 0,
+					"reservation_shortfall": (
+						flt(max(reservation_minimum - counted, 0), 2)
+						if required and self.pays_officially
+						else 0
+					),
+					"reservation_topup": topup,
 					"taxes_withheld": taxes.withheld,
 					"employer_ssc": taxes.ssc,
 					"earned_card": earned_card,
@@ -228,6 +255,7 @@ class PayrollSheetBase(Document):
 					"gross_pay": flt(taxes.gross + earned_cash, 2),
 					"advance_days": advance_days,
 					"advance_official": advance_official,
+					"sick_paid_official": sick_paid,
 					"advance_card": advance_card,
 					"advance_cash": advance_cash,
 					"deposit": deposit,
@@ -316,12 +344,49 @@ class PayrollSheetBase(Document):
 		rows = frappe.get_all(
 			"Payroll Sheet Item",
 			filters={"parent": sheet, "parenttype": "Payroll Sheet"},
-			fields=["employee", "paid", "earned_official", "advance_official"],
+			fields=[
+				"employee",
+				"paid",
+				"earned_official",
+				"advance_official",
+				"sick_paid_official",
+				"reservation_topup",
+			],
 		)
 
+		# Доплата до мінімуму бронювання вже призначена — з готівки її утримують ще до виплати,
+		# інакше готівкову відомість можна закрити раніше, ніж офіційну.
 		return {
-			row.employee: flt(row.earned_official) if row.paid else flt(row.advance_official) for row in rows
+			row.employee: flt(row.earned_official)
+			if row.paid or flt(row.reservation_topup)
+			else flt(row.advance_official) + flt(row.sick_paid_official)
+			for row in rows
 		}
+
+	def _vacation_accrued(self, plan) -> dict:
+		"""Відпускні, нараховані працівникові в цьому місяці «Відомістю відпускних».
+
+		До зарплати для бронювання вони йдуть у місяць нарахування, а не в місяць днів
+		відпустки: перехідні відпускні (з минулого місяця на цей) враховує той місяць, у якому
+		їх нарахували. Нарахованими вважаємо виплачені рядки.
+		"""
+		if not self.pays_officially or not plan:
+			return {}
+
+		return reservation.vacation_accrued(self.company, self.period_start)
+
+	def _reserved(self, plan) -> set:
+		"""Хто з працівників мусить мати офіційну зарплату не нижче мінімуму бронювання."""
+		if not self.pays_officially or not plan:
+			return set()
+
+		return set(
+			frappe.get_all(
+				"Employee",
+				filters={"name": ("in", list(plan)), "custom_reservation_salary": 1},
+				pluck="name",
+			)
+		)
 
 	def _debt_carried(self):
 		"""Борг працівника з минулого місяця — те, чого не покрила його готівка.
@@ -748,7 +813,9 @@ class PayrollSheetBase(Document):
 		pit = military = ssc = 0.0
 
 		for row in targets:
-			base = flt(flt(row.earned_official) - flt(row.advance_official), 2)
+			base = flt(
+				flt(row.earned_official) - flt(row.advance_official) - flt(row.get("sick_paid_official")), 2
+			)
 
 			if base <= 0:
 				continue

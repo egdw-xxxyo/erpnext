@@ -1,0 +1,110 @@
+{
+ "actions": [],
+ "creation": "2026-12-08 12:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "file",
+  "doc_kind",
+  "scheme_code",
+  "doc_seq",
+  "format",
+  "column_break_drawing",
+  "sheets",
+  "revision",
+  "doc_designation",
+  "uploaded_by",
+  "uploaded_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "file",
+   "fieldtype": "Attach",
+   "label": "File",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "doc_kind",
+   "fieldtype": "Select",
+   "label": "Document Kind",
+   "options": "\nPart Drawing\nPart Electronic Model\nAssembly Drawing\nAssembly Electronic Model\nGeneral Arrangement Drawing\nOverall Dimension Drawing\nInstallation Drawing\nWiring Installation Drawing\nTheoretical Drawing\nPackaging Drawing\nScheme\nOther",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "scheme_code",
+   "fieldtype": "Select",
+   "label": "Scheme Code",
+   "options": "\nЭ1\nЭ2\nЭ3\nЭ4\nЭ5\nЭ6\nЭ7\nЭ0\nЕ1\nЕ2\nЕ3\nЕ4\nЕ5\nЕ6\nЕ7\nЕ0\nГ1\nГ2\nГ3\nГ4\nГ5\nГ6\nГ7\nГ0\nП1\nП2\nП3\nП4\nП5\nП6\nП7\nП0\nХ1\nХ2\nХ3\nХ4\nХ5\nХ6\nХ7\nХ0\nК1\nК2\nК3\nК4\nК5\nК6\nК7\nК0\nВ1\nВ2\nВ3\nВ4\nВ5\nВ6\nВ7\nВ0\nЛ1\nЛ2\nЛ3\nЛ4\nЛ5\nЛ6\nЛ7\nЛ0\nР1\nР2\nР3\nР4\nР5\nР6\nР7\nР0\nС1\nС2\nС3\nС4\nС5\nС6\nС7\nС0",
+   "depends_on": "eval:doc.doc_kind == \"Scheme\"",
+   "mandatory_depends_on": "eval:doc.doc_kind == \"Scheme\""
+  },
+  {
+   "fieldname": "doc_seq",
+   "fieldtype": "Int",
+   "label": "Scheme Sequence",
+   "depends_on": "eval:doc.doc_kind == \"Scheme\"",
+   "description": "Second and further schemes of the same code: Э3.1, Э3.2"
+  },
+  {
+   "fieldname": "format",
+   "fieldtype": "Select",
+   "label": "Format",
+   "options": "\nA4\nA3\nA2\nA1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_drawing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "sheets",
+   "fieldtype": "Int",
+   "label": "Sheets",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "revision",
+   "fieldtype": "Int",
+   "label": "Revision",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "doc_designation",
+   "fieldtype": "Data",
+   "label": "Document Designation",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "uploaded_by",
+   "fieldtype": "Link",
+   "label": "Uploaded By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uploaded_on",
+   "fieldtype": "Datetime",
+   "label": "Uploaded On",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Technical Documentation",
+ "name": "ESKD Drawing",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

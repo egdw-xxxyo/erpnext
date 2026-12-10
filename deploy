@@ -1186,6 +1186,23 @@ swap_release() {
   ops_step swap-back ok "Main containers serve"
 }
 
+# One stack-changing command at a time, whoever starts it. The ops dashboard takes
+# .ops-jobs/.lock for its jobs; a deploy started from a shell used to bypass it, so a
+# dashboard job could start mid-build, find the (lean) stack stopped and fail. Taking the
+# same lock here makes both directions refuse with a clear message. Inside an ops job the
+# dashboard already holds it (and the cron wrapper flocks it too), so those are skipped.
+deploy_lock() {
+  [ -n "${OPS_JOB_LOG:-}" ] && return 0
+  [ -n "${DEPLOY_LOCK_HELD:-}" ] && return 0
+  command -v flock >/dev/null 2>&1 || return 0
+  mkdir -p "$DIR/.ops-jobs"
+  exec 8>>"$DIR/.ops-jobs/.lock"
+  if ! flock -n 8; then
+    echo "ERROR: another deploy or ops job is already running (.ops-jobs/.lock). Wait for it to finish." >&2
+    exit 9
+  fi
+}
+
 env_ensure
 nginx_target_ensure
 
@@ -1261,6 +1278,7 @@ PY
     ;;
 
   build)
+    deploy_lock
     mirror_guard build
     SILENT=0
     SKIP_OPS=0
@@ -1309,6 +1327,7 @@ PY
     ;;
 
   migrate)
+    deploy_lock
     mirror_guard migrate
     SILENT=0
     SKIP_OPS=0

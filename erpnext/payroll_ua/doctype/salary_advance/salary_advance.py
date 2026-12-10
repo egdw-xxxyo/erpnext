@@ -24,7 +24,6 @@ from erpnext.hr.salary_advance import (
 	plan_advance,
 )
 from erpnext.payroll_ua import enforcement
-from erpnext.payroll_ua.doctype.salary_approval.salary_approval import get_coverage
 
 
 class SalaryAdvance(Document):
@@ -56,15 +55,11 @@ class SalaryAdvance(Document):
 		return period(self.year, self.month, self.cutoff_day)[2]
 
 	def set_attendance_state(self):
-		"""Аванс платиться серед місяця, тож табель має бути затверджений лише по день
-		відсікання — цілий місяць на 15-те закрити ніхто не може."""
-		covered = get_coverage(
-			[row.employee for row in self.employees], self.period_start, self.cutoff_date()
-		)
-
+		"""Аванс не чекає затвердження табеля: це лише попередній розрахунок за календарем,
+		остаточно місяць закриває ЗП із затвердженим табелем."""
 		for row in self.employees:
-			row.attendance_approved = 1 if covered.get(row.employee) else 0
-			row.attendance_note = "" if row.attendance_approved else missing_attendance_note()
+			row.attendance_approved = 1
+			row.attendance_note = ""
 
 	def set_totals(self):
 		for row in self.employees:
@@ -440,10 +435,6 @@ def row_values(row) -> dict:
 	return values
 
 
-def missing_attendance_note() -> str:
-	return _("The attendance sheet of this employee is not approved for the first half of the month")
-
-
 @frappe.whitelist()
 def get_employees(company: str, period_start: str, cutoff_day: int = DEFAULT_CUTOFF_DAY) -> dict:
 	"""Попередній розрахунок для нового документа — форма тягне його сама, без кнопки."""
@@ -451,17 +442,13 @@ def get_employees(company: str, period_start: str, cutoff_day: int = DEFAULT_CUT
 
 	start = getdate(period_start)
 	rows = plan_advance(company, start.year, start.month, int(cutoff_day or DEFAULT_CUTOFF_DAY))
-	covered = get_coverage(
-		[row.employee for row in rows], start.replace(day=1), period(start.year, start.month, cutoff_day)[2]
-	)
-
 	days, hours = period_norm(company, start.year, start.month, int(cutoff_day or DEFAULT_CUTOFF_DAY))
 	employees = [
 		{
 			**row_values(row),
 			"advance_total": row.advance_official_net,
-			"attendance_approved": 1 if covered.get(row.employee) else 0,
-			"attendance_note": "" if covered.get(row.employee) else missing_attendance_note(),
+			"attendance_approved": 1,
+			"attendance_note": "",
 		}
 		for row in rows
 	]

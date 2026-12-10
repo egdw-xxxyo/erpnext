@@ -615,10 +615,14 @@ class AttendanceSheet {
 
 		const items = QUICK_STATUSES.map((status) => ({
 			label: __(status),
-			onclick: () =>
-				status === "Sick Leave"
-					? this.open_sick_dialog({ employees, ...period })
-					: this.save_attendance({ employees, ...period, status }),
+			onclick: async () => {
+				if (status === "Sick Leave") return this.open_sick_dialog({ employees, ...period });
+
+				const official = status === "Absent" ? await ask_absence_kind() : 0;
+				if (official === null) return;
+
+				return this.save_attendance({ employees, ...period, status, official });
+			},
 		}));
 
 		items.push({
@@ -781,6 +785,7 @@ class AttendanceSheet {
 						overtime_hours: values.overtime_hours,
 						shortfall_hours: values.shortfall_hours,
 						shift: values.shift,
+						official: values.absence_kind === OFFICIAL_ABSENCE ? 1 : 0,
 					});
 					dialog.hide();
 				} finally {
@@ -932,7 +937,13 @@ class AttendanceSheet {
 
 		const allocations = details.leave_allocation || {};
 		// leaves without pay have no allocation, so they are listed separately
-		const allowed_types = Object.keys(allocations).concat(details.lwps || []);
+		const allowed_types = [
+			...new Set([
+				...Object.keys(allocations),
+				...(details.lwps || []),
+				...(details.unrestricted || []),
+			]),
+		];
 
 		const refresh_summary = frappe.utils.debounce(
 			() => update_leave_summary(dialog, employee, allocations),
@@ -1217,6 +1228,52 @@ function get_day_label(date) {
 
 // ------------------------------------------------------------------ dialogs
 
+const PERSONAL_ABSENCE = __("Personal tracking (cash salary only)");
+const OFFICIAL_ABSENCE = __("Official absence without cause (official salary and cash)");
+
+function absence_kind_help() {
+	return __(
+		"An official absence also reduces the official salary and the advance. Personal tracking reduces only the cash salary at the end of the month."
+	);
+}
+
+// An absence is either recorded officially or kept for personal tracking: the choice decides
+// whether the official salary is touched, so it is never made silently. Resolves to 1 / 0, or
+// null when the dialog is dismissed.
+function ask_absence_kind() {
+	return new Promise((resolve) => {
+		let answered = false;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Absence Kind"),
+			fields: [
+				{
+					fieldtype: "HTML",
+					fieldname: "help",
+					options: `<p class="text-muted">${absence_kind_help()}</p>`,
+				},
+				{
+					fieldtype: "Select",
+					fieldname: "absence_kind",
+					label: __("Absence Kind"),
+					options: [PERSONAL_ABSENCE, OFFICIAL_ABSENCE],
+					default: PERSONAL_ABSENCE,
+				},
+			],
+			primary_action_label: __("Mark"),
+			primary_action: (values) => {
+				answered = true;
+				dialog.hide();
+				resolve(values.absence_kind === OFFICIAL_ABSENCE ? 1 : 0);
+			},
+		});
+
+		dialog.onhide = () => {
+			if (!answered) resolve(null);
+		};
+		dialog.show();
+	});
+}
+
 function get_attendance_fields(is_range) {
 	return [
 		{ fieldtype: "Data", fieldname: "target", label: __("Employee"), read_only: 1 },
@@ -1232,6 +1289,16 @@ function get_attendance_fields(is_range) {
 		},
 		{ fieldtype: "Column Break" },
 		{ fieldtype: "Link", fieldname: "shift", label: __("Shift"), options: "Shift Type" },
+		{ fieldtype: "Section Break" },
+		{
+			fieldtype: "Select",
+			fieldname: "absence_kind",
+			label: __("Absence Kind"),
+			options: [PERSONAL_ABSENCE, OFFICIAL_ABSENCE],
+			default: PERSONAL_ABSENCE,
+			depends_on: "eval:doc.status=='Absent'",
+			description: absence_kind_help(),
+		},
 		{ fieldtype: "Section Break" },
 		{
 			fieldtype: "Float",

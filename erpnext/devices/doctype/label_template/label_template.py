@@ -751,7 +751,11 @@ def get_print_dialog_context(label_template):
 		order_by="name asc",
 	)
 	matching = [p.name for p in printers if p.loaded_label_size == tpl.label_size]
+	favorite = _favorite_printer()
+	if favorite not in {p.name for p in printers}:
+		favorite = None
 	return {
+		"favorite_printer": favorite,
 		"template_name": tpl.name,
 		"template_type": tpl.template_type,
 		"reference_doctype": tpl.reference_doctype,
@@ -768,8 +772,28 @@ def get_print_dialog_context(label_template):
 			for r in tpl.inputs
 		],
 		"printers": printers,
-		"default_printer": matching[0] if matching else None,
+		"default_printer": favorite or (matching[0] if matching else None),
 	}
+
+
+def _favorite_printer():
+	from frappe.model.utils.user_settings import get_user_settings
+
+	settings = json.loads(get_user_settings("Label Template") or "{}")
+	favorite = settings.get("favorite_printer") if isinstance(settings, dict) else None
+	return favorite if isinstance(favorite, str) and favorite else None
+
+
+@frappe.whitelist()
+def set_favorite_printer(label_printer=None, label_template=None):
+	"""Remember (or forget) the current user's favorite printer, the same for every label."""
+	from frappe.model.utils.user_settings import update_user_settings
+
+	if label_printer and not frappe.db.exists("Label Printer", label_printer):
+		frappe.throw(_("Label Printer {0} not found").format(label_printer))
+
+	update_user_settings("Label Template", {"favorite_printer": label_printer or None})
+	return label_printer or None
 
 
 @frappe.whitelist()

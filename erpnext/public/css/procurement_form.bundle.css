@@ -469,7 +469,7 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 .procurement-form-ui .payment-entry-instruction .btn-attach:hover {
 	background: var(--card-bg);
 }
-.procurement-form-ui :is(.payment-entry-party-hidden, .purchase-invoice-summary-field),
+.procurement-form-ui :is(.payment-entry-party-hidden, .purchase-invoice-summary-field, .sales-order-contact-summary-field),
 .procurement-form-ui .purchase-invoice-route-origin .ent-avatar {
 	display: none;
 }
@@ -608,6 +608,350 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 .procurement-form-ui .purchase-invoice-address-text {
 	white-space: pre-line;
 }
+.procurement-form-ui .sales-order-contact-card {
+	margin-bottom: 16px;
+}
+.sales-order-address-text {
+	margin-top: 10px;
+	white-space: pre-line;
+}
+.procurement-form-ui .sales-order-update-recipients-native {
+	display: none;
+}
+.sales-order-update-recipients {
+	display: grid;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+.procurement-form-ui .sales-order-recipient-card {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px 16px;
+	width: 100%;
+	margin: 0;
+	padding: 10px 14px;
+}
+.sales-order-recipient-phone {
+	font-size: var(--text-sm);
+	margin-top: 4px;
+}
+.procurement-form-ui .sales-order-recipient-actions {
+	margin: 0;
+}
+.sales-order-recipient-add {
+	justify-self: start;
+}
+.procurement-form-ui .sales-order-entry-mode {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	max-width: 100%;
+	padding: 3px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 9px;
+	background: var(--procurement-tint);
+}
+.procurement-form-ui .procurement-form-meta:has(.sales-order-entry-mode) {
+	margin-inline-start: auto;
+	justify-content: flex-end;
+}
+.procurement-form-ui .sales-order-entry-mode button {
+	background: transparent;
+	white-space: normal;
+}
+.procurement-form-ui .sales-order-entry-mode button[aria-pressed="true"] {
+	background: var(--procurement-selected);
+	color: var(--procurement-accent);
+	font-weight: 600;
+}
+.procurement-form-ui .sales-order-entry-mode button:focus-visible {
+	outline: 2px solid var(--procurement-focus);
+	outline-offset: 1px;
+}
+.procurement-form-ui .sales-order-wizard {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: center;
+	gap: 8px 16px;
+	margin-bottom: 18px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 12px;
+	background: var(--procurement-tint);
+	padding: 12px 16px;
+}
+.sales-order-wizard-step {
+	text-align: center;
+}
+.sales-order-wizard-next {
+	text-align: end;
+}
+.procurement-form-ui .sales-order-wizard .btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 34px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 8px;
+	background: var(--card-bg);
+	white-space: normal;
+}
+.procurement-form-ui .sales-order-wizard-next .btn {
+	background: var(--procurement-selected);
+	color: var(--procurement-accent);
+	font-weight: 600;
+}
+.procurement-form-ui .sales-order-wizard .btn:hover,
+.procurement-form-ui .sales-order-wizard .btn:focus-visible {
+	border-color: var(--procurement-focus);
+}
+.procurement-form-ui .sales-order-wizard-customer-step [data-fieldname="delivery_date"] .control-label:not(.reqd)::after {
+	content: " *";
+	color: var(--red-500);
+}
+@media (max-width: 576px) {
+	.procurement-form-ui .sales-order-wizard {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.sales-order-wizard-step {
+		grid-column: 1 / -1;
+		grid-row: 1;
+	}
+}
+.procurement-form-ui.sales-order-wizard-active .form-tabs-list,
+.procurement-form-ui.sales-order-wizard-checkpoint .page-actions .primary-action,
+.procurement-form-ui .sales-order-wizard-customer-step > .form-section:not([data-fieldname="customer_section"]),
+.procurement-form-ui .sales-order-wizard-items-step > .form-section:not(
+	[data-fieldname="sec_warehouse"],
+	[data-fieldname="bpaks_section"],
+	[data-fieldname="items_section"],
+	[data-fieldname="section_break_31"]
+) {
+	display: none;
+}
+.sales-order-contact-card .ent-name {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.sales-order-contact-card > dl {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+.sales-order-contact-card dd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+}
+.procurement-form-ui .sales-order-contact-card .procurement-supplier-actions {
+	margin-top: 12px;
+}
+.procurement-form-ui :is(.sales-order-title-field, .sales-order-company-field, .sales-order-draft-tax-id) {
+	display: none;
+}
+.sales-order-title {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+}
+.sales-order-title-edit {
+	flex: none;
+	margin-top: 4px;
+}
+.sales-order-title.is-editing > :is(h2, .sales-order-title-edit) {
+	display: none;
+}
+.sales-order-title-editor:not([hidden]) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+}
+.sales-order-title-editor .form-control {
+	flex: 1 1 12rem;
+	min-width: 0;
+}
+.procurement-form-ui .sales-order-information-card {
+	container-type: inline-size;
+}
+.procurement-form-ui .sales-order-information-card > .section-body {
+	display: grid;
+	grid-template-columns: repeat(var(--sales-order-information-columns, 4), minmax(0, 1fr));
+	gap: 12px 20px;
+	align-items: start;
+	padding: 12px 16px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 10px;
+	background: var(--procurement-tint);
+}
+.sales-order-information-card > .section-body:has([data-fieldname="military_unit"]:not(.hide-control, .sales-order-information-empty)) {
+	--sales-order-information-columns: 5;
+}
+.sales-order-information-card [data-fieldname="customer"] {
+	order: -5;
+}
+.sales-order-information-card [data-fieldname="military_unit"] {
+	order: -4;
+}
+.sales-order-information-card [data-fieldname="order_type"] {
+	order: -3;
+}
+.sales-order-information-card [data-fieldname="transaction_date"] {
+	order: -2;
+}
+.sales-order-information-card [data-fieldname="delivery_date"] {
+	order: -1;
+}
+.sales-order-information-card > .section-body > .form-column,
+.sales-order-information-card > .section-body > .form-column > form {
+	display: contents;
+}
+.procurement-form-ui .sales-order-information-card > .section-body > .form-column > form > .frappe-control {
+	min-width: 0;
+	margin-bottom: 0;
+}
+.procurement-form-ui .sales-order-information-card .sales-order-information-empty {
+	display: none;
+}
+.sales-order-information-footer {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+	align-items: center;
+	gap: 12px 24px;
+	padding-top: 12px;
+	border-top: 1px solid var(--procurement-border);
+}
+.sales-order-information-barcode {
+	justify-self: center;
+	inline-size: min(100%, 36rem);
+}
+.sales-order-information-barcode :is(.sales-order-barcode-mount, .barcode-field-preview) {
+	margin-top: 0 !important;
+}
+.sales-order-information-barcode .barcode-visual {
+	inline-size: 100%;
+	min-inline-size: 0;
+}
+.sales-order-information-barcode .barcode-svg {
+	display: block;
+	inline-size: 100%;
+	height: auto;
+}
+.sales-order-information-references {
+	display: grid;
+	grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+	gap: 16px 18px;
+}
+.sales-order-information-references > .frappe-control {
+	min-width: 0;
+	margin: 0;
+}
+.sales-order-information-references > [data-fieldname="dotchain_no"] {
+	grid-column: 1;
+}
+.sales-order-information-references > [data-fieldname="po_no"] {
+	grid-column: 2;
+}
+.sales-order-information-references > :is(.sales-order-information-company, [data-fieldname="company"]) {
+	grid-column: 1 / -1;
+	justify-self: end;
+}
+.sales-order-information-references .form-group {
+	margin-bottom: 0;
+}
+.procurement-form-ui .sales-order-information-references input.form-control {
+	min-height: 32px;
+	height: 32px;
+}
+.sales-order-information-company:empty {
+	display: none;
+}
+.sales-order-information-company .ent-name {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+@container (max-width: 52rem) {
+	.procurement-form-ui .sales-order-information-card > .section-body {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.sales-order-information-footer {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@container (max-width: 34rem) {
+	.sales-order-information-references {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.sales-order-information-references > [data-fieldname="po_no"] {
+		grid-column: 1;
+	}
+}
+.sales-order-information-card :is(.sales-order-information-readonly, .sales-order-delivery-date) .control-label {
+	margin-bottom: 3px;
+	font-size: 12px;
+}
+.sales-order-information-card .sales-order-information-readonly .control-label.reqd::after {
+	content: none;
+}
+.procurement-form-ui .sales-order-information-card .sales-order-information-readonly .control-value {
+	min-height: 0;
+	padding: 0;
+	background: transparent;
+	color: var(--text-color);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+.procurement-form-ui .sales-order-delivery-date .control-input:not(.hide) {
+	display: inline-flex;
+	max-inline-size: 100%;
+	align-items: center;
+	gap: 6px;
+}
+.procurement-form-ui .sales-order-delivery-date .control-input input.form-control {
+	flex: 0 1 auto;
+	inline-size: 10ch;
+	max-inline-size: 10ch;
+	min-inline-size: 0;
+	height: 22px;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--text-color);
+	font-size: 13px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+@supports (field-sizing: content) {
+	.procurement-form-ui .sales-order-delivery-date .control-input input.form-control {
+		field-sizing: content;
+		inline-size: auto;
+		min-inline-size: 2ch;
+	}
+}
+.procurement-form-ui .sales-order-delivery-picker {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 24px;
+	height: 22px;
+	padding: 0;
+	color: var(--procurement-accent);
+}
+.sales-order-information-readonly[data-fieldtype="Check"] .disp-area {
+	display: none;
+}
+.sales-order-information-readonly[data-fieldtype="Check"] .label-area {
+	display: inline-block;
+	padding: 3px 8px;
+	border-radius: 8px;
+	background: var(--procurement-selected);
+	color: var(--procurement-accent);
+}
 .procurement-form-ui .purchase-invoice-payer-note {
 	margin: 10px 0 0;
 	color: var(--procurement-muted);
@@ -640,11 +984,11 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	color: var(--procurement-muted);
 	font-size: 12px;
 }
-.procurement-form-ui .purchase-invoice-owner {
+.procurement-form-ui :is(.purchase-invoice-owner, .sales-order-author) {
 	align-items: center;
 	gap: 4px 8px;
 }
-.procurement-form-ui .purchase-invoice-owner > span:not(.ent) {
+.procurement-form-ui :is(.purchase-invoice-owner, .sales-order-author) > span:not(.ent) {
 	color: var(--procurement-muted);
 	font-size: 12px;
 }
@@ -1033,6 +1377,266 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	color: var(--procurement-accent);
 	border-color: var(--procurement-accent);
 }
+.procurement-form-ui .procurement-form-header:has(> .sales-order-progress) {
+	flex-wrap: wrap;
+	row-gap: 16px;
+}
+.procurement-form-ui .sales-order-progress {
+	container-type: inline-size;
+	width: 100%;
+}
+.sales-order-progress-metrics {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	gap: 10px 20px;
+}
+@container (max-width: 32rem) {
+	.sales-order-progress-metrics {
+		grid-auto-flow: row;
+	}
+}
+.sales-order-progress-caption {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 2px 8px;
+	color: var(--procurement-muted);
+	font-size: 12px;
+}
+.sales-order-progress strong {
+	color: var(--text-color);
+	font-variant-numeric: tabular-nums;
+}
+:is(.sales-order-progress, .sales-order-bpak-progress) progress {
+	display: block;
+	width: 100%;
+	height: 5px;
+	margin-top: 4px;
+	overflow: hidden;
+	appearance: none;
+	border: 0;
+	border-radius: 100px;
+	background: var(--procurement-selected);
+}
+:is(.sales-order-progress, .sales-order-bpak-progress) progress::-webkit-progress-bar {
+	background: var(--procurement-selected);
+}
+:is(.sales-order-progress, .sales-order-bpak-progress) progress::-webkit-progress-value {
+	border-radius: inherit;
+	background: var(--procurement-accent);
+}
+:is(.sales-order-progress, .sales-order-bpak-progress) progress::-moz-progress-bar {
+	border-radius: inherit;
+	background: var(--procurement-accent);
+}
+.procurement-form-ui .sales-order-packing {
+	min-width: 0;
+	width: 100%;
+	margin-bottom: 12px;
+	scroll-margin-top: 70px;
+}
+.procurement-form-ui .sales-order-packing-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-bottom: 12px;
+}
+.procurement-form-ui .sales-order-packing-search {
+	flex: 1 1 235px;
+	min-width: 0;
+}
+.procurement-form-ui .sales-order-packing-status {
+	flex: 0 1 auto;
+	max-width: 100%;
+}
+.procurement-form-ui .sales-order-packing-toolbar :is(.sales-order-packing-search, .sales-order-packing-status) {
+	position: relative;
+}
+.procurement-form-ui .sales-order-packing-toolbar :is(input, select) {
+	width: 100%;
+	height: 36px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 9px;
+	background: var(--procurement-tint);
+	color: var(--text-color);
+	font: inherit;
+}
+.procurement-form-ui .sales-order-packing-toolbar :is(input, select):focus-visible {
+	outline: 2px solid var(--procurement-focus);
+	outline-offset: 1px;
+}
+.procurement-form-ui .sales-order-packing-search input {
+	padding-inline: 34px 10px;
+}
+.procurement-form-ui .sales-order-packing-search input::placeholder {
+	color: var(--procurement-muted);
+	opacity: 1;
+}
+.procurement-form-ui .sales-order-packing-status select {
+	appearance: none;
+	padding-inline: 12px 32px;
+}
+.procurement-form-ui .sales-order-packing-status option {
+	background: var(--card-bg);
+	color: var(--text-color);
+}
+.procurement-form-ui .sales-order-packing-toolbar :is(.sales-order-packing-search, .sales-order-packing-status) > svg {
+	position: absolute;
+	inset-block-start: 50%;
+	width: 16px;
+	height: 16px;
+	transform: translateY(-50%);
+	--icon-stroke: var(--procurement-muted);
+	pointer-events: none;
+}
+.procurement-form-ui .sales-order-packing-search > svg {
+	inset-inline-start: 10px;
+}
+.procurement-form-ui .sales-order-packing-status > svg {
+	inset-inline-end: 10px;
+}
+.procurement-form-ui .sales-order-packing-modes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	padding: 3px;
+	border-radius: var(--border-radius-md);
+	background: var(--procurement-tint);
+}
+.procurement-form-ui .sales-order-packing-modes button[aria-pressed="true"],
+.procurement-form-ui .sales-order-packing-shortcut {
+	background: var(--procurement-selected);
+	color: var(--procurement-accent);
+	font-weight: 600;
+}
+.procurement-form-ui .sales-order-packing-shortcut {
+	margin-bottom: 12px;
+}
+.procurement-form-ui .sales-order-packing-output {
+	overflow-x: auto;
+	border: 1px solid var(--procurement-border);
+	border-radius: var(--border-radius-md);
+}
+.procurement-form-ui .sales-order-packing-output:not(:has(table)) {
+	padding: 14px;
+	color: var(--text-muted);
+}
+.procurement-form-ui .sales-order-packing-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+.procurement-form-ui .sales-order-packing-table :is(th, td) {
+	padding: 8px 12px;
+	text-align: start;
+	vertical-align: top;
+	border-bottom: 1px solid var(--procurement-border);
+}
+.procurement-form-ui .sales-order-packing-table th {
+	background: var(--procurement-tint);
+	color: var(--text-color);
+	font-size: var(--text-sm);
+	font-weight: 600;
+}
+.procurement-form-ui .sales-order-packing-table > tbody > tr:last-child > td {
+	border-bottom: 0;
+}
+.procurement-form-ui .sales-order-packing-table a {
+	color: var(--procurement-accent);
+}
+.procurement-form-ui .sales-order-packing-group {
+	background: var(--procurement-tint);
+}
+.procurement-form-ui .sales-order-bpak-progress {
+	min-width: 64px;
+	max-width: 110px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.procurement-form-ui .sales-order-bpak-serial {
+	margin-inline-start: 18px;
+	color: var(--procurement-muted);
+	font-size: var(--text-sm);
+	overflow-wrap: anywhere;
+}
+.procurement-form-ui .sales-order-packing-children > td {
+	padding-inline-start: 24px;
+}
+.procurement-form-ui .sales-order-packing-children > td > button {
+	margin-top: 8px;
+}
+.procurement-form-ui .sales-order-packing-toggle {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--text-color);
+	text-align: start;
+	font-weight: 600;
+}
+.procurement-form-ui .sales-order-packing-toggle::before {
+	content: "";
+	flex: none;
+	width: 6px;
+	height: 6px;
+	margin-inline: 2px;
+	border-inline-end: 1.5px solid currentColor;
+	border-block-end: 1.5px solid currentColor;
+	transform: rotate(-45deg);
+}
+.procurement-form-ui .sales-order-packing-toggle[aria-expanded="true"]::before {
+	transform: translateY(-2px) rotate(45deg);
+}
+.procurement-form-ui .sales-order-packing-items {
+	border: 1px solid var(--procurement-border);
+	border-radius: var(--border-radius-md);
+	background: var(--card-bg);
+	overflow: hidden;
+}
+.procurement-form-ui .sales-order-packing-items :is(strong, span) {
+	display: block;
+}
+.procurement-form-ui .sales-order-packing-items td:first-child {
+	width: 44%;
+}
+.procurement-form-ui .sales-order-packing-items ul {
+	display: grid;
+	gap: 3px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.procurement-form-ui .sales-order-packing-items li {
+	color: var(--text-color);
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+.procurement-form-ui .sales-order-packing-pages:not([hidden]) {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 6px;
+	margin-top: 10px;
+}
+.procurement-form-ui .sales-order-packing-management {
+	padding: 12px 16px;
+	border: 1px solid var(--procurement-border);
+	border-radius: var(--border-radius-md);
+	background: var(--card-bg);
+}
+.procurement-form-ui .sales-order-packing-management .form-section {
+	padding: 14px 0 0;
+}
+.procurement-form-ui .sales-order-packing-management [data-fieldname="attachment_tree_html"] > .attachment-tree,
+.procurement-form-ui .sales-order-packing-management.has-packing-overview [data-fieldname="bpak_progress_html"] {
+	display: none;
+}
 .procurement-links-empty {
 	display: none;
 }
@@ -1220,7 +1824,7 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	background: var(--procurement-tint);
 }
 .procurement-consolidated-form .form-section[data-fieldname="totals_section"],
-.procurement-form-ui .form-section.purchase-invoice-totals-card {
+.procurement-form-ui .form-section:is(.purchase-invoice-totals-card, .sales-order-totals-card) {
 	padding-bottom: 18px;
 }
 .procurement-consolidated-form .form-section[data-fieldname="totals_section"] > .section-head,
@@ -1228,7 +1832,7 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	padding-bottom: 12px;
 }
 .procurement-consolidated-form .form-section[data-fieldname="totals_section"] > .section-body,
-.procurement-form-ui .form-section.purchase-invoice-totals-card > .section-body {
+.procurement-form-ui .form-section:is(.purchase-invoice-totals-card, .sales-order-totals-card) > .section-body {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 12px 20px;
@@ -1236,20 +1840,20 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	border-radius: 10px;
 	background: var(--procurement-tint);
 }
-.procurement-form-ui .form-section.purchase-invoice-totals-card > .section-body {
+.procurement-form-ui .form-section:is(.purchase-invoice-totals-card, .sales-order-totals-card) > .section-body {
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 	border: 1px solid var(--procurement-border);
 }
-:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui .purchase-invoice-totals-card)
+:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card))
 	.form-column,
-:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui .purchase-invoice-totals-card)
+:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card))
 	.form-column > form {
 	display: contents;
 }
 .procurement-consolidated-form [data-fieldname="totals_section"] .form-column > form > .frappe-control,
 .procurement-consolidated-form [data-fieldname="totals_section"] .form-group,
-.procurement-form-ui .purchase-invoice-totals-card > .section-body .form-column > form > .frappe-control,
-.procurement-form-ui .purchase-invoice-totals-card .form-group {
+.procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card) > .section-body .form-column > form > .frappe-control,
+.procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card) .form-group {
 	margin: 0;
 	min-width: 0;
 }
@@ -1257,16 +1861,16 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	[data-fieldname="totals_section"]
 	:is([data-fieldname="total_qty"], [data-fieldname="grand_total"]),
 .procurement-form-ui
-	.purchase-invoice-totals-card
+	:is(.purchase-invoice-totals-card, .sales-order-totals-card)
 	:is([data-fieldname="total_qty"], [data-fieldname="total"], [data-fieldname="net_total"]) {
 	order: -1;
 }
-:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui .purchase-invoice-totals-card)
+:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card))
 	.control-label {
 	margin-bottom: 3px;
 	font-size: 12px;
 }
-:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui .purchase-invoice-totals-card)
+:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card))
 	.control-value.like-disabled-input {
 	min-height: 0;
 	padding: 0;
@@ -1279,10 +1883,20 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 }
 .procurement-consolidated-form [data-fieldname="totals_section"] [data-fieldname="grand_total"] .control-value,
 .procurement-form-ui
-	.purchase-invoice-totals-card
+	:is(.purchase-invoice-totals-card, .sales-order-totals-card)
 	:is([data-fieldname="total"], [data-fieldname="grand_total"], [data-fieldname="base_grand_total"])
 	.control-value {
 	color: var(--procurement-accent);
+}
+.procurement-form-ui .sales-order-totals-card :is([data-fieldname="in_words"], [data-fieldname="base_in_words"], [data-fieldtype="Check"]) {
+	grid-column: 1 / -1;
+	order: 1;
+}
+.procurement-form-ui .sales-order-totals-card :is([data-fieldname="in_words"], [data-fieldname="base_in_words"]) .control-value {
+	font-weight: 400;
+}
+.procurement-form-ui .sales-order-totals-card :is([data-fieldname="grand_total"], [data-fieldname="base_grand_total"]) .control-value {
+	font-size: 20px;
 }
 .supplier-vat-totals {
 	margin: 8px 0;
@@ -1426,6 +2040,12 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	--table-border-color: var(--procurement-border);
 	background: var(--card-bg);
 	border-radius: 12px;
+}
+:is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal)
+	.form-grid
+	.grid-heading-row
+	> .grid-row:first-child {
+	background: var(--procurement-tint);
 }
 :is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal)
 	.form-grid

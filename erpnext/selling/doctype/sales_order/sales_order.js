@@ -2302,11 +2302,14 @@ erpnext.selling.render_attachment_progress = function (frm) {
 	if (frm.is_new()) return;
 	let wrapper = frm.fields_dict.attachment_tree_html && frm.fields_dict.attachment_tree_html.$wrapper;
 	if (!wrapper) return;
+	const doc = frm.doc;
 	frappe.call({
 		method: "erpnext.selling.doctype.sales_order.progress.get_attachment_progress",
-		args: { sales_order: frm.doc.name },
+		args: { sales_order: doc.name },
 		callback: function (r) {
+			if (frm.doc !== doc) return;
 			let data = r.message || {};
+			erpnext.sales_order_form?.update_attachment_progress(frm, data);
 			if (!data.rows) return;
 
 			if (data.total_planned || data.total_attached) {
@@ -2380,6 +2383,9 @@ erpnext.selling.render_attachment_progress = function (frm) {
 			});
 			html += `</tbody></table></div>`;
 			wrapper.append(html);
+		},
+		error: function () {
+			if (frm.doc === doc) erpnext.sales_order_form?.update_attachment_progress(frm, {});
 		},
 	});
 };
