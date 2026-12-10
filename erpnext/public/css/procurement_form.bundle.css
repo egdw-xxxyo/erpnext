@@ -1,3 +1,11 @@
+.frappe-control[data-fieldname="custom_order_justification"] textarea.form-control {
+	height: calc(2lh + 16px) !important;
+	min-height: calc(2lh + 16px);
+}
+.order-justification-author {
+	margin-top: 6px;
+}
+
 :is(.procurement-form-ui, .procurement-dialog-theme, .procurement-assistant-toggle, .procurement-assistant-controls) {
 	--procurement-accent: #5557aa;
 	--procurement-focus: #6366a8;

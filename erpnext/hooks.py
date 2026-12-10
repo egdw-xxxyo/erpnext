@@ -82,10 +82,12 @@ doctype_js = {
 	"Supplier": "public/js/custom/supplier_paid_vat.js",
 	"Purchase Order": "public/js/procurement_receipt_linking.js",
 	"Material Request": [
+		"public/js/custom/order_justification.js",
 		"public/js/custom/procurement_assistant.js",
 		"public/js/custom/procurement_form.js",
 	],
 	"Consolidated Purchase Order": [
+		"public/js/custom/order_justification.js",
 		"public/js/procurement_links.js",
 		"public/js/custom/procurement_supplier_item_matching.js",
 		"public/js/custom/procurement_vat.js",
@@ -127,6 +129,7 @@ doctype_js = {
 	],
 	"Purchase Receipt": ["public/js/responsible_employee.js", "public/js/custom/serial_duplicates.js"],
 	"Purchase Invoice": [
+		"public/js/custom/order_justification.js",
 		"public/js/custom/supplier_vat_display.js",
 		"public/js/responsible_employee.js",
 		"public/js/procurement_supplier_invoice_files.js",
@@ -136,6 +139,7 @@ doctype_js = {
 		"public/js/custom/procurement_form.js",
 	],
 	"Payment Request": [
+		"public/js/custom/order_justification.js",
 		"public/js/custom/supplier_vat_display.js",
 		"public/js/procurement_supplier_invoice_files.js",
 		"public/js/invoice_payment_route.js",
@@ -857,6 +861,7 @@ doc_events = {
 			"erpnext.regional.united_arab_emirates.utils.update_grand_total_for_rcm",
 			"erpnext.regional.united_arab_emirates.utils.validate_returns",
 			"erpnext.buying.procurement_automation.set_purchase_invoice_external_payment_details",
+			"erpnext.buying.order_justification.validate",
 		],
 		"after_insert": "erpnext.projects.task_activity.log_linked_document_creation",
 		"on_submit": [
@@ -877,6 +882,7 @@ doc_events = {
 			"erpnext.accounts.payment_workflow_reason.validate_required_reason",
 			"erpnext.projects.task_payments.set_payment_request_task",
 			"erpnext.projects.task_payments.validate_payment_request_short_description",
+			"erpnext.buying.order_justification.validate",
 		],
 		"on_change": [
 			"erpnext.accounts.payment_workflow_automation.sync_payment_request_assignment",
@@ -891,7 +897,10 @@ doc_events = {
 			"erpnext.projects.task_activity.log_linked_document_creation",
 			"erpnext.buying.procurement_automation.sync_procurement_document_participants",
 		],
-		"validate": "erpnext.buying.procurement_automation.validate_material_request_purchase_receipts",
+		"validate": [
+			"erpnext.buying.procurement_automation.validate_material_request_purchase_receipts",
+			"erpnext.buying.order_justification.validate",
+		],
 		"on_submit": [
 			"erpnext.buying.procurement_automation.on_material_request_submit",
 			"erpnext.buying.procurement_automation.sync_procurement_stage_assignment",
@@ -919,6 +928,7 @@ doc_events = {
 		"validate": [
 			"erpnext.buying.procurement_workflow_reason.validate_required_reason",
 			"erpnext.buying.procurement_final_approval.capture_final_approvers",
+			"erpnext.buying.order_justification.validate",
 		],
 		# Manage buyer ToDos and send approval-stage alerts without assigning
 		# ToDos to the department head or the configured CEO approvers.

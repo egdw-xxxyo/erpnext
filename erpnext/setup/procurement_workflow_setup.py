@@ -561,9 +561,20 @@ function render_consolidated_purchase_orders(frm) {
 def after_migrate():
 	sync_procurement_custom_fields()
 	from erpnext.buying.procurement_document_details import backfill_order_details
-	from erpnext.patches.setup_custom_fields import setup_procurement_document_details
+	from erpnext.patches.setup_custom_fields import (
+		setup_invoice_payment_routes,
+		setup_procurement_document_details,
+	)
 
 	setup_procurement_document_details()
+	if any(
+		not frappe.get_meta(doctype).has_field("custom_payment_route_snapshot")
+		for doctype in ("Purchase Invoice", "Payment Request")
+	):
+		setup_invoice_payment_routes()
+	from erpnext.buying.order_justification import setup as setup_order_justification
+
+	setup_order_justification()
 
 	from erpnext.buying.doctype.consolidated_purchase_order.consolidated_purchase_order import (
 		sync_all_consolidated_purchase_order_progress,
@@ -730,6 +741,8 @@ def _sync_list_fields():
 	_ensure_property_setter("workflow_state", "label", "Approval Stage", "Data")
 	_ensure_property_setter("workflow_state", "in_list_view", "1", "Check")
 	_ensure_property_setter("company", "in_list_view", "0", "Check")
+	_ensure_property_setter("request_initiator_user", "in_list_view", "1", "Check")
+	_ensure_property_setter("request_initiator_user", "label", "Initiator", "Data")
 	_ensure_property_setter("procurement_completion_status", "label", "Status", "Data")
 	_ensure_property_setter("procurement_completion_status", "in_list_view", "1", "Check")
 	_sync_consolidated_purchase_order_list_view()
@@ -739,6 +752,7 @@ def _sync_consolidated_purchase_order_list_view():
 	fields = [
 		{"fieldname": "name", "label": "ID"},
 		{"fieldname": "workflow_state", "label": "Approval Stage"},
+		{"fieldname": "request_initiator_user", "label": "Initiator"},
 		{"fieldname": "procurement_completion_status", "label": "Status"},
 		{"fieldname": "transaction_date", "label": "Date"},
 		{"fieldname": "payment_receipts_progress", "label": "Payment"},
@@ -753,7 +767,7 @@ def _sync_consolidated_purchase_order_list_view():
 		doc.name = "Consolidated Purchase Order"
 
 	doc.fields = json.dumps(fields)
-	doc.total_fields = "8"
+	doc.total_fields = "9"
 	_save(doc)
 
 

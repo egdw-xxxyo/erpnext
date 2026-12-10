@@ -1077,6 +1077,7 @@ def _current_actor():
 
 
 def _make_consolidated_order(mapped_order, source_name):
+	from erpnext.buying.order_justification import prefill
 	from erpnext.buying.procurement_order_reuse import limit_mapped_request_items
 
 	limit_mapped_request_items(mapped_order, source_name)
@@ -1142,7 +1143,7 @@ def _make_consolidated_order(mapped_order, source_name):
 				},
 			)
 
-	return consolidated
+	return prefill(consolidated)
 
 
 def _get_consolidated_item_rate(mapped_item, source_item, source_request, supplier=None):

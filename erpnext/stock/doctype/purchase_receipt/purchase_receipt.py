@@ -1580,6 +1580,8 @@ def get_item_wise_returned_qty(pr_doc):
 
 @frappe.whitelist()
 def make_purchase_invoice(source_name, target_doc=None, args=None):
+	from erpnext.buying.order_justification import prefill
+
 	if args is None:
 		args = {}
 	if isinstance(args, str):
@@ -1691,7 +1693,7 @@ def make_purchase_invoice(source_name, target_doc=None, args=None):
 		set_missing_values,
 	)
 
-	return doclist
+	return prefill(doclist)
 
 
 def get_invoiced_qty_map(purchase_receipt):
