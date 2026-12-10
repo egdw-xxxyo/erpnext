@@ -9,13 +9,22 @@
 	const payment_request = "Payment Request";
 	const payment_entry = "Payment Entry";
 	const purchase_invoice = "Purchase Invoice";
-	const doctypes = [consolidated, material_request, payment_request, payment_entry, purchase_invoice];
+	const recurring_purchase = "Recurring Purchase";
+	const doctypes = [
+		consolidated,
+		material_request,
+		payment_request,
+		payment_entry,
+		purchase_invoice,
+		recurring_purchase,
+	];
 	const new_titles = {
 		[consolidated]: "New Consolidated Purchase Order",
 		[material_request]: "New Material Request",
 		[payment_request]: "New Payment Request",
 		[payment_entry]: "New Payment Entry",
 		[purchase_invoice]: "New Incoming Invoice",
+		[recurring_purchase]: "New Recurring Purchase",
 	};
 
 	function is_standard(doctype) {
@@ -123,7 +132,7 @@
 		const is_new = frm.is_new();
 		const kind = __(frm.doctype);
 		const title = is_new
-			? __(new_titles[frm.doctype])
+			? (frm.doctype === recurring_purchase && frm.doc.title) || __(new_titles[frm.doctype])
 			: (!is_consolidated && frm.doc.title) || frm.doc.name;
 		header
 			.find(".procurement-form-context")
@@ -139,6 +148,67 @@
 			.find(".procurement-form-status")
 			.attr("class", `procurement-form-status indicator-pill no-indicator-dot ${color || ""}`)
 			.text(label || "");
+	}
+
+	function add_recurring_title_editor(frm) {
+		const field = frm.get_field("title");
+		if (field.get_status() !== "Write" || Number(field.df.mask)) return;
+
+		const heading = frm.body.children(".procurement-form-header").find(".procurement-form-heading");
+		const title = heading.children("h2");
+		const row = $('<div class="rp-title-row">').insertBefore(title).append(title);
+		const label = __("Edit Title");
+		const edit = $('<button type="button" class="btn btn-xs btn-default">')
+			.attr({ title: label, "aria-label": label, "aria-expanded": "false" })
+			.html(frappe.utils.icon("edit", "sm"))
+			.appendTo(row);
+		const editor = $('<form class="rp-title-editor" hidden>').appendTo(heading);
+		const input = $('<input type="text" class="form-control" required>')
+			.attr({ "aria-label": __("Title"), maxlength: field.df.length || 140 })
+			.appendTo(editor);
+		const confirm = $('<button type="submit" class="btn btn-xs btn-primary">')
+			.text(__("Apply"))
+			.appendTo(editor);
+		const cancel = $('<button type="button" class="btn btn-xs btn-default">')
+			.text(__("Cancel"))
+			.appendTo(editor);
+		const doc = frm.doc;
+		const toggle = (editing) => {
+			editor.prop("hidden", !editing);
+			edit.attr("aria-expanded", String(editing));
+			if (editing) {
+				input
+					.val(doc.title || "")
+					.trigger("focus")
+					.trigger("select");
+			} else {
+				edit.trigger("focus");
+			}
+		};
+		edit.on("click", () => toggle(editor.prop("hidden")));
+		cancel.on("click", () => toggle(false));
+		editor.on("keydown", (event) => {
+			if (event.key === "Escape") {
+				event.stopPropagation();
+				toggle(false);
+			}
+		});
+		editor.on("submit", async (event) => {
+			event.preventDefault();
+			if (frm.doc !== doc || field.get_status() !== "Write" || confirm.prop("disabled")) return;
+			const value = input.val().trim();
+			if (!value) {
+				input.val("")[0].reportValidity();
+				return;
+			}
+			confirm.prop("disabled", true);
+			try {
+				await frm.set_value("title", value);
+				if (editor[0].isConnected) toggle(false);
+			} finally {
+				confirm.prop("disabled", false);
+			}
+		});
 	}
 
 	function update_request_owner(frm) {
@@ -159,10 +229,12 @@
 		wrapper.toggleClass(scope, enabled).off("dirty.procurement-form");
 		wrapper.toggleClass("procurement-consolidated-form", enabled && is_consolidated);
 		wrapper.toggleClass("procurement-purchase-invoice-form", enabled && frm.doctype === purchase_invoice);
+		wrapper.toggleClass("procurement-recurring-purchase-form", frm.doctype === recurring_purchase);
 		update_dialog_theme();
 		if (is_consolidated) frm.trigger("render_supplier_invoice_actions");
 		frm.body.find(".procurement-section-caption").remove();
 		frm.body.children(".procurement-form-header").remove();
+		if (frm.doctype === recurring_purchase) frm.trigger("render_recurring_purchase_view");
 		if (!enabled) {
 			if (is_consolidated) frm.trigger("render_procurement_users");
 			form_view?.apply(frm, false);
@@ -183,6 +255,7 @@
 		}
 		wrapper.on("dirty.procurement-form", () => update_header(frm));
 		update_header(frm);
+		if (frm.doctype === recurring_purchase) add_recurring_title_editor(frm);
 		if (is_consolidated) frm.trigger("render_procurement_users");
 		else if (frm.doctype !== payment_request && frm.doctype !== purchase_invoice)
 			update_request_owner(frm);

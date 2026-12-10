@@ -1711,15 +1711,15 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 .procurement-dialog-theme .supplier-pdf-prefill-dialog .form-grid .grid-body {
 	background: var(--card-bg);
 }
-.procurement-form-ui :is(.cpo-route-card, .payment-route-card) {
+.procurement-form-ui :is(.cpo-route-card, .payment-route-card, .rp-route-card) {
 	margin: 0;
 	padding: 0;
 	border: 0;
 }
-.procurement-form-ui :is(.cpo-route-scroll, .payment-route-scroll) {
+.procurement-form-ui :is(.cpo-route-scroll, .payment-route-scroll, .rp-route-scroll) {
 	overflow-x: auto;
 }
-.procurement-form-ui :is(.cpo-route, .payment-route) {
+.procurement-form-ui :is(.cpo-route, .payment-route, .rp-route) {
 	--procurement-route-icon-size: 34px;
 	grid-template-rows: repeat(3, auto);
 	gap: 8px 10px;
@@ -1728,17 +1728,17 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 .procurement-form-ui .cpo-route {
 	grid-template-columns: repeat(6, minmax(136px, 1fr));
 }
-.procurement-form-ui .payment-route {
+.procurement-form-ui :is(.payment-route, .rp-route) {
 	grid-auto-flow: column;
 	grid-template-columns: none;
 	grid-auto-columns: minmax(136px, 1fr);
 }
-.procurement-form-ui :is(.cpo-route-segment, .payment-route-segment) {
+.procurement-form-ui :is(.cpo-route-segment, .payment-route-segment, .rp-route-segment) {
 	display: grid;
 	grid-row: 1 / -1;
 	grid-template-rows: subgrid;
 }
-.procurement-form-ui :is(.cpo-route-step, .payment-route-step) {
+.procurement-form-ui :is(.cpo-route-step, .payment-route-step, .rp-route-step) {
 	display: grid;
 	grid-row: 1 / -1;
 	grid-template-rows: subgrid;
@@ -1754,24 +1754,24 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	border-radius: 10px;
 	background: var(--procurement-tint);
 }
-.procurement-form-ui :is(.cpo-route-step, .payment-route-step).is-current {
+.procurement-form-ui :is(.cpo-route-step, .payment-route-step, .rp-route-step).is-current {
 	background: var(--procurement-selected);
 }
-.procurement-form-ui :is(.cpo-route-copy, .payment-route-copy) {
+.procurement-form-ui :is(.cpo-route-copy, .payment-route-copy, .rp-route-copy) {
 	display: contents;
 }
-.procurement-form-ui :is(.cpo-route-icon, .payment-route-icon) {
+.procurement-form-ui :is(.cpo-route-icon, .payment-route-icon, .rp-route-icon) {
 	grid-area: icon;
 	box-sizing: border-box;
 	inline-size: var(--procurement-route-icon-size);
 	block-size: var(--procurement-route-icon-size);
 }
-.procurement-form-ui .payment-route-icon > svg {
+.procurement-form-ui :is(.payment-route-icon, .rp-route-icon) > svg {
 	flex: none;
 	inline-size: 16px;
 	block-size: 16px;
 }
-.procurement-form-ui :is(.cpo-route-actor, .payment-route-actor) {
+.procurement-form-ui :is(.cpo-route-actor, .payment-route-actor, .rp-route-actor) {
 	grid-area: actor;
 	display: grid;
 	align-self: stretch;
@@ -1782,15 +1782,15 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	color: var(--procurement-muted);
 	text-align: end;
 }
-.procurement-form-ui :is(.cpo-route-actor:empty, .payment-route-actor:empty, .payment-route-invoice-author) {
+.procurement-form-ui :is(.cpo-route-actor:empty, .payment-route-actor:empty, .rp-route-actor:empty, .payment-route-invoice-author) {
 	visibility: hidden;
 }
-.procurement-form-ui :is(.cpo-route-title, .payment-route-title) {
+.procurement-form-ui :is(.cpo-route-title, .payment-route-title, .rp-route-title) {
 	grid-area: title;
 	padding-top: 4px;
 	text-wrap: balance;
 }
-.procurement-form-ui :is(.cpo-route-role, .payment-route-role) {
+.procurement-form-ui :is(.cpo-route-role, .payment-route-role, .rp-route-role) {
 	grid-area: role;
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
@@ -1800,9 +1800,156 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	margin-top: 0;
 }
 .procurement-form-ui
-	:is(.cpo-route-title, .cpo-route-role, .cpo-route-actor, .payment-route-title, .payment-route-role, .payment-route-actor) {
+	:is(.cpo-route-title, .cpo-route-role, .cpo-route-actor, .payment-route-title, .payment-route-role, .payment-route-actor, .rp-route-title, .rp-route-role, .rp-route-actor) {
 	white-space: normal;
 	overflow-wrap: anywhere;
+}
+.procurement-recurring-purchase-form:not(.procurement-form-ui) .form-layout .form-tabs-list {
+	display: none;
+}
+.procurement-recurring-purchase-form:not(.procurement-form-ui)
+	.form-tab-content
+	> :is(#recurring-purchase-recurring_purchase_details_tab, #recurring-purchase-recurring_purchase_invoices_tab):not(.hide) {
+	display: block;
+	opacity: 1;
+}
+.procurement-recurring-purchase-form.procurement-form-ui .rp-card-field {
+	display: none;
+}
+.procurement-recurring-purchase-form .rp-title-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.procurement-recurring-purchase-form .rp-title-row .btn {
+	flex: none;
+	color: var(--procurement-muted);
+}
+.procurement-recurring-purchase-form .rp-title-editor:not([hidden]) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 10px;
+}
+.procurement-recurring-purchase-form .rp-title-editor .form-control {
+	flex: 0 1 360px;
+	min-width: 0;
+	background: var(--procurement-input);
+}
+.procurement-recurring-purchase-form.procurement-form-ui
+	.form-column > form:has(> [data-fieldname="approval_route_html"]) {
+	display: flex;
+	flex-direction: column;
+}
+.procurement-recurring-purchase-form.procurement-form-ui [data-fieldname="approval_route_html"] {
+	order: -1;
+}
+.procurement-recurring-purchase-form.procurement-form-ui .rp-route-head {
+	margin-bottom: 14px;
+}
+.procurement-recurring-purchase-form.procurement-form-ui
+	:is(.rp-route-scroll, .form-section[data-fieldname="details_section"]) {
+	container: recurring-purchase / inline-size;
+}
+.procurement-recurring-purchase-form.procurement-form-ui [data-fieldname="invoices_section"] > .section-head {
+	display: none;
+}
+.procurement-recurring-purchase-form.procurement-form-ui .form-section[data-fieldname="details_section"] > .section-body {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-areas:
+		"supplier company currency"
+		"valid-from valid-until contract";
+}
+.procurement-recurring-purchase-form.procurement-form-ui .form-section[data-fieldname="details_section"] > .section-body:has(> .rp-details-card) {
+	grid-template-areas: none;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+.procurement-recurring-purchase-form.procurement-form-ui .section-body:has(> .rp-details-card) .frappe-control {
+	grid-area: auto;
+}
+.procurement-recurring-purchase-form.procurement-form-ui [data-fieldname="supplier"] {
+	grid-area: supplier;
+}
+.procurement-recurring-purchase-form.procurement-form-ui [data-fieldname="valid_from"] {
+	grid-area: valid-from;
+}
+.procurement-recurring-purchase-form.procurement-form-ui [data-fieldname="valid_until"] {
+	grid-area: valid-until;
+}
+.procurement-recurring-purchase-form.procurement-form-ui [data-fieldname="contract_file"] {
+	grid-area: contract;
+}
+.procurement-recurring-purchase-form.procurement-form-ui :is(.rp-details-card, .rp-details-card ~ .form-column [data-fieldname="contract_file"]) {
+	grid-column: 1 / -1;
+}
+.procurement-recurring-purchase-form.procurement-form-ui .rp-party-cards {
+	display: grid;
+	grid-column: 1 / -1;
+	gap: 12px;
+}
+.procurement-recurring-purchase-form .rp-party-cards .procurement-created-card-heading {
+	align-items: center;
+}
+.procurement-recurring-purchase-form .rp-party-cards .procurement-supplier-heading {
+	grid-template-columns: minmax(0, 1fr);
+}
+.procurement-recurring-purchase-form.procurement-form-ui .rp-details-card dl {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+}
+.procurement-recurring-purchase-form.procurement-form-ui :is(.rp-details-card, .rp-totals-card) dl {
+	margin-top: 0;
+	padding-top: 0;
+	border-top: 0;
+}
+.procurement-recurring-purchase-form.procurement-form-ui .rp-totals-card dd {
+	font-size: 16px;
+	font-weight: 600;
+}
+.procurement-recurring-purchase-form.procurement-form-ui .rp-totals-card p {
+	margin: 8px 0 0;
+	font-size: 12px;
+}
+.procurement-recurring-purchase-form.procurement-form-ui .rp-invoice-cards dl {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.procurement-recurring-purchase-form.procurement-form-ui .rp-invoice-cards h5 a {
+	color: var(--procurement-accent);
+}
+@container recurring-purchase (max-width: 580px) {
+	.procurement-form-ui .rp-route {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-rows: none;
+	}
+	.procurement-form-ui .rp-route-segment {
+		grid-row: auto;
+		grid-template-rows: auto;
+	}
+	.procurement-form-ui .rp-route-step {
+		grid-row: auto;
+		grid-template-rows: auto 1fr auto;
+		row-gap: 6px;
+	}
+	.procurement-form-ui .rp-route-role {
+		height: auto;
+	}
+	.procurement-recurring-purchase-form.procurement-form-ui .form-section[data-fieldname="details_section"] > .section-body:not(:has(> .rp-details-card)) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-areas:
+			"supplier company"
+			"valid-from valid-until"
+			"currency contract";
+	}
+}
+@container recurring-purchase (max-width: 330px) {
+	.procurement-form-ui .rp-route {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.procurement-recurring-purchase-form.procurement-form-ui .form-section[data-fieldname="details_section"] > .section-body:not(:has(> .rp-details-card)) {
+		grid-template-areas: "supplier" "company" "currency" "valid-from" "valid-until" "contract";
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 .procurement-supplier-cards,
 .procurement-suppliers-without-contact,

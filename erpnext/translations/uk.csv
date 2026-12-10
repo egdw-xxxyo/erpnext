@@ -16384,6 +16384,11 @@ Serial numbers not in stock,Серійних номерів немає на ск
 "Serial numbers {0} already left stock before this receipt: {1}. Set the posting date of the receipt before {2}","Серійні номери {0} вибули зі складу раніше за цей прихід: {1}. Встановіть дату проведення приходу раніше за {2}"
 Receipt posted after shipment,Прихід проводиться пізніше за відвантаження
 Recurring Purchase,Регулярна закупівля
+New Recurring Purchase,Нова регулярна закупівля
+Edit Title,Редагувати заголовок
+Recurring Purchase Invoices,Рахунки постачальника
+Loading linked invoices…,Завантаження пов’язаних рахунків…
+Could not load linked invoices.,Не вдалося завантажити пов’язані рахунки.
 Recurring Purchase Item,Позиція регулярної закупівлі
 Contract File,Файл договору
 Department approved by,Погодив керівник підрозділу

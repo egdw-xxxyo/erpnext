@@ -92,6 +92,7 @@ doctype_js = {
 		"public/js/custom/procurement_assistant.js",
 		"public/js/custom/procurement_form.js",
 	],
+	"Recurring Purchase": "public/js/custom/procurement_form.js",
 	"Buying Settings": "public/js/procurement_links.js",
 	"Company Access Scope": "public/js/access_control/company_access.js",
 	"User Company Access": "public/js/access_control/company_access.js",

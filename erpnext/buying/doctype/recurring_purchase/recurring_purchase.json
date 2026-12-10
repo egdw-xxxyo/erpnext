@@ -4,6 +4,7 @@
   "module": "Buying",
   "engine": "InnoDB",
   "field_order": [
+    "recurring_purchase_details_tab",
     "title",
     "approval_route_html",
     "details_section",
@@ -26,6 +27,7 @@
     "supplier_is_vat_payer",
     "vat_totals_html",
     "notes",
+    "recurring_purchase_invoices_tab",
     "invoices_section",
     "invoices_html",
     "workflow_state",
@@ -40,6 +42,11 @@
     "amended_from"
   ],
   "fields": [
+    {
+      "fieldname": "recurring_purchase_details_tab",
+      "fieldtype": "Tab Break",
+      "label": "Details"
+    },
     {
       "fieldname": "title",
       "fieldtype": "Data",
@@ -154,6 +161,11 @@
       "fieldname": "notes",
       "fieldtype": "Small Text",
       "label": "Notes"
+    },
+    {
+      "fieldname": "recurring_purchase_invoices_tab",
+      "fieldtype": "Tab Break",
+      "label": "Recurring Purchase Invoices"
     },
     {
       "fieldname": "invoices_section",
