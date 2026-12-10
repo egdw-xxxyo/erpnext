@@ -569,7 +569,6 @@ def after_migrate():
 		sync_all_consolidated_purchase_order_progress,
 	)
 	from erpnext.buying.procurement_automation import (
-		apply_rules_to_existing_procurement_documents,
 		sync_all_current_assignee_names,
 		sync_all_procurement_participants,
 		sync_existing_purchase_invoice_external_payment_details,
@@ -584,7 +583,7 @@ def after_migrate():
 	sync_procurement_workflow()
 	_sync_consolidated_procurement_users()
 	backfill_order_details()
-	apply_rules_to_existing_procurement_documents()
+	# Refresh assignment display data without replaying live assignment rules for old documents.
 	sync_all_current_assignee_names()
 	sync_existing_approval_thresholds()
 	sync_existing_final_approval_documents()

@@ -172,7 +172,7 @@ def _ensure_notification():
 
 def sync_payment_request_assignment(doc, method=None):
 	"""Assign the active payment stage and quietly close the previous stage's ToDo."""
-	if doc.doctype != PAYMENT_REQUEST_DOCTYPE:
+	if frappe.flags.in_migrate or doc.doctype != PAYMENT_REQUEST_DOCTYPE:
 		return
 
 	assignment_rules = _get_assignment_rules()

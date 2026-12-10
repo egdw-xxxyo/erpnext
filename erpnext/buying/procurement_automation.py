@@ -483,7 +483,10 @@ def sync_procurement_document_participants(doc, method=None):
 
 def sync_procurement_stage_assignment(doc, method=None):
 	"""Assign the active procurement stage and quietly close the previous stage's ToDo."""
-	if doc.doctype not in {MATERIAL_REQUEST_DOCTYPE, CONSOLIDATED_PURCHASE_ORDER_DOCTYPE}:
+	if frappe.flags.in_migrate or doc.doctype not in {
+		MATERIAL_REQUEST_DOCTYPE,
+		CONSOLIDATED_PURCHASE_ORDER_DOCTYPE,
+	}:
 		return
 
 	if doc.doctype == MATERIAL_REQUEST_DOCTYPE and _has_fully_reserved_material_request(doc):
@@ -577,6 +580,8 @@ def sync_procurement_stage_assignment(doc, method=None):
 
 def notify_procurement_approval(doc, users, description):
 	"""Notify on entering an approval stage without creating a ToDo."""
+	if frappe.flags.in_migrate:
+		return
 	previous = doc.get_doc_before_save()
 	if previous and previous.workflow_state == doc.workflow_state:
 		return
@@ -692,7 +697,7 @@ def _close_linked_material_request_assignments(doc):
 		)
 
 
-def sync_procurement_completion_status(source_name, receipt_summary=None):
+def sync_procurement_completion_status(source_name, receipt_summary=None, *, notify=True):
 	"""Propagate the current procurement stage to its PO and MR chain."""
 	if not source_name or not frappe.db.exists(CONSOLIDATED_PURCHASE_ORDER_DOCTYPE, source_name):
 		return
@@ -727,10 +732,11 @@ def sync_procurement_completion_status(source_name, receipt_summary=None):
 		source_name,
 		consolidated_status,
 	)
-	if terminal:
-		_notify_procurement_initiators(source_name, "cancelled")
-	elif consolidated_status == PROCUREMENT_COMPLETED:
-		_notify_procurement_initiators(source_name, "completed")
+	if notify and not frappe.flags.in_migrate:
+		if terminal:
+			_notify_procurement_initiators(source_name, "cancelled")
+		elif consolidated_status == PROCUREMENT_COMPLETED:
+			_notify_procurement_initiators(source_name, "completed")
 
 	orders = frappe.get_all(
 		PURCHASE_ORDER_DOCTYPE,
