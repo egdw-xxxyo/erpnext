@@ -1,6 +1,6 @@
 {
  "actions": [],
- "allow_rename": 0,
+ "allow_rename": 1,
  "autoname": "field:prefix",
  "creation": "2026-12-08 12:00:00.000000",
  "custom": 0,

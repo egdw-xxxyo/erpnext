@@ -42,6 +42,19 @@ class ESKDPrefix(Document):
 		self.validate_company_change()
 		self.validate_single_default()
 
+	def before_rename(self, old, new, merge=False):
+		new = (new or "").strip()
+		if merge:
+			frappe.throw(_("Prefixes cannot be merged"))
+		if not PREFIX_RE.match(new):
+			frappe.throw(_("Prefix must be 2 to 6 uppercase Cyrillic letters, without dots or spaces"))
+		if frappe.db.exists("ESKD Designation", {"prefix": old}):
+			frappe.throw(
+				_(
+					"Prefix {0} already has designations — it cannot be renamed, their codes start with it"
+				).format(old)
+			)
+
 	def validate_company_change(self):
 		if self.is_new() or not self.has_value_changed("company"):
 			return
