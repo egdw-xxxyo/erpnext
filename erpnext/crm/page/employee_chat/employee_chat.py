@@ -695,18 +695,21 @@ def create_thread(
 	"""Create (or, for direct threads, reuse) a chat thread. `participant_users` is a JSON
 	list of user emails; the current user is always added.
 
-	For a secret thread the caller also passes `thread_keys` — the thread key already
+	Passing only the current user opens their personal notes. For a secret thread the caller
+	also passes `thread_keys` — the thread key already
 	wrapped for each participant in the creator's browser. Server-side we only file them."""
 	if isinstance(participant_users, str):
 		participant_users = frappe.parse_json(participant_users)
 	is_secret = int(is_secret or 0)
 
 	me = frappe.session.user
-	users = sorted({u for u in (participant_users or []) if u} | {me})
-	if len(users) < 2:
+	requested_users = {u for u in (participant_users or []) if u}
+	users = sorted(requested_users | {me})
+	self_chat = thread_type == "Direct" and not is_secret and requested_users == {me}
+	if len(users) < 2 and not self_chat:
 		frappe.throw(_("Pick at least one other person to chat with"))
 
-	if thread_type == "Direct" and len(users) != 2:
+	if thread_type == "Direct" and len(users) > 2:
 		thread_type = "Group"
 	if thread_type == "Group":
 		# A group always has a name; a client that sent none gets one made of its people.
@@ -729,7 +732,10 @@ def create_thread(
 	doc = frappe.new_doc("Chat Thread")
 	doc.thread_type = thread_type
 	doc.is_secret = is_secret
-	doc.title = title if thread_type == "Group" else None
+	if self_chat:
+		doc.title = _("Personal notes")
+	elif thread_type == "Group":
+		doc.title = title
 	for u in users:
 		_append_participant(doc, u, "Admin" if u == me else "Member")
 	doc.insert(ignore_permissions=True)
