@@ -40,7 +40,9 @@
 		const actions_by_user = new Map();
 		for (const [user, name] of entries) {
 			const row = $('<div class="order-justification-author-row">').appendTo(footer);
-			const identity = $('<span class="text-muted small">').text(`${__("Author")}: `).appendTo(row);
+			const identity = $('<span class="text-muted small">')
+				.text(`${__("Author")}: `)
+				.appendTo(row);
 			$("<a>").attr("href", frappe.utils.get_form_link("User", user)).text(name).appendTo(identity);
 			const actions = $('<div class="order-justification-author-actions">').appendTo(row);
 			actions_by_user.set(user, actions);
