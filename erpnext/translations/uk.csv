@@ -18894,3 +18894,20 @@ Item {0} linked,Номенклатуру {0} прив'язано
 Item {0} already uses {1}. Replace it?,Номенклатура {0} вже має позначення {1}. Замінити?
 Row {0}: item {1} is listed twice,Рядок {0}: номенклатура {1} зустрічається двічі
 My favorite printer,Мій улюблений принтер
+Free Codes,Вільні коди
+Show ESKD Dictionary,Показати ЄСКД довідник
+ESKD Dictionary,Довідник ЄСКД
+ESKD Dictionary Entry,Запис довідника ЄСКД
+Already in classifier,Уже в класифікаторі
+Nothing found,Нічого не знайдено
+Load more,Показати ще
+Copy to a new classifier node,Скопіювати в новий вузол класифікатора
+Next free numbers on this level,Наступні вільні номери на цьому рівні
+No free numbers on this level,На цьому рівні вільних номерів немає
+Open group,Відкрити групу
+Code {0} does not belong to node {1},Код {0} не належить вузлу {1}
+The ESKD dictionary is read-only,Довідник ЄСКД лише для читання
+ESKD dictionary imported: {0} created, {1} updated, {2} skipped,Довідник ЄСКД імпортовано: створено {0}, оновлено {1}, пропущено {2}
+ESKD dictionary import failed, see Error Log,Імпорт довідника ЄСКД не вдався, див. Журнал помилок
+Parent Code,Код батьківського вузла
+Parent code plus one free digit,Код батьківського вузла плюс одна вільна цифра

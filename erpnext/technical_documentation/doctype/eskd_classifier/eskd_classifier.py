@@ -11,7 +11,7 @@ from frappe.utils.nestedset import NestedSet
 DOCTYPE = "ESKD Classifier"
 CODE_RE = re.compile(r"^\d{2,6}$")
 LEVELS = {2: "Class", 3: "Subclass", 4: "Group", 5: "Subgroup", 6: "Kind"}
-MANUAL_TITLE = "Manual Title"
+DIGITS = "0123456789"
 
 
 def level_of(code):
@@ -37,19 +37,16 @@ class ESKDClassifier(NestedSet):
 
 		code: DF.Data
 		company_titles: DF.Table[ESKDClassifierCompanyTitle]
+		free_code: DF.Literal[None]
 		is_active: DF.Check
 		is_group: DF.Check
 		level: DF.Literal["", "Class", "Subclass", "Group", "Subgroup", "Kind"]
 		lft: DF.Int
 		notes: DF.SmallText | None
 		old_parent: DF.Link | None
-		original_title: DF.Data | None
-		original_title_source: DF.Literal["", "Manual Title", "Machine Translation", "Service Title"]
 		parent_eskd_classifier: DF.Link | None
 		rgt: DF.Int
 		title: DF.Data
-		title_ru: DF.Data | None
-		title_source: DF.Literal["", "Manual Title", "Machine Translation", "Service Title"]
 	# end: auto-generated types
 
 	nsm_parent_field = "parent_eskd_classifier"
@@ -59,24 +56,21 @@ class ESKDClassifier(NestedSet):
 		if not CODE_RE.match(self.code):
 			frappe.throw(_("Classifier code must be 2 to 6 digits"))
 
+		if self.parent_eskd_classifier and not self.code.startswith(self.parent_eskd_classifier):
+			frappe.throw(
+				_("Code {0} does not belong to node {1}").format(self.code, self.parent_eskd_classifier)
+			)
 		self.level = level_of(self.code)
 		self.is_group = cint(len(self.code) < 6)
 		self.parent_eskd_classifier = parent_of(self.code)
 		if self.parent_eskd_classifier and not frappe.db.exists(DOCTYPE, self.parent_eskd_classifier):
 			frappe.throw(_("Create node {0} first").format(self.parent_eskd_classifier))
 
-		self.set_title_source()
 		self.validate_company_titles()
 
 	def on_update(self):
 		if cint(self.is_active):
 			activate_ancestors(self.code)
-
-	def set_title_source(self):
-		if self.original_title and self.title == self.original_title:
-			self.title_source = self.original_title_source
-		elif self.is_new() or self.has_value_changed("title"):
-			self.title_source = MANUAL_TITLE
 
 	def validate_company_titles(self):
 		seen = set()
@@ -162,7 +156,6 @@ def classifier_query(doctype, txt, searchfield, start, page_len, filters):
 		.where(
 			classifier.name.like(f"{txt}%")
 			| classifier.title.like(like)
-			| classifier.title_ru.like(like)
 			| classifier.name.isin(matched_by_company)
 		)
 		.orderby(classifier.name)
@@ -172,3 +165,36 @@ def classifier_query(doctype, txt, searchfield, start, page_len, filters):
 	for field, value in (filters or {}).items():
 		query = query.where(classifier[field] == value)
 	return query.run()
+
+
+@frappe.whitelist()
+def get_free_codes(parent=""):
+	"""Codes still free on the level below `parent` (two digits for a top-level class), each with
+	the title the dictionary has for it, so the next number can be picked from what is left."""
+	frappe.has_permission(DOCTYPE, "read", throw=True)
+	if parent and not CODE_RE.match(parent):
+		frappe.throw(_("Classifier code must be 2 to 6 digits"))
+	if parent and len(parent) >= 6:
+		return []
+	taken = set(
+		frappe.get_all(
+			DOCTYPE,
+			filters={"parent_eskd_classifier": parent}
+			if parent
+			else {"parent_eskd_classifier": ("is", "not set")},
+			pluck="name",
+		)
+	)
+	candidates = [f"{parent}{digit}" for digit in DIGITS] if parent else [f"{n:02d}" for n in range(100)]
+	free = [code for code in candidates if code not in taken]
+	titles = dict(
+		frappe.get_all(
+			"ESKD Dictionary Entry",
+			filters={"name": ("in", free)},
+			fields=["name", "title"],
+			as_list=True,
+		)
+		if free
+		else []
+	)
+	return [{"code": code, "title": titles.get(code) or ""} for code in free]

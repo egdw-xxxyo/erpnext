@@ -1,5 +1,6 @@
 const ESKD_CLASSIFIER_MODULE = "erpnext.technical_documentation.doctype.eskd_classifier.eskd_classifier";
 const ESKD_CLASSIFIER = "ESKD Classifier";
+const ESKD_DICTIONARY = "ESKD Dictionary Entry";
 const ESKD_SHOW_INACTIVE_KEY = "eskd_classifier_tree_show_inactive_v2";
 
 frappe.treeview_settings[ESKD_CLASSIFIER] = {
@@ -25,8 +26,10 @@ frappe.treeview_settings[ESKD_CLASSIFIER] = {
 		erpnext.eskd_classifier_tree.setup_search(treeview);
 		erpnext.eskd_classifier_tree.setup_inactive_toggle(treeview);
 
-		if (frappe.user.has_role(["System Manager", "Technical Documentation Manager"])) {
-			treeview.page.add_inner_button(__("Import CSV"), () => erpnext.eskd_classifier_tree.import_csv());
+		if (frappe.model.can_read(ESKD_DICTIONARY)) {
+			treeview.page.add_inner_button(__("Show ESKD Dictionary"), () =>
+				erpnext.eskd_classifier_tree.show_dictionary()
+			);
 		}
 	},
 	post_render(treeview) {
@@ -213,7 +216,8 @@ erpnext.eskd_classifier_tree.node_actions = (node) => {
 	if (node.expandable && frappe.model.can_create(ESKD_CLASSIFIER)) {
 		actions.push({
 			label: __("Add Child"),
-			click: () => frappe.new_doc(ESKD_CLASSIFIER, { code: node.is_root ? "" : node.label }),
+			click: () =>
+				frappe.new_doc(ESKD_CLASSIFIER, { parent_eskd_classifier: node.is_root ? "" : node.label }),
 		});
 	}
 	if (!node.is_root && frappe.model.can_delete(ESKD_CLASSIFIER)) {
@@ -345,12 +349,135 @@ erpnext.eskd_classifier_tree.reveal = async (treeview, code) => {
 	target.$tree_link[0].scrollIntoView({ block: "center" });
 };
 
+erpnext.eskd_classifier_tree.show_dictionary = () => {
+	const esc = frappe.utils.escape_html;
+	const state = { path: [], txt: "", start: 0 };
+	const dialog = new frappe.ui.Dialog({
+		title: __("ESKD Dictionary"),
+		size: "large",
+		fields: [
+			{ fieldname: "txt", fieldtype: "Data", label: __("Search by code or title") },
+			{ fieldname: "crumbs", fieldtype: "HTML" },
+			{ fieldname: "list", fieldtype: "HTML" },
+		],
+	});
+	const $list = dialog.fields_dict.list.$wrapper;
+	const $crumbs = dialog.fields_dict.crumbs.$wrapper;
+
+	const copy_to_new = (row) => {
+		dialog.hide();
+		frappe.new_doc(ESKD_CLASSIFIER, {
+			code: row.code,
+			title: row.title,
+			parent_eskd_classifier: row.code.length > 2 ? row.code.slice(0, -1) : "",
+		});
+	};
+
+	const render_crumbs = () => {
+		const parts = [`<a href="#" data-path="">${__("All Classes")}</a>`].concat(
+			state.path.map((code) => `<a href="#" data-path="${code}">${esc(code)}</a>`)
+		);
+		$crumbs.html(`<div class="text-muted small mb-2">${state.txt ? "" : parts.join(" / ")}</div>`);
+		$crumbs.find("a").on("click", (e) => {
+			e.preventDefault();
+			const target = $(e.currentTarget).data("path");
+			state.path = target ? state.path.slice(0, state.path.indexOf(String(target)) + 1) : [];
+			load(true);
+		});
+	};
+
+	const render_rows = (data, append) => {
+		if (!append) $list.empty();
+		if (!append && !data.rows.length) {
+			$list.html(`<div class="text-muted">${__("Nothing found")}</div>`);
+			return;
+		}
+		data.rows.forEach((row) => {
+			const can_copy = !row.added && frappe.model.can_create(ESKD_CLASSIFIER);
+			const $row = $(`<div class="d-flex align-items-start py-1 border-bottom" style="gap: 8px">
+				<div style="width: 70px; flex: 0 0 70px"><b>${esc(row.code)}</b></div>
+				<div class="flex-grow-1">${esc(row.title)}</div>
+				<div class="text-nowrap"></div>
+			</div>`).appendTo($list);
+			const $tail = $row.find("div:last");
+			if (row.is_group && !state.txt) {
+				$(
+					`<button class="btn btn-xs btn-default mr-1" title="${__(
+						"Open group"
+					)}"><i class="fa fa-folder-open-o"></i></button>`
+				)
+					.appendTo($tail)
+					.on("click", () => {
+						state.path.push(row.code);
+						load(true);
+					});
+			}
+			if (row.added) {
+				$(`<span class="text-muted small">${__("Already in classifier")}</span>`).appendTo($tail);
+			} else if (can_copy) {
+				$(
+					`<button class="btn btn-xs btn-default" title="${__(
+						"Copy to a new classifier node"
+					)}"><i class="fa fa-copy"></i> ${__("Copy")}</button>`
+				)
+					.appendTo($tail)
+					.on("click", () => copy_to_new(row));
+			}
+		});
+		$list.find(".eskd-dict-more").remove();
+		if (data.more) {
+			$(
+				`<div class="eskd-dict-more mt-2"><button class="btn btn-xs btn-default">${__(
+					"Load more"
+				)}</button></div>`
+			)
+				.appendTo($list)
+				.find("button")
+				.on("click", () => load(false));
+		}
+	};
+
+	const load = (reset) => {
+		if (reset) state.start = 0;
+		render_crumbs();
+		frappe
+			.xcall(
+				"erpnext.technical_documentation.doctype.eskd_dictionary_entry.eskd_dictionary_entry.get_entries",
+				{
+					parent: state.path[state.path.length - 1] || "",
+					txt: state.txt,
+					start: state.start,
+				}
+			)
+			.then((data) => {
+				state.start += data.rows.length;
+				render_rows(data, !reset);
+			});
+	};
+
+	let timer;
+	dialog.fields_dict.txt.$input.on("input", (e) => {
+		clearTimeout(timer);
+		timer = setTimeout(() => {
+			state.txt = $(e.target).val().trim();
+			load(true);
+		}, 300);
+	});
+
+	if (frappe.user.has_role(["System Manager", "Technical Documentation Manager"])) {
+		dialog.set_secondary_action_label(__("Import CSV"));
+		dialog.set_secondary_action(() => erpnext.eskd_classifier_tree.import_csv());
+	}
+	dialog.show();
+	load(true);
+};
+
 erpnext.eskd_classifier_tree.import_csv = () => {
 	new frappe.ui.FileUploader({
 		restrictions: { allowed_file_types: [".csv"] },
 		on_success(file) {
 			frappe
-				.xcall("erpnext.technical_documentation.eskd_classifier_import.import_classifier", {
+				.xcall("erpnext.technical_documentation.eskd_classifier_import.import_dictionary", {
 					file_url: file.file_url,
 				})
 				.then(() =>
