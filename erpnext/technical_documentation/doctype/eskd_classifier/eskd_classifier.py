@@ -46,6 +46,7 @@ class ESKDClassifier(NestedSet):
 		node_type: DF.Literal["Group", "Item"]
 		notes: DF.SmallText | None
 		old_parent: DF.Link | None
+		parent_code: DF.Data | None
 		parent_eskd_classifier: DF.Link | None
 		rgt: DF.Int
 		title: DF.Data
@@ -78,6 +79,7 @@ class ESKDClassifier(NestedSet):
 		):
 			frappe.throw(_("Node {0} has child nodes and must stay a group").format(self.code))
 		self.parent_eskd_classifier = parent_of(self.code)
+		self.parent_code = self.parent_eskd_classifier
 		if self.parent_eskd_classifier and not frappe.db.exists(DOCTYPE, self.parent_eskd_classifier):
 			frappe.throw(_("Create node {0} first").format(self.parent_eskd_classifier))
 

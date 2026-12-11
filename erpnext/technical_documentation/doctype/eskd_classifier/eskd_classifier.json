@@ -7,6 +7,7 @@
  "engine": "InnoDB",
  "field_order": [
   "parent_eskd_classifier",
+  "parent_code",
   "code",
   "code_part",
   "free_code",
@@ -33,6 +34,14 @@
    "read_only": 0,
    "search_index": 1,
    "read_only_depends_on": "eval:!doc.__islocal"
+  },
+  {
+   "fieldname": "parent_code",
+   "fieldtype": "Data",
+   "label": "Parent Code",
+   "read_only": 1,
+   "fetch_from": "parent_eskd_classifier.code",
+   "no_copy": 1
   },
   {
    "description": "Parent code plus the code of this node",
