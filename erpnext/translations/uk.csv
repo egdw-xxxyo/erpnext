@@ -18927,3 +18927,7 @@ Node {0} has child nodes and must stay a group,Вузол {0} має дочір�
 These parent groups are not in the classifier yet and will be created first, with titles from the dictionary:,Цих батьківських груп ще немає в класифікаторі, їх буде створено першими з назвами з довідника:
 Then the new node {0} opens for editing.,Потім відкриється новий вузол {0} для редагування.
 Created: {0},Створено: {0}
+Full Code,Повний код
+Code of this Node,Код цього вузла
+Parent code plus the code of this node,Код батька плюс код цього вузла
+The digit that follows the parent code (two digits for a top-level class),Цифра після коду батька (для класу верхнього рівня — дві цифри)

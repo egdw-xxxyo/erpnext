@@ -8,6 +8,7 @@
  "field_order": [
   "parent_eskd_classifier",
   "code",
+  "code_part",
   "free_code",
   "title",
   "column_break_main",
@@ -34,15 +35,23 @@
    "read_only_depends_on": "eval:!doc.__islocal"
   },
   {
-   "description": "Parent code plus one free digit",
+   "description": "Parent code plus the code of this node",
    "fieldname": "code",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Code",
+   "label": "Full Code",
    "reqd": 1,
    "set_only_once": 1,
    "unique": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "code_part",
+   "fieldtype": "Data",
+   "label": "Code of this Node",
+   "no_copy": 1,
+   "read_only_depends_on": "eval:!doc.__islocal",
+   "description": "The digit that follows the parent code (two digits for a top-level class)"
   },
   {
    "fieldname": "free_code",

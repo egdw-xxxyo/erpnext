@@ -36,6 +36,7 @@ class ESKDClassifier(NestedSet):
 		)
 
 		code: DF.Data
+		code_part: DF.Data | None
 		company_titles: DF.Table[ESKDClassifierCompanyTitle]
 		free_code: DF.Literal[None]
 		is_active: DF.Check
@@ -51,6 +52,10 @@ class ESKDClassifier(NestedSet):
 	# end: auto-generated types
 
 	nsm_parent_field = "parent_eskd_classifier"
+
+	def before_insert(self):
+		if not self.code and self.code_part:
+			self.code = f"{self.parent_eskd_classifier or ''}{self.code_part.strip()}"
 
 	def validate(self):
 		self.code = (self.code or "").strip()

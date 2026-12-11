@@ -12,6 +12,8 @@ frappe.ui.form.on("ESKD Classifier", {
 		const prefilled = !!frm.doc.parent_eskd_classifier || !!frm.doc.code;
 		frm.set_df_property("parent_eskd_classifier", "read_only", prefilled ? 1 : 0);
 		if (frm.doc.code) {
+			const parent = frm.doc.parent_eskd_classifier || "";
+			if (!frm.doc.code_part) frm.set_value("code_part", frm.doc.code.slice(parent.length));
 			frm.trigger("apply_code");
 		} else {
 			frm.trigger("load_free_codes");
@@ -21,19 +23,36 @@ frappe.ui.form.on("ESKD Classifier", {
 		const parent = frm.doc.parent_eskd_classifier || "";
 		if (!frm.is_new() || (frm.doc.code && parent && frm.doc.code.startsWith(parent))) return;
 		frm.set_value("code", "");
+		frm.set_value("code_part", "");
 		frm.trigger("load_free_codes");
 	},
 	free_code(frm) {
 		if (!frm.is_new() || !frm.doc.free_code) return;
-		frm.set_value("code", frm.doc.free_code);
-		frm.trigger("apply_code");
+		const parent = frm.doc.parent_eskd_classifier || "";
+		frm.set_value("code_part", frm.doc.free_code.slice(parent.length));
+	},
+	code_part(frm) {
+		if (!frm.is_new()) return;
+		const parent = frm.doc.parent_eskd_classifier || "";
+		const part = (frm.doc.code_part || "").trim();
+		const expected = parent ? 1 : 2;
+		if (part && !/^\d+$/.test(part)) {
+			frm.set_value("code_part", part.replace(/\D/g, ""));
+			return;
+		}
+		if (parent.length >= 6) return;
+		if (part.length === expected) {
+			frm.set_value("code", parent + part);
+			frm.trigger("apply_code");
+		} else if (frm.doc.code) {
+			frm.set_value("code", "");
+		}
 	},
 	apply_code(frm) {
 		const code = (frm.doc.code || "").trim();
 		const valid = /^\d{2,6}$/.test(code);
 		frm.set_value("level", valid ? ESKD_LEVELS[code.length] : "");
 		if (valid && code.length > 2) frm.set_value("parent_eskd_classifier", code.slice(0, -1));
-		frm.toggle_display("free_code", false);
 		frm.trigger("sync_node_type");
 	},
 	node_type(frm) {
@@ -49,7 +68,6 @@ frappe.ui.form.on("ESKD Classifier", {
 		frm.set_value("is_group", frm.doc.node_type === "Group" ? 1 : 0);
 	},
 	load_free_codes(frm) {
-		frm.toggle_display("free_code", true);
 		const parent = frm.doc.parent_eskd_classifier || "";
 		frm.set_value("level", ESKD_LEVELS[parent ? parent.length + 1 : 2] || "");
 		frm.trigger("sync_node_type");
