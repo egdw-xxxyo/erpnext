@@ -66,6 +66,8 @@ erpnext.eskd_classifier_tree.add_styles = () => {
 		.eskd-classifier-tree .tree-link.eskd-highlight .eskd-node-menu,
 		.eskd-classifier-tree .eskd-node-menu.show { visibility: visible; }
 		.eskd-classifier-tree .tree-link.eskd-highlight { background: var(--yellow-100); border-radius: 6px; }
+		.eskd-classifier-tree .tree-link.eskd-just-created { background: var(--green-100); border-radius: 6px; animation: eskd-created 4s ease-out; }
+		@keyframes eskd-created { 0%, 60% { background: var(--green-200); } 100% { background: transparent; } }
 		.eskd-search-wrap { position: relative; width: 640px !important; min-width: 640px !important; flex: 0 0 640px !important; max-width: 100% !important; }
 		.form-column:has(> .eskd-search-wrap), .form-group:has(> .eskd-search-wrap) { flex: 0 0 640px !important; width: 640px !important; max-width: 100% !important; }
 		.eskd-search-wrap .control-input, .eskd-search-wrap .control-input-wrapper, .eskd-search-wrap input { width: 100% !important; }
@@ -216,8 +218,7 @@ erpnext.eskd_classifier_tree.node_actions = (node) => {
 	if (node.expandable && frappe.model.can_create(ESKD_CLASSIFIER)) {
 		actions.push({
 			label: __("Add Child"),
-			click: () =>
-				frappe.new_doc(ESKD_CLASSIFIER, { parent_eskd_classifier: node.is_root ? "" : node.label }),
+			click: () => erpnext.eskd_classifier_tree.new_node({ parent: node.is_root ? "" : node.label }),
 		});
 	}
 	if (!node.is_root && frappe.model.can_delete(ESKD_CLASSIFIER)) {
@@ -349,6 +350,151 @@ erpnext.eskd_classifier_tree.reveal = async (treeview, code) => {
 	target.$tree_link[0].scrollIntoView({ block: "center" });
 };
 
+erpnext.eskd_classifier_tree.new_node = (preset) => {
+	const parent = preset.parent || "";
+	const tree_node = erpnext.eskd_classifier_tree.treeview.tree.nodes[parent];
+	const parent_label = parent
+		? `${parent} ${(tree_node && tree_node.data && tree_node.data.title) || ""}`.trim()
+		: __("All Classes");
+	const expected = parent ? 1 : 2;
+
+	const dialog = new frappe.ui.Dialog({
+		title: __("New Classifier Node"),
+		fields: [
+			{
+				fieldname: "parent_label",
+				fieldtype: "Data",
+				label: __("Parent Node"),
+				read_only: 1,
+				default: parent_label,
+			},
+			{
+				fieldname: "parent_code",
+				fieldtype: "Data",
+				label: __("Parent Code"),
+				read_only: 1,
+				default: parent,
+			},
+			{
+				fieldname: "full_code",
+				fieldtype: "Data",
+				label: __("Full Code"),
+				read_only: 1,
+				default: preset.code || "",
+			},
+			{
+				fieldname: "code_part",
+				fieldtype: "Data",
+				label: __("Code of this Node"),
+				reqd: 1,
+				default: preset.code ? preset.code.slice(parent.length) : "",
+				description: __("The digit that follows the parent code (two digits for a top-level class)"),
+			},
+			{ fieldname: "free_code", fieldtype: "Select", label: __("Free Codes") },
+			{
+				fieldname: "title",
+				fieldtype: "Data",
+				label: __("Title"),
+				reqd: 1,
+				default: preset.title || "",
+			},
+			{
+				fieldname: "node_type",
+				fieldtype: "Select",
+				label: __("Node Type"),
+				options: "Group\nItem",
+				default: preset.node_type || "Group",
+			},
+		],
+		primary_action_label: __("Create"),
+		primary_action(values) {
+			const code = parent + values.code_part;
+			frappe
+				.xcall("frappe.client.insert", {
+					doc: {
+						doctype: ESKD_CLASSIFIER,
+						code,
+						title: values.title,
+						node_type: values.node_type,
+						parent_eskd_classifier: parent || null,
+						is_active: 1,
+					},
+				})
+				.then(() => {
+					dialog.hide();
+					erpnext.eskd_classifier_tree.after_create(code, parent);
+				});
+		},
+	});
+	dialog.fields_dict.title.$input.attr({ autocomplete: "off", name: "eskd-classifier-title" });
+
+	const sync = () => {
+		const part = (dialog.get_value("code_part") || "").replace(/\D/g, "");
+		if (part !== dialog.get_value("code_part")) dialog.set_value("code_part", part);
+		const full = part.length === expected ? parent + part : "";
+		dialog.set_value("full_code", full);
+		const six = (full || parent + "0").length >= 6;
+		if (six) dialog.set_value("node_type", "Item");
+		dialog.set_df_property("node_type", "read_only", six ? 1 : 0);
+	};
+	dialog.fields_dict.code_part.$input.on("input", sync);
+	dialog.fields_dict.free_code.$input.on("change", () => {
+		const picked = dialog.get_value("free_code");
+		if (!picked) return;
+		dialog.set_value("code_part", picked.slice(parent.length)).then(sync);
+	});
+
+	dialog.show();
+	sync();
+	if (parent.length < 6) {
+		frappe.xcall(`${ESKD_CLASSIFIER_MODULE}.get_free_codes`, { parent }).then((free) => {
+			dialog.set_df_property(
+				"free_code",
+				"options",
+				[{ label: "", value: "" }].concat(
+					free.map((row) => ({
+						value: row.code,
+						label: row.title ? `${row.code} — ${row.title}` : row.code,
+					}))
+				)
+			);
+			dialog.set_df_property(
+				"free_code",
+				"description",
+				free.length ? __("Next free numbers on this level") : __("No free numbers on this level")
+			);
+		});
+	}
+};
+
+erpnext.eskd_classifier_tree.after_create = async (code, parent) => {
+	const treeview = erpnext.eskd_classifier_tree.treeview;
+	const tree = treeview.tree;
+	const opened = Object.values(tree.nodes)
+		.filter((node) => !node.is_root && node.expanded)
+		.map((node) => node.label)
+		.sort((a, b) => a.length - b.length || a.localeCompare(b));
+	if (parent && !opened.includes(parent)) opened.push(parent);
+
+	const target = parent ? tree.nodes[parent] : tree.root_node;
+	if (target) await tree.load_children(target);
+	// Reloading a level rebuilds its nodes: open again what was open, top down.
+	for (const label of opened) {
+		const node = tree.nodes[label];
+		if (!node || !node.expandable || node.label === parent) continue;
+		if (!node.expanded) await tree.load_children(node);
+	}
+	if (parent && tree.nodes[parent] && !tree.nodes[parent].expanded)
+		tree.expand_node(tree.nodes[parent], false);
+
+	const created = tree.nodes[code];
+	if (!created) return;
+	created.$tree_link.addClass("eskd-just-created");
+	created.$tree_link[0].scrollIntoView({ block: "center" });
+	setTimeout(() => created.$tree_link.removeClass("eskd-just-created"), 4000);
+	frappe.show_alert({ message: __("{0} created", [code]), indicator: "green" });
+};
+
 erpnext.eskd_classifier_tree.show_dictionary = () => {
 	const esc = frappe.utils.escape_html;
 	const state = { path: [], txt: "", start: 0 };
@@ -366,11 +512,11 @@ erpnext.eskd_classifier_tree.show_dictionary = () => {
 
 	const open_new = (row) => {
 		dialog.hide();
-		frappe.new_doc(ESKD_CLASSIFIER, {
+		erpnext.eskd_classifier_tree.new_node({
+			parent: row.code.length > 2 ? row.code.slice(0, -1) : "",
 			code: row.code,
 			title: row.title,
 			node_type: row.is_group ? "Group" : "Item",
-			parent_eskd_classifier: row.code.length > 2 ? row.code.slice(0, -1) : "",
 		});
 	};
 
