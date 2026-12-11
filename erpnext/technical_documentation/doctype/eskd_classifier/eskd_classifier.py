@@ -80,6 +80,7 @@ class ESKDClassifier(NestedSet):
 			frappe.throw(_("Node {0} has child nodes and must stay a group").format(self.code))
 		self.parent_eskd_classifier = parent_of(self.code)
 		self.parent_code = self.parent_eskd_classifier
+		self.code_part = self.code[len(self.parent_eskd_classifier or "") :]
 		if self.parent_eskd_classifier and not frappe.db.exists(DOCTYPE, self.parent_eskd_classifier):
 			frappe.throw(_("Create node {0} first").format(self.parent_eskd_classifier))
 

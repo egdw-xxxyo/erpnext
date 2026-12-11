@@ -7,7 +7,14 @@ frappe.ui.form.on("ESKD Classifier", {
 	},
 	refresh(frm) {
 		frm.fields_dict.title?.$input?.attr({ autocomplete: "off", name: "eskd-classifier-title" });
-		if (!frm.is_new()) return;
+		if (!frm.is_new()) {
+			// nodes saved before these fields existed have them empty: show, without dirtying the form
+			const parent = frm.doc.parent_eskd_classifier || "";
+			frm.doc.parent_code = parent;
+			frm.doc.code_part = (frm.doc.code || "").slice(parent.length);
+			frm.refresh_fields(["parent_code", "code_part"]);
+			return;
+		}
 		// A node opened from the tree (parent known) or copied from the dictionary (code known)
 		// keeps those values fixed; only the free digit and the title are left to fill.
 		const prefilled = !!frm.doc.parent_eskd_classifier || !!frm.doc.code;

@@ -144,7 +144,7 @@ erpnext.eskd_classifier_tree.render_node = (node) => {
 				.appendTo($tail)
 				.on("click", (e) => {
 					e.stopPropagation();
-					frappe.set_route("Form", ESKD_CLASSIFIER, node.label);
+					erpnext.eskd_classifier_tree.edit_node(node.label);
 				});
 		}
 
@@ -465,6 +465,98 @@ erpnext.eskd_classifier_tree.new_node = (preset) => {
 			);
 		});
 	}
+};
+
+erpnext.eskd_classifier_tree.edit_node = async (code) => {
+	const doc = await frappe.xcall("frappe.client.get", { doctype: ESKD_CLASSIFIER, name: code });
+	const parent = doc.parent_eskd_classifier || "";
+	const parent_node = parent && erpnext.eskd_classifier_tree.treeview.tree.nodes[parent];
+	const parent_label = parent
+		? `${parent} ${(parent_node && parent_node.data && parent_node.data.title) || ""}`.trim()
+		: __("All Classes");
+	const can_write = frappe.model.can_write(ESKD_CLASSIFIER);
+	const six = code.length >= 6;
+
+	const dialog = new frappe.ui.Dialog({
+		title: __("Classifier Node {0}", [code]),
+		fields: [
+			{
+				fieldname: "parent_label",
+				fieldtype: "Data",
+				label: __("Parent Node"),
+				read_only: 1,
+				default: parent_label,
+			},
+			{
+				fieldname: "parent_code",
+				fieldtype: "Data",
+				label: __("Parent Code"),
+				read_only: 1,
+				default: parent,
+			},
+			{
+				fieldname: "full_code",
+				fieldtype: "Data",
+				label: __("Full Code"),
+				read_only: 1,
+				default: code,
+			},
+			{
+				fieldname: "code_part",
+				fieldtype: "Data",
+				label: __("Code of this Node"),
+				read_only: 1,
+				default: code.slice(parent.length),
+			},
+			{
+				fieldname: "title",
+				fieldtype: "Data",
+				label: __("Title"),
+				reqd: 1,
+				read_only: can_write ? 0 : 1,
+				default: doc.title,
+			},
+			{
+				fieldname: "node_type",
+				fieldtype: "Select",
+				label: __("Node Type"),
+				options: "Group\nItem",
+				default: six ? "Item" : doc.node_type || "Group",
+				read_only: can_write && !six ? 0 : 1,
+			},
+			{
+				fieldname: "is_active",
+				fieldtype: "Check",
+				label: __("Active"),
+				default: doc.is_active ? 1 : 0,
+				read_only: can_write ? 0 : 1,
+			},
+		],
+		primary_action_label: can_write ? __("Save") : null,
+		primary_action(values) {
+			frappe
+				.xcall("frappe.client.set_value", {
+					doctype: ESKD_CLASSIFIER,
+					name: code,
+					fieldname: {
+						title: values.title,
+						node_type: values.node_type,
+						is_active: values.is_active,
+					},
+				})
+				.then(() => {
+					dialog.hide();
+					erpnext.eskd_classifier_tree.after_create(code, parent);
+				});
+		},
+		secondary_action_label: __("Open Full Form"),
+		secondary_action() {
+			dialog.hide();
+			frappe.set_route("Form", ESKD_CLASSIFIER, code);
+		},
+	});
+	dialog.fields_dict.title.$input.attr({ autocomplete: "off", name: "eskd-classifier-title" });
+	dialog.show();
 };
 
 erpnext.eskd_classifier_tree.after_create = async (code, parent) => {
