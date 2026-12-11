@@ -6,6 +6,7 @@ frappe.ui.form.on("ESKD Classifier", {
 		frm.set_query("parent_eskd_classifier", () => ({ filters: { is_group: 1 } }));
 	},
 	refresh(frm) {
+		frm.fields_dict.title?.$input?.attr({ autocomplete: "off", name: "eskd-classifier-title" });
 		if (!frm.is_new()) return;
 		// A node opened from the tree (parent known) or copied from the dictionary (code known)
 		// keeps those values fixed; only the free digit and the title are left to fill.
