@@ -996,7 +996,10 @@ doc_events = {
 	},
 	# barcode-safe serial numbers: block non-Latin characters everywhere one is composed
 	"Serial No": {
-		"validate": "erpnext.stock.serial_charset.validate_serial_no",
+		"validate": [
+			"erpnext.stock.serial_charset.validate_serial_no",
+			"erpnext.stock.serial_manufacturer.set_serial_manufacturer",
+		],
 	},
 	"Item": {
 		"validate": [

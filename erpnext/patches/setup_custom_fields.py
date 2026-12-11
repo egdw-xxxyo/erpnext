@@ -4364,6 +4364,29 @@ def create_responsible_employee_dimension():
 	relax_rejected_responsible_employee()
 	ignore_user_permissions_on_responsible_employee()
 	create_serial_no_responsible_field()
+	create_serial_no_manufacturer_field()
+
+
+def create_serial_no_manufacturer_field():
+	"""Brand («Торгова марка») the serial was made under, shown next to the holder company."""
+	from erpnext.stock.serial_manufacturer import backfill_serial_manufacturer
+
+	_create_custom_fields(
+		[
+			{
+				"dt": "Serial No",
+				"fieldname": "manufacturer_brand",
+				"fieldtype": "Data",
+				"label": "Manufacturer",
+				"insert_after": "company",
+				"read_only": 1,
+				"in_standard_filter": 1,
+				"search_index": 1,
+			}
+		]
+	)
+	backfill_serial_manufacturer()
+	frappe.db.commit()
 
 
 def ignore_user_permissions_on_responsible_employee():
