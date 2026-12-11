@@ -454,7 +454,7 @@ erpnext.eskd_classifier_tree.new_node = (preset) => {
 				[{ label: "", value: "" }].concat(
 					free.map((row) => ({
 						value: row.code,
-						label: row.title ? `${row.code} — ${row.title}` : row.code,
+						label: row.code,
 					}))
 				)
 			);

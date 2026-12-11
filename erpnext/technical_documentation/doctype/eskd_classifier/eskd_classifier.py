@@ -187,8 +187,8 @@ def classifier_query(doctype, txt, searchfield, start, page_len, filters):
 
 @frappe.whitelist()
 def get_free_codes(parent=""):
-	"""Codes still free on the level below `parent` (two digits for a top-level class), each with
-	the title the dictionary has for it, so the next number can be picked from what is left."""
+	"""Codes still free on the level below `parent` (two digits for a top-level class), so the
+	next number can be picked from what is left."""
 	frappe.has_permission(DOCTYPE, "read", throw=True)
 	if parent and not CODE_RE.match(parent):
 		frappe.throw(_("Classifier code must be 2 to 6 digits"))
@@ -205,17 +205,7 @@ def get_free_codes(parent=""):
 	)
 	candidates = [f"{parent}{digit}" for digit in DIGITS] if parent else [f"{n:02d}" for n in range(100)]
 	free = [code for code in candidates if code not in taken]
-	titles = dict(
-		frappe.get_all(
-			"ESKD Dictionary Entry",
-			filters={"name": ("in", free)},
-			fields=["name", "title"],
-			as_list=True,
-		)
-		if free
-		else []
-	)
-	return [{"code": code, "title": titles.get(code) or ""} for code in free]
+	return [{"code": code} for code in free]
 
 
 def _dictionary_titles(codes):

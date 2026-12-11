@@ -80,7 +80,7 @@ frappe.ui.form.on("ESKD Classifier", {
 			const options = [{ label: "", value: "" }].concat(
 				free.map((row) => ({
 					value: row.code,
-					label: row.title ? `${row.code} — ${row.title}` : row.code,
+					label: row.code,
 				}))
 			);
 			frm.set_df_property("free_code", "options", options);
