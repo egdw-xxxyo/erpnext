@@ -476,6 +476,11 @@ erpnext.eskd_classifier_tree.edit_node = async (code) => {
 		: __("All Classes");
 	const can_write = frappe.model.can_write(ESKD_CLASSIFIER);
 	const six = code.length >= 6;
+	const own = code.slice(parent.length);
+	const below = await frappe.db.count(ESKD_CLASSIFIER, {
+		filters: { name: ["like", `${code}%`] },
+	});
+	const children = Math.max(below - 1, 0);
 
 	const dialog = new frappe.ui.Dialog({
 		title: __("Classifier Node {0}", [code]),
@@ -505,9 +510,11 @@ erpnext.eskd_classifier_tree.edit_node = async (code) => {
 				fieldname: "code_part",
 				fieldtype: "Data",
 				label: __("Code of this Node"),
-				read_only: 1,
-				default: code.slice(parent.length),
+				reqd: 1,
+				read_only: can_write ? 0 : 1,
+				default: own,
 			},
+			{ fieldname: "code_warning", fieldtype: "HTML" },
 			{
 				fieldname: "title",
 				fieldtype: "Data",
@@ -556,6 +563,24 @@ erpnext.eskd_classifier_tree.edit_node = async (code) => {
 		},
 	});
 	dialog.fields_dict.title.$input.attr({ autocomplete: "off", name: "eskd-classifier-title" });
+
+	const warning = (part) =>
+		children
+			? __(
+					"Code {0} will become {1}. All {2} child nodes move to the new prefix too: their codes change from {0}… to {1}…",
+					[code, parent + part, children]
+			  )
+			: __("Code {0} will become {1}.", [code, parent + part]);
+	const sync = () => {
+		const part = (dialog.get_value("code_part") || "").replace(/\D/g, "");
+		if (part !== dialog.get_value("code_part")) dialog.set_value("code_part", part);
+		const changed = part.length === own.length && part !== own;
+		dialog.set_value("full_code", changed ? parent + part : code);
+		dialog.fields_dict.code_warning.$wrapper.html(
+			changed ? `<div class="alert alert-warning">${frappe.utils.escape_html(warning(part))}</div>` : ""
+		);
+	};
+	dialog.fields_dict.code_part.$input.on("input", sync);
 	dialog.show();
 };
 

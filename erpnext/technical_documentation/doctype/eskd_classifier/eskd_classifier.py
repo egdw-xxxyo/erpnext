@@ -6,7 +6,7 @@ import re
 import frappe
 from frappe import _
 from frappe.utils import cint
-from frappe.utils.nestedset import NestedSet
+from frappe.utils.nestedset import NestedSet, rebuild_tree
 
 DOCTYPE = "ESKD Classifier"
 CODE_RE = re.compile(r"^\d{2,6}$")
@@ -104,6 +104,49 @@ def activate_ancestors(code):
 	if ancestors:
 		frappe.db.set_value(DOCTYPE, {"name": ("in", ancestors), "is_active": 0}, "is_active", 1)
 	return ancestors
+
+
+@frappe.whitelist()
+def change_code(code, code_part):
+	"""Give a node another own code; every node below it moves to the new prefix with it.
+
+	Designations carry the classifier code in their number, so a branch that has any is locked."""
+	frappe.has_permission(DOCTYPE, "write", throw=True)
+	node = frappe.get_doc(DOCTYPE, code)
+	parent = node.parent_eskd_classifier or ""
+	code_part = (code_part or "").strip()
+	if len(code_part) != len(code) - len(parent) or not code_part.isdigit():
+		frappe.throw(_("Code of this node must have {0} digits").format(len(code) - len(parent)))
+
+	new_code = f"{parent}{code_part}"
+	if new_code == code:
+		return code
+	if frappe.db.exists(DOCTYPE, new_code):
+		frappe.throw(_("Classifier node {0} already exists").format(new_code))
+
+	branch = sorted(
+		frappe.get_all(DOCTYPE, filters={"name": ("like", f"{code}%")}, pluck="name"), key=lambda n: (len(n), n)
+	)
+	used = frappe.db.get_value("ESKD Designation", {"classifier": ("in", branch)}, "name")
+	if used:
+		frappe.throw(
+			_("Code {0} cannot be changed: designation {1} uses this branch").format(code, used),
+			title=_("Not allowed"),
+		)
+
+	for old in branch:
+		new = new_code + old[len(code) :]
+		frappe.rename_doc(DOCTYPE, old, new, force=True, ignore_permissions=True)
+		new_parent = parent_of(new)
+		frappe.db.set_value(
+			DOCTYPE,
+			new,
+			{"parent_code": new_parent, "code_part": new[len(new_parent or "") :]},
+			update_modified=False,
+		)
+
+	rebuild_tree(DOCTYPE)
+	return new_code
 
 
 @frappe.whitelist()

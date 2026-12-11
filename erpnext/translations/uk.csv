@@ -18934,3 +18934,9 @@ The digit that follows the parent code (two digits for a top-level class),Циф
 New Classifier Node,Новий вузол класифікатора
 "Classifier Node {0}","Вузол класифікатора {0}"
 "Open Full Form","Відкрити повну форму"
+"Code {0} will become {1}. All {2} child nodes move to the new prefix too: their codes change from {0}… to {1}…","Код {0} стане {1}. Усі дочірні вузли ({2}) теж переходять на новий префікс: їхні коди зміняться з {0}… на {1}…"
+"Code {0} will become {1}.","Код {0} стане {1}."
+"Code of this node must have {0} digits","Код цього вузла має містити цифр: {0}"
+"Classifier node {0} already exists","Вузол класифікатора {0} уже існує"
+"Code {0} cannot be changed: designation {1} uses this branch","Код {0} змінити не можна: цю гілку використовує позначення {1}"
+"Not allowed","Не дозволено"
