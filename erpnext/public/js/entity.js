@@ -217,6 +217,23 @@ frappe.provide("erpnext.entity");
 		);
 	};
 
+	E.employee = function (e, opts) {
+		if (!e) return "";
+		const id = typeof e === "string" ? e : e.employee || e.name;
+		const label = (typeof e === "object" && e.employee_name) || id;
+		return E.html(
+			{
+				name: label,
+				sub: (typeof e === "object" && e.sub) || "",
+				key: id,
+				image: (typeof e === "object" && e.image) || "",
+				icon: "fa fa-user",
+				route: id ? ["Form", "Employee", id] : null,
+			},
+			opts
+		);
+	};
+
 	E.item = function (i, opts) {
 		if (!i) return "";
 		const code = typeof i === "string" ? i : i.item_code || i.name;

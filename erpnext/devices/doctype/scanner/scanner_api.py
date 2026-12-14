@@ -1,10 +1,11 @@
 import hmac
 import json
+import textwrap
 import time
 
 import frappe
 from frappe import _
-from frappe.utils import now_datetime
+from frappe.utils import cint, now_datetime
 
 from erpnext.devices.script_references import load_refs
 
@@ -161,9 +162,30 @@ def _load_state(scanner_name, timeout):
 		return None
 	state = json.loads(raw)
 	if time.time() - state.get("updated_at", 0) > timeout:
+		return _kept_frame(scanner_name, state)
+	return state
+
+
+KEPT_SECONDS = 86400 * 7
+
+
+def _kept_frame(scanner_name, state):
+	from erpnext.devices.scanner_session_api import _declared_context_fields
+
+	workplace = frappe.db.get_value("Scanner", scanner_name, "workplace")
+	if not workplace and not state.get("subflow"):
+		return None
+	script = _get_workplace_script(workplace) if workplace == state.get("workplace") else None
+	declared = _declared_context_fields(script.name, None) if script and not state.get("subflow") else {}
+	kept = {
+		key: value
+		for key, value in (state.get("context") or {}).items()
+		if value not in (None, "") and (declared.get(key) or {}).get("keep_on_timeout")
+	}
+	if not kept:
 		_clear_state(scanner_name)
 		return None
-	return state
+	return {"state": _subflow_initial_state(script.name), "context": kept, "rev": state.get("rev")}
 
 
 def _read_rev(scanner_name):
@@ -179,10 +201,11 @@ def _read_rev(scanner_name):
 def _save_state(scanner_name, state_dict, timeout):
 	state_dict["updated_at"] = time.time()
 	state_dict["rev"] = int(_read_rev(scanner_name) or 0) + 1
+	state_dict["workplace"] = frappe.db.get_value("Scanner", scanner_name, "workplace")
 	frappe.cache().set_value(
 		_state_key(scanner_name),
 		json.dumps(state_dict),
-		expires_in_sec=timeout,
+		expires_in_sec=max(timeout, KEPT_SECONDS),
 	)
 
 
@@ -242,9 +265,14 @@ def _match_subflow_entry(entries, scan_type, scan_ctx, current_state):
 
 
 def _subflow_initial_state(subflow_name):
+	from erpnext.devices import builtin_flows
 	from erpnext.devices.doctype.workplace_script.workplace_script import (
 		_resolve_default_snapshot,
 	)
+
+	builtin = builtin_flows.named(subflow_name)
+	if builtin:
+		return builtin_flows.initial_state(builtin)
 
 	doc = frappe.get_cached_doc("Workplace Script", subflow_name)
 	snap = _resolve_default_snapshot(doc)
@@ -375,8 +403,8 @@ def _publish_after_scan(scanner, scan_log_row):
 	publish_after_scan(scanner, scan_log_row)
 
 
-@frappe.whitelist(allow_guest=True)
-def handle_scan(scanner_key=None, data=None):
+@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+def handle_scan(scanner_key: str | None = None, data: str | None = None):
 	if not scanner_key or not parse_scan_data(data):
 		frappe.response["http_status_code"] = 400
 		return _resp(success=False, error="scanner_key and data are required")
@@ -386,7 +414,28 @@ def handle_scan(scanner_key=None, data=None):
 		frappe.response["http_status_code"] = 403
 		return _resp(success=False, error="Invalid or inactive scanner key")
 
-	return run_scan(scanner, data)
+	return fit_display(scanner, run_scan(scanner, data))
+
+
+def _fit(text, cols, rows):
+	lines = [
+		part
+		for line in str(text).split("\n")
+		for part in (textwrap.wrap(line, cols, break_on_hyphens=False) or [""])
+	]
+	return "\n".join(lines[:rows])
+
+
+def fit_display(scanner, result):
+	if scanner.is_virtual or not isinstance(result, dict):
+		return result
+	config = scanner.get_configuration()
+	cols = cint(config.get("display_chars_per_row")) or 20
+	rows = cint(config.get("display_rows")) or 10
+	return {
+		**result,
+		**{key: _fit(result[key], cols, rows) for key in ("message", "error") if result.get(key)},
+	}
 
 
 MULTIPLE_SCAN_TYPE = "multiple"
@@ -428,6 +477,16 @@ def _resolved_scan(data):
 
 
 def run_scan(scanner, data):
+	session = frappe.local.session
+	saved = {key: session.get(key) for key in ("user", "sid", "data")}
+	try:
+		return _run_scan(scanner, data)
+	finally:
+		frappe.set_user(saved["user"])  # nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
+		session.update(saved)
+
+
+def _run_scan(scanner, data):
 	"""Everything a scan does, once the device behind it is known.
 
 	Split out of `handle_scan` so the session API can press a command button on the
@@ -591,7 +650,7 @@ def run_scan(scanner, data):
 		)
 		frappe.db.commit()
 		_publish_after_scan(scanner, scan_log_row)
-		return _resp(success=False, error=str(e), scan_log=scan_log_row)
+		return _resp(success=False, error=frappe.utils.strip_html_tags(str(e)), scan_log=scan_log_row)
 
 
 # ---------------------------------------------------------------------------
@@ -609,11 +668,15 @@ def _authenticate(scanner_key):
 
 
 def _get_workplace_script(workplace):
+	from erpnext.devices import builtin_flows
 	from erpnext.devices.doctype.workplace_script.workplace_script import script_for_workplace
 
 	name = script_for_workplace(workplace)
 	if not name:
 		return None
+	builtin = builtin_flows.named(name)
+	if builtin:
+		return builtin_flows.script_row(builtin)
 	return frappe.db.get_value("Workplace Script", name, ["name", "script"], as_dict=True)
 
 
@@ -704,6 +767,17 @@ def _resolve_scan(data):
 	if frappe.db.exists("Item", data):
 		return "item", {"doc": frappe.get_doc("Item", data), "item_code": data}
 
+	hooked = next(
+		(
+			part
+			for part in (frappe.get_attr(path)(data) for path in frappe.get_hooks("scan_resolvers"))
+			if part
+		),
+		None,
+	)
+	if hooked:
+		return hooked
+
 	return "unknown", {}
 
 
@@ -727,9 +801,14 @@ def _build_scripts_namespace(scanner_scripts):
 
 
 def _execute_workplace_script(workplace_script, event, scripts):
+	from erpnext.devices import builtin_flows
 	from erpnext.devices.doctype.workplace_script.workplace_script import (
 		_resolve_default_snapshot,
 	)
+
+	builtin = builtin_flows.named(workplace_script.name)
+	if builtin:
+		return builtin_flows.run(builtin, "on_scan", event)
 
 	ws_snap = _resolve_default_snapshot(workplace_script)
 	ws_ns = {
@@ -833,9 +912,6 @@ def expire_scanner_sessions():
 			state = json.loads(state_raw)
 			updated_at = state.get("updated_at", 0)
 			if (now - updated_at) > state_timeout:
-				_clear_state(scanner_name)
-				frappe.logger().info(
-					f"Scanner state expired: {scanner_name} (idle {int(now - updated_at)}s > {state_timeout}s)"
-				)
+				_kept_frame(scanner_name, state)
 
 	frappe.db.commit()

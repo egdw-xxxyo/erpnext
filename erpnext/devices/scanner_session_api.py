@@ -79,6 +79,7 @@ CONTEXT_FIELD_FIELDS = [
 	"is_required",
 	"preserve_on_switch",
 	"blocks_switch",
+	"keep_on_timeout",
 	"editable_in_states",
 	"enter_state",
 	"link_filters",
@@ -154,6 +155,11 @@ def _state_timeout(scanner_row):
 
 
 def _script_context_fields(script_name):
+	from erpnext.devices import builtin_flows
+
+	builtin = builtin_flows.named(script_name)
+	if builtin:
+		return builtin_flows.context_fields(builtin)
 	if not script_name:
 		return []
 	return frappe.get_all(
@@ -168,7 +174,7 @@ def _script_context_fields(script_name):
 	)
 
 
-def _declared_context_fields(root_script, subflow):
+def _declared_context_fields(root_script, subflow, frame=None):
 	"""The context contract in force, as `{key: declaration}` in display order.
 
 	A session inside a subflow runs that subflow's states, so the subflow's declarations are
@@ -204,7 +210,18 @@ def _declared_context_fields(root_script, subflow):
 			row.source_script = script
 			row.undeclared = 0
 			declared[row.key] = row
-	return declared
+	return {**declared, **_hooked_context_fields(subflow or root_script, frame)}
+
+
+def _hooked_context_fields(script, frame):
+	if not script or not frame:
+		return {}
+	rows = [
+		frappe._dict(row, source_script=script, undeclared=0)
+		for path in frappe.get_hooks("scanner_context_fields")
+		for row in frappe.get_attr(path)(script, frame) or []
+	]
+	return {row.key: row for row in rows}
 
 
 def _editable_states(decl):
@@ -368,20 +385,49 @@ def _apply_context(value, context):
 	if isinstance(value, list):
 		return [_apply_context(v, context) for v in value]
 	if isinstance(value, str) and len(value) > 2 and value[0] == "{" and value[-1] == "}":
-		resolved = (context or {}).get(value[1:-1].strip())
-		return UNANSWERED if resolved in (None, "", [], {}) else resolved
+		key = value[1:-1].strip()
+		resolved = (context or {}).get(key.rstrip("?"))
+		if resolved in (None, "", [], {}):
+			return OPTIONAL if key.endswith("?") else UNANSWERED
+		return resolved
 	return value
+
+
+# "Only the items of the chosen Purchase Order", or every item while no order is chosen —
+# unlike a plain `"{key}"` filter, which offers nothing until the key is answered.
+IN_PURCHASE_ORDER = "_in_purchase_order"
+WITH_ITEMS = "_with_items"
+MARKED_WITH_UNITS = "_marked_with_units"
+OPTIONAL = "\u2205 optional"
+
+
+def _purchase_order_items(order):
+	return frappe.get_all("Purchase Order Item", filters={"parent": order}, pluck="item_code", distinct=True)
+
+
+def _orders_with_items(item_filters):
+	items = frappe.get_all("Item", filters=item_filters, pluck="name")
+	return frappe.get_all(
+		"Purchase Order Item", filters={"item_code": ("in", items or [""])}, pluck="parent", distinct=True
+	)
 
 
 def _resolve_link_filters(doctype, filters):
 	"""`link_filters` with the special keys turned into plain filters `get_list` understands."""
-	filters = dict(filters)
-	if not cint(filters.pop(ROOM_FOR_PACKING, 0)):
-		return filters
-	if doctype != "Sales Order":
-		return filters
-	names = _orders_with_room_for_packing()
-	filters["name"] = ["in", names or [""]]
+	filters = {key: value for key, value in filters.items() if value != OPTIONAL}
+	room = cint(filters.pop(ROOM_FOR_PACKING, 0))
+	order = filters.pop(IN_PURCHASE_ORDER, None)
+	with_items = filters.pop(WITH_ITEMS, None)
+	if cint(filters.pop(MARKED_WITH_UNITS, 0)) and doctype == "Item":
+		from erpnext.manufacturing.flow.marking import markable_items
+
+		filters["name"] = ["in", markable_items() or [""]]
+	if isinstance(with_items, dict) and doctype == "Purchase Order":
+		filters["name"] = ["in", _orders_with_items(with_items) or [""]]
+	if room and doctype == "Sales Order":
+		filters["name"] = ["in", _orders_with_room_for_packing() or [""]]
+	if order not in (None, "", UNANSWERED) and doctype == "Item":
+		filters["name"] = ["in", _purchase_order_items(order) or [""]]
 	return filters
 
 
@@ -424,6 +470,11 @@ def _render_display(decl, value):
 def _state_label(script_name, state_name):
 	if not script_name or not state_name:
 		return None
+	from erpnext.devices import builtin_flows
+
+	builtin = builtin_flows.named(script_name)
+	if builtin:
+		return builtin_flows.state_label(builtin, state_name)
 	from erpnext.devices.doctype.workplace_script.workplace_script import (
 		_resolve_default_snapshot,
 	)
@@ -439,6 +490,11 @@ def _state_label(script_name, state_name):
 
 
 def _snapshot_states(script_name):
+	from erpnext.devices import builtin_flows
+
+	builtin = builtin_flows.named(script_name)
+	if builtin:
+		return builtin_flows.states(builtin)
 	from erpnext.devices.doctype.workplace_script.workplace_script import (
 		_resolve_default_snapshot,
 	)
@@ -473,16 +529,29 @@ def _state_commands(script_name, state):
 	from the flow the scanner actually runs. Anything else on that table — "серійник
 	відскановано" — is a scan the operator makes with the device, not a button.
 	"""
-	if not script_name or not state:
+	if not script_name:
 		return []
 
+	from erpnext.devices import builtin_flows
 	from erpnext.devices.doctype.workplace_script.workplace_script import (
 		_resolve_default_snapshot,
 	)
 
-	try:
-		snap = _resolve_default_snapshot(frappe.get_cached_doc("Workplace Script", script_name))
-	except Exception:
+	builtin = builtin_flows.named(script_name)
+	if builtin:
+		state = state or builtin_flows.initial_state(builtin)
+		snap = {
+			"transitions": [{"from_state": state, **row} for row in builtin_flows.transitions(builtin, state)]
+		}
+	else:
+		try:
+			snap = _resolve_default_snapshot(frappe.get_cached_doc("Workplace Script", script_name))
+		except Exception:
+			return []
+		state = state or next(
+			(s.get("state") for s in (snap.get("states") or []) if s.get("is_initial")), None
+		)
+	if not state:
 		return []
 
 	known = _scanner_commands()
@@ -595,7 +664,7 @@ def _read_session(scanner_row, probe_printer=False):
 
 	subflow = frame.get("subflow")
 	active_script = subflow or root_script
-	declared = _declared_context_fields(root_script, subflow)
+	declared = _declared_context_fields(root_script, subflow, frame)
 	context = frame.get("context") or {}
 
 	fields = []
@@ -921,7 +990,9 @@ def reprint_scan_label(scanner=None, print_job=None):
 
 
 @frappe.whitelist(methods=["GET"])
-def search_context_options(scanner=None, key=None, query=None, limit=20):
+def search_context_options(
+	scanner: str | None = None, key: str | None = None, query: str | None = None, limit: int = 20
+):
 	"""Options for an app-editable Link or Select context field.
 
 	The doctype comes from the declaration, never from the caller — otherwise this would be
@@ -930,7 +1001,9 @@ def search_context_options(scanner=None, key=None, query=None, limit=20):
 	"""
 	row = _assert_scanner_mine(scanner)
 	frame = _load_state(row.name, _state_timeout(row)) or {}
-	decl = _require_editable(_declared_context_fields(_root_script_name(row), frame.get("subflow")), key)
+	decl = _require_editable(
+		_declared_context_fields(_root_script_name(row), frame.get("subflow"), frame), key
+	)
 
 	if decl.get("fieldtype") == "Select":
 		options = [o.strip() for o in (decl.get("options") or "").split("\n") if o.strip()]
@@ -966,7 +1039,9 @@ def search_context_options(scanner=None, key=None, query=None, limit=20):
 
 
 @frappe.whitelist(methods=["POST"])
-def set_context_field(scanner=None, key=None, value=None):
+def set_context_field(
+	scanner: str | None = None, key: str | None = None, value: str | int | float | None = None
+):
 	"""Write one declared context key from the app.
 
 	Switching the primary entity is the point of this endpoint, and switching means the rest
@@ -981,7 +1056,7 @@ def set_context_field(scanner=None, key=None, value=None):
 	root_script = _root_script_name(row)
 	frame = seeded_frame(root_script, frame)
 	context = dict(frame.get("context") or {})
-	declared = _declared_context_fields(root_script, frame.get("subflow"))
+	declared = _declared_context_fields(root_script, frame.get("subflow"), frame)
 	decl = _require_editable(declared, key, frame.get("state"))
 
 	coerced = _coerce_value(decl, value, context)

@@ -18940,3 +18940,831 @@ New Classifier Node,Новий вузол класифікатора
 "Classifier node {0} already exists","Вузол класифікатора {0} уже існує"
 "Code {0} cannot be changed: designation {1} uses this branch","Код {0} змінити не можна: цю гілку використовує позначення {1}"
 "Not allowed","Не дозволено"
+FO Settings,Налаштування FO
+Stage No,№ етапу
+Length (km),Довжина (км)
+Current Stage,Поточний етап
+Current Operation,Поточна операція
+Rewound From,Перемотана з
+Fiber,Волокно
+Fiber Item,Позиція волокна
+Fiber Reel,Бобіна волокна
+From Rejected Fiber,З непридатного волокна
+Stages,Етапи
+Ended On,Завершено
+Spools,Шпулі
+Kilometers,Кілометри
+Inspection,Контроль
+Completion Stage,Етап завершення
+Fiber Warehouse,Склад волокна
+Fiber Reject Warehouse,Склад браку волокна
+Needs Inspection,Потребує перевірки
+Under Repair,На ремонті
+Serial At Completion Stage,Серійний номер на етапі завершення
+Reel Loss Threshold,Поріг загасання бобіни
+Reel Inspection Template,Шаблон контролю бобіни
+Completion Loss Threshold,Поріг втрат на завершенні
+Loss,Втрати
+Completion Inspection Template,Шаблон контролю на завершенні
+Temporary number of a fiber spool from winding until it gets its permanent serial at the completion stage,Тимчасовий номер шпулі від намотування до отримання постійного серійного номера на етапі завершення
+"One employee's time at one workplace of the fiber line, with the totals of what passed through their hands","Час одного працівника на одному робочому місці лінії волокна з підсумками того, що пройшло через його руки"
+Thresholds and warehouses of the fiber optic spool line,Пороги та склади лінії оптоволоконних котушок
+The reel failed incoming inspection and was returned from reject,Бобіна не пройшла вхідний контроль і була повернута з браку
+A reel passes incoming inspection when its loss is at or below this value,"Бобіна проходить вхідний контроль, якщо її загасання не перевищує цього значення"
+Insertion loss measured with the optical power meter at the completion stage,"Вносимі втрати, виміряні оптичним вимірювачем потужності на етапі завершення"
+Kilometers of broken or rejected spools are moved here with their reel batch,Сюди переміщуються кілометри обірваних або забракованих шпуль разом з партією бобіни
+The stage whose finish issues the permanent serial number,"Етап, після завершення якого видається постійний серійний номер"
+"Switch on for the fiber spool flow: winding hands out a temporary FO Spool number and the permanent serial is issued only when the completion stage finishes. Off keeps the old flow, where every Work Order reserves its serials up front.","Увімкніть для флоу оптоволоконних шпуль: намотування видає тимчасовий номер шпулі FO, а постійний серійний номер видається лише після завершення етапу завершення. Вимкнено — старий флоу, де кожен наказ резервує серійні номери наперед."
+Spool {0} has a production history and can only be archived,"Шпуля {0} має історію виробництва, її можна лише архівувати"
+Shift cannot end before it starts,"Зміна не може завершитися раніше, ніж почалася"
+Loss thresholds cannot be negative,Пороги загасання не можуть бути від'ємними
+Completion stage must be a positive number,Етап завершення має бути додатним числом
+Fiber and reject warehouses must differ,Склад волокна і склад браку мають відрізнятися
+Needs Inspection,Потребує перевірки,Batch
+Passed,Придатна,Batch
+Failed,Непридатна,Batch
+Enter the measured loss before finishing the completion stage,Введіть виміряні втрати перед завершенням етапу
+Fiber reel {0} failed incoming inspection,Бобіна {0} не пройшла вхідний контроль
+Fiber reel {0} has not passed incoming inspection,Бобіна {0} ще не пройшла вхідний контроль
+Fiber reel {0} not found,Бобіну {0} не знайдено
+Fiber thickness does not match: {0} is not used by {1},Товщина не підходить: {0} не використовується в {1}
+Finish the stage or choose a return type,Завершіть етап або оберіть тип повернення
+Item {0} has no serial number series,Номенклатура {0} не має серії серійних номерів
+Loss {0} is above the {1} limit,Втрати {0} перевищують межу {1}
+"Machine {0} stopped, {1} windings finished","Станок {0} зупинено, завершено намоток: {1}"
+Made of rejected fiber,⚠ З непридатного волокна
+No open shift,Немає відкритої зміни
+"Not enough fiber on reel {0}: {1} km left, {2} km needed","Волокна недостатньо на бобіні {0}: залишок {1} км, потрібно {2} км"
+Reel was returned from reject,⚠ Бобіна повернута з браку
+Reel {0}: {1} km,Бобіна {0}: {1} км
+Scan a spool,Відскануйте шпулю
+Scan the fiber reel,Відскануйте бобіну
+Scan the machine,Відскануйте станок
+Scan your employee badge first,Спочатку відскануйте бейдж працівника
+Serial number: {0},Серійний номер: {0}
+Set the fiber reject warehouse in FO Settings,Вкажіть склад браку волокна в Налаштуваннях FO
+"Shift closed: {0} spools, {1} km, {2} rejected","Зміну закрито: шпуль {0}, {1} км, брак {2}"
+Shift started: {0},Зміну розпочато: {0}
+Spool {0},Шпуля {0}
+Spool {0} cannot be worked on: {1},Зі шпулею {0} не можна працювати: {1}
+Spool {0} has no stage in progress,У шпулі {0} немає етапу в роботі
+Spool {0} has no stage to cancel,У шпулі {0} немає етапу для скасування
+Spool {0} is already in use,Шпуля {0} вже використовується
+"Spool {0} is due for stage {1}, this workplace does stage {2}","Шпуля {0} очікує етап {1}, а це робоче місце виконує етап {2}"
+Spool {0} is still on stage {1},Шпуля {0} ще на етапі {1}
+Spool {0} rejected at stage {1},Шпуля {0} забракована на етапі {1}
+Spool {0} scrapped at stage {1},Шпуля {0} утилізована на етапі {1}
+Stage cancelled: {0},Етап скасовано: {0}
+Stage {0} started: {1},Етап {0} розпочато: {1}
+Stopping a machine,Зупинка станка
+Unknown stage result {0},Невідомий результат етапу {0}
+Winding of spool {0},Намотка шпулі {0}
+Winding started: {0} on {1},Намотка розпочата: {0} на {1}
+Work Order {0} belongs to a line that does not use FO spools,"Наряд {0} належить лінії, яка не використовує шпулі FO"
+Work Order {0} is not running,Наряд {0} не запущено
+Workplace {0} is not a winding workplace,Робоче місце {0} не є місцем намотки
+Workplace {0} serves none of the stages of BOM {1},Робоче місце {0} не виконує жодного етапу норми {1}
+Spool Labels,Етикетки шпуль
+Spool Label Template,Шаблон етикетки шпулі
+Spool Label Printer,Принтер етикеток шпуль
+Print Spool Roll,Друк рулону шпуль
+Printed {0} labels: {1} – {2},"Надруковано етикеток: {0}, {1} – {2}"
+Roll size must be between 1 and {0},Розмір рулону має бути від 1 до {0}
+Set the spool label template and printer in FO Settings,Вкажіть шаблон і принтер етикеток шпуль у Налаштуваннях FO
+Choose a supplier,Оберіть постачальника
+Choose the fiber item and the reel length first,Спочатку оберіть волокно і довжину бобіни
+"Continue with {0}, {1} km?","Продовжити з {0}, {1} км?"
+Enter the loss and finish,Введіть загасання і завершіть
+Give the reason for returning the reel from reject,Вкажіть причину повернення бобіни з браку
+No reels scanned yet,Ще не відскановано жодної бобіни
+Purchase Receipt {0} is already submitted,Прихідну накладну {0} вже проведено
+Purchase Receipt {0} submitted,Прихідну накладну {0} проведено
+Reel length must be positive,Довжина бобіни має бути додатною
+Reel {0},Бобіна {0}
+"Reel {0} added, {1} in {2}","Бобіну {0} додано, {1} у {2}"
+Reel {0} failed incoming inspection,Бобіна {0} не пройшла вхідний контроль
+Reel {0} is already inspected: {1},Бобіну {0} вже перевірено: {1}
+Reel {0} is already received,Бобіну {0} вже прийнято
+Reel {0} is not on stock yet: submit its Purchase Receipt first,Бобіни {0} ще немає на складі: спочатку проведіть прихідну накладну
+Reel {0} is not rejected,Бобіна {0} не в браку
+Reel {0} returned from reject,Бобіну {0} повернуто з браку
+Returned from reject by {0}: {1},Повернуто з браку ({0}): {1}
+Scan a reel,Відскануйте бобіну
+Scan the next reel,Відскануйте наступну бобіну
+Set the fiber warehouse in FO Settings,Вкажіть склад волокна в Налаштуваннях FO
+{0} is not a fiber item tracked by reel,{0} не є волокном з обліком по бобінах
+"Label not printed, see Error Log","Етикетку не надруковано, див. журнал помилок"
+Label not printed: no label template or printer for {0},Етикетку не надруковано: немає шаблону або принтера для {0}
+Label sent to {0},Етикетку надіслано на {0}
+Measured: {0},Виміряно: {0}
+Reject %,% браку
+Avg Minutes per Operation,Сер. хвилин на операцію
+Measurement {0} failed: choose a return type for the spool,Замір {0} не пройдено: оберіть тип повернення шпулі
+Signed in: {0},Вхід виконано: {0}
+Spool {0} is not wound yet: choose a Work Order to wind it,"Шпуля {0} ще не намотана: оберіть наряд, щоб намотати її"
+Spool {0} is not wound yet,Шпуля {0} ще не намотана
+Optics,Оптика
+Fiber Reels,Бобіни волокна
+Stock and Quality,Склад і якість
+Not started,Не розпочато
+OTDR measurement simulator,Імітація заміру OTDR
+Simulate Measurement,Імітувати замір
+Serial No or spool,Серійний номер або шпуля
+OTDR simulator is disabled on this site,Імітацію заміру OTDR на цьому сайті вимкнено
+Scan the employee badge on scanner {0} first,Спершу відскануйте бейдж працівника на сканері {0}
+Enter the serial number or spool,Введіть серійний номер або шпулю
+Enter the loss,Введіть загасання
+Return from Reject,Повернути з браку
+Returned From Reject,Повернуто з браку
+Return Reason,Причина повернення
+Give the reason for returning the spool from reject,Вкажіть причину повернення шпулі з браку
+Spool {0} is not rejected,Шпуля {0} не в браку
+Spool {0} returned from reject,Шпулю {0} повернуто з браку
+Spool was returned from reject,Шпулю повернуто з браку
+Select at least one workstation,Оберіть хоча б одну робочу станцію
+Reel Labels,Етикетки бобін
+Reel Label Template,Шаблон етикетки бобіни
+Reel Label Printer,Принтер етикеток бобін
+Printed when a reel arrives without a supplier barcode,"Друкується, коли бобіна прийшла без штрихкоду постачальника"
+The reel label template must be made for Batch,Шаблон етикетки бобіни має бути створений для Партії
+Label not printed: set the reel label template and printer in FO Settings,Етикетку не надруковано: вкажіть шаблон і принтер етикеток бобін у Налаштуваннях FO
+Set the reel label template and printer in FO Settings,Вкажіть шаблон і принтер етикеток бобін у Налаштуваннях FO
+Batch {0} is not a fiber reel,Партія {0} не є бобіною волокна
+Print Reel Label,Друк етикетки бобіни
+Purchase Order {0} is not open for receiving,Замовлення постачальнику {0} не відкрите для приймання
+Draft {0} is for supplier {1}. Add it to stock first or switch the supplier back,Чернетка {0} — для постачальника {1}. Спершу додайте її на склад або поверніть постачальника
+Draft {0} is for {1}. Add it to stock first or switch the order back,Чернетка {0} — для {1}. Спершу додайте її на склад або поверніть замовлення
+direct input,прямого вводу
+Choose the fiber item of order {0},Оберіть волокно із замовлення {0}
+{0} is not in order {1},{0} немає в замовленні {1}
+Order {0} has only {1} km of {2} left to receive,За замовленням {0} лишилось прийняти лише {1} км {2}
+"A number the worker enters before passing the stage, e.g. measured loss","Число, яке працівник вводить перед проходженням етапу, напр. виміряні втрати"
+A worker's shift on one workplace with the units it handled,"Зміна працівника на одному робочому місці з виробами, які він обробив"
+Activate,Активувати
+Attempt,Спроба
+BOM {0} already runs on route {1}: archive it first,Норми {0} вже працюють за маршрутом {1}: спершу заархівуйте його
+BOM {0} has no active process route,Для норм {0} немає активного технологічного маршруту
+Due Stage,Наступний етап
+Empty or 0: no limit,Порожньо або 0 — без обмеження
+Empty: the next stage in order,Порожньо — наступний етап за порядком
+Empty: the same stage again,Порожньо — той самий етап ще раз
+Enter {0} before passing stage {1},Введіть «{0}» перед проходженням етапу {1}
+Finished When the Machine Stops,Завершується зупинкою станка
+From Reject,З браку
+Give the reason for returning the unit from reject,Вкажіть причину повернення виробу з браку
+How many times the stage may be sent to repair. Empty: no limit,Скільки разів етап можна відправити на ремонт. Порожньо — без обмеження
+Last Passed Stage,Останній пройдений етап
+Machine Stage,Етап на станку
+Manual Value,Значення вручну
+Material Quantity,Кількість матеріалу
+Max Attempts,Макс. спроб
+Measurement {0} failed: choose a return type for the unit,Вимірювання {0} не пройдено: оберіть тип повернення виробу
+Next Stage When Passed,"Наступний етап, якщо годен"
+"One unit on its way through a process route, from its first stage to stock and beyond",Один виріб на шляху технологічним маршрутом — від першого етапу до складу й далі
+"Only one stage can put the unit into stock, but rows {0} are all marked","Лише один етап може оприбуткувати виріб, а позначено рядки {0}"
+Only the warehouse head or the production manager can return from reject,Повернути з браку може лише начальник складу або керівник виробництва
+Passing this stage gives the unit its serial number and posts the Manufacture entry,Після проходження цього етапу виріб отримує серійний номер і проводиться випуск продукції
+Previous Version,Попередня версія
+Print Unit Labels,Друк етикеток виробів
+Process Route,Технологічний маршрут
+Process Route Stage,Етап технологічного маршруту
+Production Shift,Зміна
+Production Unit,Виріб у виробництві
+Production Unit Component,Встановлений компонент
+Production Unit Stage,Етап виробу
+Receiving and incoming inspection of fiber reels,Приймання та вхідний контроль бобін волокна
+Route Name,Назва маршруту
+Route {0} has no stage {1},У маршруті {0} немає етапу {1}
+Route {0} has units in progress: create a new version to change its stages,"За маршрутом {0} є вироби в роботі: щоб змінити етапи, створіть нову версію"
+Route {0} was used by units and can only be archived,"Маршрут {0} уже використовувався виробами, його можна лише заархівувати"
+Row {0}: a passed stage cannot lead back to itself,Рядок {0}: пройдений етап не може вести сам на себе
+"Row {0}: stage {1} does not exist, the route has {2} stages","Рядок {0}: етапу {1} немає, у маршруті {2} етапів"
+Row {0}: the max value cannot be negative,Рядок {0}: максимальне значення не може бути від'ємним
+Set the reject warehouse of production line {0},Вкажіть склад браку виробничої лінії {0}
+Stage After Repair,Етап після ремонту
+Stage Performance,Продуктивність етапів
+Stage {0} has used all {1} attempts: send the unit to reject or scrap,Етап «{0}» вичерпав усі {1} спроб: відправте виріб у брак або утиль
+"Stages a unit goes through on a production line, with what happens when it passes or goes to repair","Етапи, які проходить виріб на виробничій лінії, і що відбувається, коли він годен або йде на ремонт"
+"Switch on for lines run by a Process Route: the unit carries its own number from the first stage and gets its serial only at the stage that puts it into stock. Off keeps the old flow, where every Work Order reserves its serials up front.","Увімкніть для ліній, що працюють за технологічним маршрутом: виріб має власний номер з першого етапу, а серійний отримує лише на етапі оприбуткування. Вимкнено — старий порядок, коли кожен наряд резервує серійні номери заздалегідь."
+The label template must be made for Production Unit,Шаблон етикетки має бути для «Виріб у виробництві»
+"The stage runs on a machine and ends when the machine stops, takes the next unit or the shift closes","Етап іде на станку й завершується, коли станок зупиняють, він бере наступний виріб або закривається зміна"
+Unit Enters Stock Here,Оприбуткування тут
+Unit {0} cannot be worked on: {1},З виробом {0} не можна працювати: {1}
+Unit {0} has a production history and cannot be deleted,"Виріб {0} має історію виробництва, його не можна видалити"
+Unit {0} has no stage in progress,У виробу {0} немає етапу в роботі
+Unit {0} is already in use,Виріб {0} уже в роботі
+"Unit {0} is due for stage {1} ({2}), this workplace does stage {3}","Виріб {0} чекає етапу {1} ({2}), а це робоче місце виконує етап {3}"
+Unit {0} is not rejected,Виріб {0} не в браку
+Unit {0} is still on stage {1},Виріб {0} ще на етапі {1}
+Unit {0} rejected at stage {1},Виріб {0} у брак на етапі {1}
+Unit {0} returned from reject,Виріб {0} повернуто з браку
+Unit {0} scrapped at stage {1},Виріб {0} в утиль на етапі {1}
+Unit {0}: components for stage {1},Виріб {0}: компоненти для етапу {1}
+Value Required,Значення обов'язкове
+Work Order {0} belongs to a line that does not track units,"Наряд {0} належить лінії, яка не веде вироби поштучно"
+Workplace {0} serves none of the stages of route {1},Робоче місце {0} не виконує жодного етапу маршруту {1}
+{0} {1} is above the {2} limit,{0} {1} перевищує межу {2}
+Free,Вільний,Production Unit
+In Work,В роботі,Production Unit
+Under Repair,На ремонті,Production Unit
+Rejected,Брак,Production Unit
+Scrapped,Утиль,Production Unit
+Manufactured,Виготовлено,Production Unit
+Completed,Завершено,Production Unit
+Passed,Пройдено,Production Unit Stage
+Repair,Ремонт,Production Unit Stage
+Rejected,Брак,Production Unit Stage
+Scrapped,Утиль,Production Unit Stage
+Cancelled,Скасовано,Production Unit Stage
+Passed,Придатні,Production Shift
+Repair,Ремонт,Production Shift
+Rejected,Брак,Production Shift
+Scrapped,Утиль,Production Shift
+Open,Відкрита,Production Shift
+Closed,Закрита,Production Shift
+Draft,Чернетка,Process Route
+Active,Активний,Process Route
+Archived,Архівний,Process Route
+Add Stage,Додати етап
+Attempt {0},Спроба {0}
+Batch {0} has less than {1} in stock,У партії {0} на складі менше ніж {1}
+Cancel the stage in progress?,Скасувати етап у роботі?
+Choose your workplace,Оберіть своє робоче місце
+Close your shift?,Закрити зміну?
+"Code run when the stage passes, chosen from the hooks registered by apps","Код, що виконується, коли етап пройдено; обирається з хуків, зареєстрованих застосунками"
+Component {0} can no longer be removed,Компонент {0} уже не можна зняти
+Components row {0}: a serialized item is installed one by one,"Компоненти, рядок {0}: серійна позиція встановлюється поштучно"
+Components row {0}: item {1} is not in BOM {2},"Компоненти, рядок {0}: позиції {1} немає в нормах {2}"
+"Components row {0}: stage {1} does not exist, the route has {2} stages","Компоненти, рядок {0}: етапу {1} немає, у маршруті {2} етапів"
+Delete stage {0}? Links to it are cleared.,Видалити етап {0}? Посилання на нього буде очищено.
+Drag to reorder,"Перетягніть, щоб змінити порядок"
+Due for stage {0} ({1}) on another workplace,Чекає етапу {0} ({1}) на іншому робочому місці
+End Shift,Завершити зміну
+Enter the readings: {0},Введіть показники: {0}
+Enters stock,Оприбуткування
+Genealogy,Генеалогія
+Give a serial number or a batch,Вкажіть серійний номер або партію
+Give the reason,Вкажіть причину
+History,Історія
+Hook,Хук
+Install the components of stage {0} first: {1},Спершу встановіть компоненти етапу «{0}»: {1}
+Install: {0},Встановіть: {0}
+Installed {0} {1},Встановлено {0} {1}
+Item {0} is already fully installed at stage {1},Позицію {0} на етапі {1} вже встановлено повністю
+Item {0} is batch tracked: scan the batch,Позиція {0} ведеться партіями: скануйте партію
+Item {0} is not installed at stage {1},Позиція {0} не встановлюється на етапі {1}
+Item {0} is serialized: scan the serial number,Позиція {0} серійна: скануйте серійний номер
+Label When Passed,Етикетка після проходження
+Label not printed: no printer on workplace {0},Етикетку не надруковано: на робочому місці {0} немає принтера
+Measurement Source,Джерело вимірювання
+Measurement adapter {0} is not registered,Адаптер вимірювань {0} не зареєстровано
+New Unit,Новий виріб
+New stage,Новий етап
+No components,Компонентів немає
+No running Work Orders start on this workplace,"Немає активних нарядів, що починаються на цьому робочому місці"
+No stages yet: choose a BOM or add a stage,Етапів ще немає: оберіть норми або додайте етап
+Only a component of the stage in progress can be removed,Зняти можна лише компонент етапу в роботі
+Only {0} more of {1} is needed at stage {2},На етапі {2} потрібно ще лише {0} {1}
+Printed on the workplace printer when the stage passes: a Production Unit or Serial No template,"Друкується на принтері робочого місця, коли етап пройдено: шаблон для виробу або серійного номера"
+Process Route Component,Компонент технологічного маршруту
+Readings the worker or a device records before the stage can pass,"Показники, які працівник або прилад записує, перш ніж етап можна пройти"
+Record the measurement of stage {0} first,Спершу запишіть вимірювання етапу «{0}»
+Returned from reject,Повернуто з браку
+Row {0}: label template {1} must be made for Production Unit or Serial No,Рядок {0}: шаблон етикетки {1} має бути для виробу або серійного номера
+Row {0}: stage hook {1} is not registered,Рядок {0}: хук етапу {1} не зареєстровано
+Save Measurement,Зберегти вимірювання
+"Scan a serial number, batch or item","Скануйте серійний номер, партію або позицію"
+Scan a unit,Скануйте виріб
+Scan or type the unit or its serial number,Скануйте або введіть виріб чи його серійний номер
+Serial No {0} is already installed in another unit,Серійний номер {0} уже встановлено в інший виріб
+Serial No {0} is not in stock,Серійного номера {0} немає на складі
+"Shift closed: {0} units, {1} passed, {2} rejected","Зміну закрито: виробів {0}, пройдено {1}, брак {2}"
+Shift since {0} on {1},Зміна з {0} на {1}
+Shown to the worker on the stage,Показується працівнику на етапі
+Stage Actions,Дії етапу
+Stage Hook,Хук етапу
+Stage Table,Таблиця етапів
+Stage {0},Етап {0}
+Stage {0} has no measurement,Етап «{0}» не має вимірювання
+Stage {0} is in progress on workplace {1},Етап {0} у роботі на робочому місці {1}
+Stage {0}: {1},Етап {0}: {1}
+Start Unit,Почати виріб
+Start stage {0}: {1},Почати етап {0}: {1}
+This stage finishes when the machine stops,Цей етап завершується зупинкою станка
+Unit Genealogy,Генеалогія виробу
+Unit Stage,Етап виробу
+Unit or Component,Виріб або компонент
+Unit was returned from reject,Виріб повернуто з браку
+Unit {0} is in progress on workplace {1},Виріб {0} у роботі на робочому місці {1}
+Unit {0} is new: choose a Work Order to start it,"Виріб {0} новий: оберіть наряд, щоб почати"
+"Unit {0}, stage {1}","Виріб {0}, етап {1}"
+Unit {0}: component removed at stage {1},Виріб {0}: компонент знято на етапі {1}
+"Unit, Serial No or Batch","Виріб, серійний номер або партія"
+Unknown measurement source {0},Невідоме джерело вимірювання {0}
+What must be installed in the unit at each stage before it can pass,"Що має бути встановлено у виріб на кожному етапі, перш ніж його можна пройти"
+Where Used,Де використано
+Work Order {0} has no source warehouse for {1},У наряді {0} немає складу-джерела для {1}
+Your user is not linked to an employee,Ваш користувач не прив'язаний до працівника
+attempt {0},спроба {0}
+passed,пройдено
+repair,ремонт
+same stage,той самий етап
+stage {0},етап {0}
+{0} attempts,спроб: {0}
+{0} components,компонентів: {0}
+{0} files,файлів: {0}
+{0} is not a production unit or its serial number,{0} — не виріб і не його серійний номер
+"{0} is not a production unit, serial number or batch","{0} — не виріб, не серійний номер і не партія"
+"{0} is not a serial number, batch or item","{0} — не серійний номер, не партія і не позиція"
+{0} was not made as a production unit: choose Where Used,{0} не виготовлявся як виріб: оберіть «Де використано»
+Manual,Вручну,Production Unit Stage
+Scanner,Сканер,Production Unit Stage
+Device,Прилад,Production Unit Stage
+App,Застосунок,Production Unit Stage
+Repair,Ремонт,Production Unit
+Reject,Брак,Production Unit
+Scrap,Утиль,Production Unit
+Machine,Станок,Production Unit
+Stage {0} runs on a machine: scan the machine,Етап {0} виконується на станку: відскануйте станок
+Machine {0} is not available,Станок {0} недоступний
+Machine: {0},Станок: {0}
+Unit {0}: this stage runs on a machine,Виріб {0}: цей етап виконується на станку
+"Machine {0} stopped, {1} units finished their stage","Станок {0} зупинено, виробів завершили етап: {1}"
+Stop a machine,Зупинка станка
+{0} is not a machine,{0} — не станок
+Scan the machine barcode or choose it,Відскануйте штрихкод станка або виберіть його
+Machine for the stage,Станок для етапу
+Stop Machine,Зупинити станок
+Loaded {0} {1},Завантажено {0} {1}
+Contains components returned from reject,"Містить компоненти, повернуті з браку"
+Load before the machine: {0},Завантажте перед станком: {0}
+Load before the machine,Завантажити перед станком
+"Scan each serial number, batch or item, one per line: {0}","Відскануйте кожен серійний номер, партію або позицію, по одному в рядку: {0}"
+Allowed {0},Допустимо {0}
+Measurement failed: {0},Вимірювання не пройдено: {0}
+Choose a return type for the unit,Оберіть тип повернення виробу
+"Item {0} has no active process route, neither has its template","Для товару {0} немає активного маршруту, і для його шаблону теж"
+Item {0} already runs on route {1}: archive it first,Товар {0} уже йде за маршрутом {1}: спершу заархівуйте його
+Set a sample BOM to check the route against,"Вкажіть зразкову норму, щоб перевірити маршрут"
+"{0} is installed at stage {1}, after the unit enters stock at stage {2}","{0} ставиться на етапі {1}, а виріб оприбутковується вже на етапі {2}"
+{0} is serialized but needs {1} per unit,"{0} має серійні номери, але на виріб потрібно {1}"
+Route {0} does not fit the bill of materials:,Маршрут {0} не відповідає нормі:
+"Sample BOM {0} is for {1}, not for {2} or its variants","Зразкова норма {0} — для {1}, а не для {2} чи його варіантів"
+Item or Template,Товар або шаблон
+Sample BOM,Зразкова норма
+"Work orders for this item, or for any variant of this template, run on the route",За маршрутом ідуть наряди на цей товар або на будь-який варіант цього шаблону
+Consumed when the unit enters stock,Списується під час оприбуткування
+Every component fits the route,Усі компоненти лягають на маршрут
+Components of BOM {0},Компоненти норми {0}
+Check Against BOM,Перевірити за нормою
+No stages yet: choose a sample BOM or add a stage,Етапів ще немає: оберіть зразкову норму або додайте етап
+{0}: operation {1} is not a stage of the route,{0}: операції {1} немає серед етапів маршруту
+"{0}: operation {1} is on several stages, the stage is ambiguous","{0}: операція {1} є на кількох етапах, етап неоднозначний"
+Fills the stages and shows which components each stage takes; production uses the work order's own BOM,"Заповнює етапи й показує, які компоненти бере кожен етап; у виробництві береться норма самого наряду"
+Components come from the BOM rows that name this stage's operation,"Компоненти беруться з рядків норми, де вказано операцію цього етапу"
+Component from reject,Компонент з браку
+By Day,По днях
+By Item,По номенклатурі
+Unit {0}: unused material returned at reject,Виріб {0}: невикористаний матеріал повернуто при браку
+Fiber break: {0} km of {1} km,Обрив волокна: {0} км з {1} км
+"Fiber Break Tolerance, km","Допуск обриву волокна, км"
+A rejected coil counts as a fiber break when OTDR shows the fiber shorter than wound by more than this,"Бракована котушка вважається обривом, якщо OTDR показав волокно коротшим за намотане більше ніж на це значення"
+Fiber Thickness Attribute,Атрибут товщини волокна
+Item attribute of the coil that names the fiber thickness it needs; a reel of another thickness is refused at winding,"Атрибут котушки, що задає потрібну товщину волокна; бобіну іншої товщини не дасть намотати"
+"Fiber reel {0} is {1}, this coil needs {2}","Бобіна {0} має товщину {1}, а ця котушка потребує {2}"
+Rewound from {0},Перемотано з {0}
+Unit {0} cannot be rewound onto itself,Виріб {0} не можна перемотати сам на себе
+Rejected unit {0} has no material left to rewind,У бракованому виробі {0} не лишилось матеріалу для перемотки
+{0} {1} rewound onto unit {2},{0} {1} перемотано на виріб {2}
+Rejected With Material,Брак з матеріалом
+"Started By","Розпочав"
+"Started By Name","Ім'я того, хто розпочав"
+"started by {0}","розпочав(ла) {0}"
+"Material of unit {0} was already rewound from {1}, it cannot be rewound again","Матеріал виробу {0} вже перемотували з {1}, удруге перемотати не можна"
+Unit Marking,Маркування
+Stock Only,Лише залишок
+Preparation Type,Тип підготовки
+Preparation Warehouse,Склад підготовки
+Where the prepared items wait for the line,Де підготовлене чекає на лінію
+Unit Marking: the numbered label turns this item into a unit before its first stage. Stock Only: the item is prepared ahead and counted in stock,Маркування: наклейка з номером перетворює позицію на виріб до першого етапу. Лише залишок: позицію готують наперед і рахують на складі
+Preparation Table,Таблиця підготовки
+Preparations,Підготовчі процеси
+Add Preparation,Додати підготовку
+Base Item,Основа виробу
+What the unit number was stuck on at marking,На що наклеєно номер виробу під час маркування
+Marked By,Промаркував
+Marked On,Промарковано
+Process Route Preparation,Підготовчий процес маршруту
+"Row {0}: {1} is marked with unit numbers, it cannot have its own serials, batches or variants","Рядок {0}: {1} маркується номерами виробів, тому не може мати власних серійних номерів, партій чи варіантів"
+"Unit {0} is marked as {1}, Work Order {2} needs {3}","Виріб {0} промарковано як {1}, а наряд {2} потребує {3}"
+Unit {0} is not marked: Work Order {1} needs {2},Виріб {0} не промарковано: наряд {1} потребує {2}
+{0} is not marked with unit numbers on any active route,{0} не маркується номерами виробів у жодному активному маршруті
+The bill of materials has none of the marked items: {0},"У нормі немає жодної з позицій, що маркуються: {0}"
+Stick the label and scan it,Наклейте номер і відскануйте його
+Marking {0},Маркуємо {0}
+Choose what you are marking first,"Спершу оберіть, що маркуєте"
+{0} is already marked as {1},{0} уже промарковано як {1}
+was {0},було {0}
+Marked and free: {0},Промарковано й вільно: {0}
+Scan a unit label,Відскануйте наклейку виробу
+Select at least one unit,Оберіть хоча б один виріб
+Units marked: {0},Промарковано виробів: {0}
+Mark Units,Промаркувати
+Marked and free,Промарковано й вільно
+Needed for work orders,Потрібно за нарядами
+Save the route to see the numbers,"Збережіть маршрут, щоб побачити кількість"
+Short by {0},Не вистачає {0}
+Enough for work orders,На наряди вистачає
+Move to preparation,Перемістити на підготовку
+Send to Repair,В ремонт
+Send unit {0} to repair?,Відправити виріб {0} у ремонт?
+Send the unit to repair,Відправте виріб у ремонт
+Measurement {0} failed: send the unit to repair,Вимірювання {0} не пройдено: відправте виріб у ремонт
+Finish the stage or send the unit to repair,Завершіть етап або відправте виріб у ремонт
+The unit waits for a repair decision on its card,Виріб на ремонті: рішення ставиться на його картці
+Was under repair,Був на ремонті
+Was Under Repair,Був на ремонті
+Unit was under repair,⚠ Виріб був на ремонті
+Repair Description,Опис ремонту
+Describe the repair,Опишіть ремонт
+Return to Stage,Повернути на етап
+Scrap Unit,Списати в утиль
+The unit is closed and its components are written off. This cannot be undone here.,"Виріб буде закрито, а його компоненти списано. Скасувати це тут не можна."
+Only the warehouse head or the production manager can decide on a unit under repair,Рішення щодо виробу на ремонті приймає лише начальник складу або керівник виробництва
+Unit {0} is not under repair,Виріб {0} не на ремонті
+Choose the stage to return the unit to,"Оберіть етап, на який повернути виріб"
+"Material of unit {0} was already rewound, it cannot be rewound again","Матеріал виробу {0} вже перемотували, удруге перемотати не можна"
+Returned from repair to stage {0},Повернуто з ремонту на етап {0}
+Unit {0} scrapped from repair,Виріб {0} списано в утиль з ремонту
+Unit {0}: unused material returned at repair,Виріб {0}: невикористаний матеріал повернуто при ремонті
+Unit {0} under repair has no material left to rewind,У виробі {0} на ремонті не лишилось матеріалу для перемотки
+"Shift closed: {0} units, {1} passed, {2} sent to repair","Зміну закрито: виробів {0}, пройдено {1}, у ремонт {2}"
+Repair %,% ремонту
+Stages a unit goes through on a production line,"Етапи, які проходить виріб на виробничій лінії"
+Scan the parts first: {0},Спершу відскануйте частини: {0}
+Not finished yet on machine {0}: {1},Ще не завершено на станку {0}: {1}
+Inspection required,Потрібен контроль
+Part installed: {0},Частину встановлено: {0}
+Hook {0} is not registered,Дію {0} не зареєстровано
+Operation {0} of the bill of materials is not a stage of the route,Операції {0} з норми немає в маршруті
+Part {0} ({1}) does not join at stage {2},Частина {0} ({1}) не встановлюється на етапі {2}
+Unit {0} already has its part {1},У виробі {0} вже є частина «{1}»
+Part {0} belongs to another company,Частина {0} належить іншій компанії
+"Part {0} was made for Work Order {1}, its components differ from Work Order {2}","Частину {0} зроблено за нарядом {1}, її склад відрізняється від наряду {2}"
+Unit {0}: moved to the line of the product,Виріб {0}: переміщено на лінію готового виробу
+Part {0} is not ready,Частина {0} ще не готова
+Part {0} installed: {1},Встановлено частину {0}: {1}
+{0} is not a part of unit {1},{0} не входить до складу виробу {1}
+"Unit {0} is already in stock, its parts cannot be removed","Виріб {0} вже на складі, його частини не зняти"
+Part {0} removed: {1},Знято частину {0}: {1}
+Issue the serial number,Видати серійний номер
+Put the unit into stock,Оприбуткувати на склад
+Print a label,Надрукувати етикетку
+Tie the unit number to the item,Прив'язати номер до номенклатури
+Unit {0} is marked as {1} and starts on the main line,"Виріб {0} промарковано як {1}, він починається на основній лінії"
+Unit {0} is not marked as {1},Виріб {0} не промарковано як {1}
+Workplace {0} starts several branches of route {1}: {2},Робоче місце {0} починає кілька гілок маршруту {1}: {2}. Розведіть їх по різних місцях
+"Unit {0} is new, workplace {1} starts no branch of route {2}. It starts with: {3}","Виріб {0} новий, а на робочому місці {1} маршрут {2} не починається. Він починається з: {3}"
+Label {0} sent to {1},Етикетку «{0}» надіслано на {1}
+Check the fiber reel: inspection and thickness,Перевірити бобіну: контроль і товщина
+Return the fiber left after a break to the reel,При обриві повернути залишок на бобіну
+An operation can be only one stage: {0},Операція може бути лише одним етапом: {0}
+Branch names must differ,Назви гілок мають відрізнятися
+Row {0}: the route has no branch {1},Рядок {0}: у маршруті немає гілки {1}
+"Branch {0} joins at {1}, which is not a stage of the route","Гілка {0} вливається в «{1}», але такого етапу немає"
+Branch {0} can join only the main line,Гілка {0} може вливатися лише в основну лінію
+Nothing can join branch {0},У гілку {0} нічого не може вливатися
+Branch {0} joins itself,Гілка {0} вливається сама в себе
+Row {0}: choose what is measured,"Рядок {0}: оберіть, що вимірюється"
+Row {0}: inspect more than 0 and up to 100 percent of the order,Рядок {0}: частка контролю має бути більше 0 і не більше 100%
+Only one stage can put the unit into stock,Оприбуткування може бути лише на одному етапі
+The unit enters stock on the main line only,Оприбуткування можливе лише на основній лінії
+Hook {0}: {1} is not a stage of the route,Дія «{0}»: етапу {1} немає в маршруті
+Hook {0} does not work on event {1},Дія «{0}» не працює на події «{1}»
+Hook {0}: fill in {1},Дія «{0}»: заповніть {1}
+Label template {0} must be made for Production Unit or Serial No,Шаблон етикетки {0} має бути для виробу або серійного номера
+The main line has no stages,На основній лінії немає етапів
+Branches without stages: {0},Гілки без етапів: {0}
+No stage puts the unit into stock: add the hook to a stage,Жоден етап не оприбутковує виріб: додайте цю дію до етапу
+No bill of materials of {0} has these operations: {1},Жодна норма {0} не має цих операцій: {1}
+Every operation of the BOM is already a stage,Усі операції норми вже є етапами
+Operations come from the bills of materials of the item,Операції беруться з норм виробу
+Empty: as the operation,Порожньо — як операція
+Scan the Machine,Сканувати станок
+Not measured,Без контролю
+Inspected Part of the Order,Яку частину партії перевіряти
+"100: every unit. Less: units are picked evenly, in the order they arrive","100 — кожен виріб. Менше — рівномірно, за порядком надходження"
+Branch {0} joins at this stage: change the branch first,У цей етап вливається гілка {0}: спершу змініть гілку
+Add Branch,Додати гілку
+Route Branch,Гілка
+What Moves,Що рухається
+"Unit: a part with its own number, scanned in at the joining stage. Blank: a numbered part whose number becomes the number of the product. Batch: material received and inspected on its own workplaces","Частина — має свій номер, його сканують на етапі злиття. Заготовка — її номер стає номером виробу. Матеріал — приймають і перевіряють на окремих робочих місцях"
+Joins at Stage,Вливається в етап
+Joins at Operation,Вливається в операцію
+Delete branch {0} with its stages?,Видалити гілку {0} разом з етапами?
+Empty: the serial number label of the item,Порожньо — етикетка серійного номера виробу
+in work,у роботі
+machines,станків
+in repair,у ремонті
+{0} of {1},{0} з {1}
+{0} of {1} marked,промарковано {0} з {1}
+{0} in stock,на складі {0}
+not needed now,зараз не потрібні
+{0} waiting for inspection,чекає контролю: {0}
+ready to join,готово до злиття
+none ready,готових немає
+Main Line,Основна лінія
+No work orders on this route,За цим маршрутом немає нарядів
+Process Settings,Налаштування процесу
+Numbers are for running work orders,Цифри за відкритими нарядами
+Take Stages from BOM,Взяти етапи з норми
+This part is installed in unit {0},Ця частина у складі виробу {0}
+The part is ready: scan it where it joins the product,Частина готова: відскануйте її на етапі злиття
+Measure the unit with the device,Виміряйте виріб приладом
+scan its number,відскануйте номер
+Remove Part,Зняти частину
+Tables,Таблиці
+Route Process,Процес
+Branches,Гілки
+Hooks,Дії
+Empty: the main line,Порожньо — основна лінія
+Entered Stock With,Оприбутковано документом
+Part of Unit,У складі виробу
+Process Route Branch,Гілка технологічного маршруту
+Process Route Hook,Дія технологічного маршруту
+Component,Деталь відскановано,Process Route
+Start,Старт,Process Route
+Before Pass,Перед завершенням,Process Route
+After Pass,Після завершення,Process Route
+Measured,Виміряно,Process Route
+Repair,У ремонт,Process Route
+Component,Деталь відскановано,Process Route Hook
+Start,Старт,Process Route Hook
+Before Pass,Перед завершенням,Process Route Hook
+After Pass,Після завершення,Process Route Hook
+Measured,Виміряно,Process Route Hook
+Repair,У ремонт,Process Route Hook
+Unit,Частина,Process Route Branch
+Blank,Заготовка,Process Route Branch
+Batch,Матеріал,Process Route Branch
+Manual,Вручну,Process Route Stage
+Device,Приладом,Process Route Stage
+Ready,Готово до злиття,Production Unit
+Merged,У складі виробу,Production Unit
+How to Inspect,Як контролюємо
+"{0}, need {1}","є {0}, треба {1}"
+Name of the Stage,Назва етапу
+Stage Inspection,Контроль
+Part,Частина
+Attach File,Додати файл
+Bills of Materials,Норми
+Work orders with these bills of materials run on the route. Other bills of the same item or of its variants join by themselves if their operations are the same,"За маршрутом ідуть наряди з цими нормами. Інші норми того самого виробу чи його варіантів підхоплюються самі, якщо операції однакові"
+BOM {0} is on no active process route: add it to a route,Норми {0} немає в жодному активному маршруті: додайте її до маршруту
+"BOM {0} fits several routes, add it to one of them: {1}","Норма {0} підходить кільком маршрутам, додайте її до одного з них: {1}"
+A bill of materials is listed twice,Норму вказано двічі
+BOM {0} belongs to another company,Норма {0} належить іншій компанії
+BOM {0} already runs on route {1},Норма {0} вже йде за маршрутом {1}
+BOM {0} has operations that are not stages of the route: {1},"У нормі {0} є операції, яких немає в маршруті: {1}"
+"BOM {0} has no operation {1}, where the unit enters stock","У нормі {0} немає операції «{1}», на якій виріб оприбутковується"
+Add a bill of materials to the route,Додайте до маршруту норму
+No bill of materials of the route has these operations: {0},Жодна норма маршруту не має цих операцій: {0}
+The bill of materials has no part to mark for branch {0},У нормі немає деталі для маркування в гілці «{0}»
+"The bill of materials has no operation {0}, where the unit enters stock","У нормі немає операції «{0}», на якій виріб оприбутковується"
+skips: {0},минає: {0}
+Bills of materials that fit the route,"Норми, що підходять маршруту"
+Add to Route,Додати до маршруту
+Bills that also fit: {0},Підходять ще норми: {0}
+Operations come from the bills of materials of the route,Операції беруться з норм маршруту
+Process Route BOM,Норма маршруту
+A break cannot be recorded on stage {0},На етапі «{0}» обрив не фіксується
+Unit {0} has no fiber,На виробі {0} немає волокна
+Measure the fiber with OTDR or enter how many km are wound,"Виміряйте волокно на OTDR або введіть, скільки км намотано"
+"The unit holds {0} km of fiber, at a break less than that is left: {1} km","На виробі {0} км волокна, при обриві має лишитися менше, а вказано {1} км"
+Return the rest of the fiber to the reel,Повернути залишок на бобіну
+Unit {0}: no OTDR measurement after winding,Виріб {0}: після намотки немає заміру OTDR
+Enter how many km are wound and finish,"Введіть, скільки км намотано, і завершіть"
+Fiber Break,Обрив
+"Wound before the break, km","Намотано до обриву, км"
+No OTDR measurement after winding: enter the length by hand,Після намотки немає заміру OTDR: введіть довжину вручну
+From the latest OTDR measurement,З останнього заміру OTDR
+Fiber break on unit {0},Обрив на виробі {0}
+Record the Break,Зафіксувати обрив
+Break,Обрив,Process Route
+Break,Обрив,Process Route Hook
+Started: {0},Розпочато: {0}
+Unit {0} is due for: {1}. This workplace does: {2},Виріб {0} чекає етапу: {1}. Це робоче місце робить: {2}
+"Machine {0} is of type {1}, stage {2} needs {3}","Станок {0} має тип «{1}», а етап «{2}» потребує «{3}»"
+The last stage of unit {0} cannot be undone here,Останній етап виробу {0} тут не можна скасувати
+Unit {0}: stage {1} reopened,Виріб {0}: етап «{1}» відкрито знову
+Unit {0} is being rewound onto unit {1},Виріб {0} зараз перемотують на виріб {1}
+Held Until the Stage Ends,Закріплено до кінця етапу
+Rewound Row,Рядок перемотки
+scrapped,утиль
+Reopen stage {0},Повернути етап «{0}»
+Reopen stage {0}?,Повернути етап «{0}» у роботу?
+Next: {0},Далі: {0}
+Done: {0},Завершено: {0}
+"Scan a unit, or Cancel to reopen the stage","Скануйте виріб або «Скасувати», щоб повернути етап"
+Confirm with Done or press Cancel,Підтвердьте «Етап пройдено» або скасуйте
+Keep After Timeout,Зберігати після паузи
+"The value survives the state timeout, until it is changed or the shift ends","Значення не скидається через паузу, доки його не змінять або не закриють зміну"
+Draft {0} continued,Продовжено накладну {0}
+The labels are marked at once. Leave empty to mark them by scanning,Етикетки одразу промарковані. Порожньо – маркувати скануванням
+over {0} km,понад {0} км
+{0}–{1} km,{0}–{1} км
+"{0}, reels","{0}, бобін"
+"{0}, km","{0}, км"
+Fiber Left,Залишок волокна
+Reel,Бобіна
+Incoming Inspection,Вхідний контроль
+"Left, km","Залишок, км"
+"Being Wound, km","Намотується, км"
+Thickness,Товщина
+Fiber Reels Report,Залишки бобін
+Returned from Reject,Повернута з браку
+By Length,За довжиною
+By Reel,За бобінами
+"Ranges, km","Діапазони, км"
+Show Empty Reels,Показати порожні
+Purchase Receipt {0} is already being submitted,Накладна {0} вже проводиться
+"Purchase Receipt {0}: {1} reels are being submitted, this takes a few minutes","Накладна {0}: проводимо {1} бобін, це кілька хвилин"
+Not submitted: {0},Не проведено: {0}
+"Workplace {0} inspects {1} on no active route: set the measurement on a batch stage of the route","Робоче місце {0} не перевіряє {1} у жодному активному маршруті: задайте вимірювання на етапі гілки матеріалу в маршруті"
+"Routes measure {0} differently on workplace {1}: {2}","Маршрути по-різному вимірюють {0} на робочому місці {1}: {2}"
+"Batch {0}, stage {1}","Партія {0}, етап {1}"
+Moved to {0},Переміщено на {0}
+Move a failed reel to the reject warehouse,Перемістити непридатну бобіну на склад браку
+Hook {0} does not fit stage {1},Хук {0} не підходить для етапу {1}
+The scanner has no workplace,Сканер не прив'язано до робочого місця
+Enter the readings and finish,Введіть показники і завершіть
+The route does not fit the bills of materials,Маршрут не відповідає нормам
+Fiber Reels by Length,Залишки бобін за довжиною
+Inspect Every Nth Unit,Контролювати кожен N-й виріб
+"1: every unit. 3: the 3rd, 6th, 9th unit of the order, in the order they arrive","1 — кожен виріб. 3 — 3-й, 6-й, 9-й виріб наряду, за порядком надходження на етап"
+every {0}th,кожен {0}-й
+"Row {0}: inspect every unit or every Nth, N from 1","Рядок {0}: контролюйте кожен виріб або кожен N-й, N від 1"
+Empty Reels,Порожні бобіни,
+Scrap the unit when the material breaks again after a rewind,Списати в утиль при повторному обриві після перемотки,
+Unit {0} scrapped: the material broke again after a rewind,Виріб {0} списано в утиль: повторний обрив після перемотки,
+Flow Hook,Хук маршруту,
+Flow Hook Event,Подія хука,
+Works on,Працює на,
+Uses Label Template,Використовує шаблон етикетки,
+"Latin letters, digits and underscores: the name routes refer to","Латиниця, цифри і підкреслення: за цим ім'ям маршрути посилаються на хук",
+"Define run(e): e.unit, e.stage, e.row, e.hook, e.event and the event data. Return a note or None. For a break hook also define measured(unit): the suggested length.","Визначте run(e): e.unit, e.stage, e.row, e.hook, e.event і дані події. Поверніть примітку або None. Для хука обриву ще measured(unit): підказана довжина.",
+"Key: latin letters, digits and underscores, starting with a letter","Ключ: латиниця, цифри і підкреслення, починається з літери",
+An event is listed twice,Подію вказано двічі,
+Script error on line {0}: {1},Помилка в скрипті в рядку {0}: {1},
+The script must define run(e),Скрипт має визначати run(e),
+Used in routes,Використовується в маршрутах,
+Not used in any route,Не використовується в жодному маршруті,
+Open hook,Відкрити хук,
+Label,Назва,Flow Hook
+Events,Події,Flow Hook
+Collapse,Згорнути,
+{0} more,ще {0},
+No open work orders on this route,На цьому маршруті немає відкритих нарядів,
+Latest {0} shown,Показано останні {0},
+All open work orders,Усі відкриті наряди,
+Norms: hidden,Норми: не показувати,
+Norms: {0},Норми: {0},
+Numbers are for the chosen work order,Цифри за обраним нарядом,
+BOM {0} is not on route {1},Норма {0} не належить маршруту {1},
+Not enough,Не вистачає,
+Open the route overview for this work order,Відкрити огляд маршруту за цим нарядом,
+Production Stages,Етапи виробництва,
+"Length from, km","Довжина від, км",
+"Length to, km","Довжина до, км",
+Received from,Отримано з,
+Received to,Отримано по,
+Open Work Orders,Відкриті наряди,Process Route
+Completed Work Orders,Завершені наряди,Process Route
+Norm per unit,Норма на 1 виріб,
+Numbers are for the chosen sales order,Цифри за обраним замовленням клієнта,
+Open the route overview for this sales order,Відкрити огляд маршруту за цим замовленням,
+"{0} {1} / pc","{0} {1} / виріб"
+only BOM {0},лише норма {0}
+This BOM consumes nothing here,Нічого не списується
+"By Work Orders","За нарядами"
+"By Norms","За нормами"
+Numbers are for work orders on this BOM,Цифри за нарядами на цю норму
+"Work orders: {0}","Нарядів: {0}"
+"Its route has {0} more branches","У його маршруті ще гілок: {0}"
+"{0} more tiers","Ще ярусів: {0}"
+"Whole Tree","Усе дерево"
+"Close the Tree","Закрити дерево"
+"Multi-level BOM is turned off: {0} are made by their own work orders on their own routes","Багаторівневу норму вимкнено: {0} робляться власними нарядами за своїми маршрутами"
+"{0} is made on route {1}, but the BOM does not say at which stage it is used","{0} робиться за маршрутом {1}, але в нормі не вказано, на якому етапі її використовують"
+"{0} from route {1} is used at operation {2}, which is not a stage of the route","{0} з маршруту {1} використовується на операції {2}, якої немає серед етапів маршруту"
+"Fit to Screen","Вписати в екран"
+Flow Hook Param,Параметр хука
+"Link: the DocType. Select: values, one per line","Посилання: тип документа. Вибір: значення, по одному в рядку"
+"Link only: filters the value must match, e.g. {""reference_doctype"": [""in"", [""Serial No""]]}","Лише для посилання: фільтри, яким має відповідати значення, напр. {""reference_doctype"": [""in"", [""Serial No""]]}"
+What the route fills in for this hook; the script reads it as e.params.<key>,Що маршрут заповнює для цього хука; скрипт читає це як e.params.<ключ>
+"Parameter key: latin letters, digits and underscores, starting with a letter","Ключ параметра: латинські літери, цифри й підкреслення, починається з літери"
+A parameter is listed twice,Параметр вказано двічі
+Parameter {0}: set the options,Параметр {0}: заповніть опції
+Parameter {0}: DocType {1} not found,Параметр {0}: тип документа {1} не знайдено
+Parameter {0}: filters are not valid JSON,Параметр {0}: фільтри — некоректний JSON
+Hook {0}: wrong value of {1},Хук {0}: неправильне значення {1}
+Batch Attribute,Характеристика партії
+Batch {0} failed incoming inspection,Партія {0} не пройшла вхідний контроль
+Batch {0} has not passed incoming inspection,Партія {0} ще не пройшла вхідний контроль
+Batch {0} is already inspected: {1},Партію {0} вже перевірено: {1}
+"Batch {0} is in {1} warehouses, expected one","Партія {0} лежить на {1} складах, а має на одному"
+Batch {0} is not in {1},Партії {0} немає на {1}
+Batch {0} is not on stock,Партії {0} немає на складі
+Batch {0} is not on stock yet: submit its Purchase Receipt first,Партії {0} ще немає на складі: спершу проведіть її прихідну накладну
+Batch {0} is not rejected,Партія {0} не в браку
+Batch {0} not found,Партію {0} не знайдено
+Batch {0} returned from reject,Партію {0} повернуто з браку
+"Batch {0}: {1} is {2}, this item needs {3}","Партія {0}: {1} — {2}, а цьому виробу потрібно {3}"
+Give the reason for returning the batch from reject,Вкажіть причину повернення партії з браку
+Its value on the batch must match the same attribute of the item variant,Значення в партії має збігатися з таким самим атрибутом варіанта виробу
+Label not printed: {0},Етикетку не надруковано: {0}
+Set the default warehouse of {0} or receive it by a purchase order,Вкажіть склад за замовчуванням для {0} або приймайте за замовленням постачальнику
+no label of purpose {0} on item {1},у номенклатури {1} немає етикетки з призначенням {0}
+no printer: set it on the item label row or on the workplace,немає принтера: вкажіть його в рядку етикетки номенклатури або на робочому місці
+Unit {0} has no material taken from batches,"У виробі {0} немає матеріалу, взятого з партій"
+Enter how much {0} is left on the unit,"Вкажіть, скільки {0} лишається на виробі"
+"The unit holds {0} {2}, at a break less than that is left: {1} {2}","На виробі {0} {2}, при обриві лишається менше: {1} {2}"
+Break: {0} {2} of {1} {2} left on the unit,Обрив: на виробі лишається {0} {2} з {1} {2}
+Unit {0}: nothing measured how much material is left,"Виріб {0}: немає заміру, скільки матеріалу лишилося"
+Enter how much {0} is left on the unit and finish,"Вкажіть, скільки {0} лишається на виробі, і завершіть"
+Whole Units Only,Лише цілі одиниці
+"Leave only whole units on the item (e.g. whole km), the rest goes back to the batch","Лишати на виробі лише цілі одиниці (наприклад, цілі км), решта повертається на партію"
+Add step,Додати крок
+"Barcode, command or unit; {unit} is the last unit of the run","Штрихкод, команда або виріб; {unit} — останній виріб прогону"
+Choose the employee who runs the scenario,"Оберіть працівника, який проганяє сценарій"
+"Distance, km","Відстань, км"
+Down,Вниз
+Every run replays all steps on live data and rolls everything back,Кожен прогін повторює всі кроки на живих даних і все відкочує
+"Field value, OTDR loss in dB, or what a new unit is marked as","Значення поля, втрати OTDR у дБ або чим промарковано новий виріб"
+Flow Scenario,Сценарій маршруту
+Flow Scenario Step,Крок сценарію маршруту
+Last unit of the run,Останній виріб прогону
+Last unit,Останній виріб
+Unit code,Виріб
+Marked as (optional),Промарковано як (необов'язково)
+New scenario,Новий сценарій
+New unit {0},Новий виріб {0}
+No state,Без стану
+Other workplaces,Інші робочі місця
+Route Simulator: {0},Симулятор маршруту: {0}
+Route posts,Пости маршруту
+Run,Прогнати
+Running…,Проганяю…
+Save as New,Зберегти як новий
+Scan at {0},Скан на {0}
+Scenario Name,Назва сценарію
+Scenario saved,Сценарій збережено
+Simulator,Симулятор
+Step {0}: choose the workplace,Крок {0}: оберіть робоче місце
+Steps,Кроки
+Unknown scenario action: {0},Невідома дія сценарію: {0}
+Who scans; empty means the employee of the user who runs it,"Хто сканує; порожньо — працівник користувача, який запускає"
+Rate per km,Ціна за км
+Fiber warehouse,Склад волокна
+Fill in first: {0},Спочатку заповніть: {0}
+Piece {0} is already counted in {1},Шматок {0} уже пораховано в {1}
+Fiber inventory,Інвентаризація волокна
+Reason {0} needs a comment,Причина {0} потребує коментаря
+Scan the piece or print its label first,Спочатку відскануйте шматок або надрукуйте його етикетку
+Piece length must be positive,Довжина шматка має бути більшою за нуль
+not for disposal,не в утиль
+to disposal: {0},в утиль: {0}
+"{0}: {1} km, {2}","{0}: {1} км, {2}"
+Nothing counted yet,Ще нічого не пораховано
+"Stock Entry {0}: {1} pieces are being submitted, this takes a few minutes","Рух ТМЦ {0}: {1} шматків проводиться, це займе кілька хвилин"
+Stock Entry {0} submitted: {1} pieces,Рух ТМЦ {0} проведено: {1} шматків
+Finish piece {0} first: measure it or enter the length,Спочатку завершіть шматок {0}: виміряйте його або введіть довжину
+Piece {0},Шматок {0}
+Measure it with the reflectometer or enter the length,Виміряйте рефлектометром або введіть довжину
+Scan the next piece,Скануйте наступний шматок
+Scan a piece,Скануйте шматок
+Piece {0} is already counted,Шматок {0} уже пораховано
+Open the inventory session on this workplace first,Спочатку відкрийте інвентаризацію на цьому робочому місці
+Add the items to dispose of,Додайте позиції для утилізації
+Row {0}: only {1} is disposed of by this act,Рядок {0}: цим актом утилізується лише {1}
+Row {0}: batch {1} is not of {2},Рядок {0}: партія {1} не належить до {2}
+Row {0}: quantity must be positive,Рядок {0}: кількість має бути більшою за нуль
+Each batch can be listed once: {0},Кожну партію можна вказати лише раз: {0}
+Not enough stock in {0}: {1},Недостатньо залишку на {0}: {1}
+Disposal Act {0},Акт утилізації {0}
+Fill from Warehouse,Заповнити зі складу
+Choose the warehouse first,Спочатку оберіть склад
+Nothing on stock in {0},На складі {0} нічого немає
+{0} rows added,Додано рядків: {0}
+Disposal Act,Акт утилізації
+Only Item,Лише номенклатура
+Disposal Company,Компанія-утилізатор
+Pieces,Шматків
+Disposal Act Item,Рядок акта утилізації
+Characteristics,Характеристики
+Disposal Reason,Причина утилізації
+Needs Comment,Потрібен коментар
+Process Routes,Маршрути
+Serial Nos / Batches,Серійні номери / Партії
+Activate Serial / Batch No for Item,Увімкнути серійні номери / партії для номенклатури
+Label Templates,Шаблони етикеток
+Set the valuation rate of {0} or receive it by a purchase order,Вкажіть собівартість у номенклатурі {0} або приймайте за замовленням постачальнику

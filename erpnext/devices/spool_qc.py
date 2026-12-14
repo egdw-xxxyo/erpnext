@@ -356,6 +356,21 @@ def _link_job_card(qi_name, serial_no, log, item_code=None, workplace=None):
 
 def make_quality_inspection(serial_no, item_code, payload, cfg, log, workplace=None):
 	"""Create and submit the Quality Inspection for one measured spool."""
+	qi = build_quality_inspection(item_code, payload, cfg, log, batch_no=_source_batch(serial_no))
+	if not qi:
+		return None
+	qi.item_serial_no = serial_no
+	qi.flags.ignore_permissions = True
+	qi.insert()
+	qi.submit()
+	log("Quality Inspection submitted", quality_inspection=qi.name, status=qi.status)
+
+	_link_job_card(qi.name, serial_no, log, item_code=item_code, workplace=workplace)
+	return qi
+
+
+def build_quality_inspection(item_code, payload, cfg, log, batch_no=None):
+	"""An unsaved Quality Inspection with the trace's readings filled in, or None."""
 	template = _resolve_qi_template(item_code)
 	if not template:
 		log(
@@ -371,14 +386,12 @@ def make_quality_inspection(serial_no, item_code, payload, cfg, log, workplace=N
 	# Mandatory on Quality Inspection; one spool is measured per trace.
 	qi.sample_size = 1
 	qi.item_code = item_code
-	qi.item_serial_no = serial_no
 	qi.quality_inspection_template = template
 	# `inspected_by` defaults to the literal string "user", which is not a User and fails
 	# link validation outside a desk session. The measurement arrives over the API, so the
 	# inspector is whoever the device authenticated as.
 	qi.inspected_by = frappe.session.user
 
-	batch_no = _source_batch(serial_no)
 	if batch_no:
 		qi.batch_no = batch_no
 
@@ -413,12 +426,7 @@ def make_quality_inspection(serial_no, item_code, payload, cfg, log, workplace=N
 		)
 		return None
 
-	qi.flags.ignore_permissions = True
-	qi.insert()
-	qi.submit()
-	log("Quality Inspection submitted", quality_inspection=qi.name, status=qi.status, readings=filled)
-
-	_link_job_card(qi.name, serial_no, log, item_code=item_code, workplace=workplace)
+	log("Readings filled", readings=filled)
 	return qi
 
 

@@ -90,12 +90,12 @@ def _launch_fiber_km(workplace):
 
 @frappe.whitelist(methods=["POST"])
 def submit_measurement(
-	workplace=None,
-	serial_no=None,
-	filename=None,
-	remote_path=None,
-	auto_print=None,
-	label_printer=None,
+	workplace: str | None = None,
+	serial_no: str | None = None,
+	filename: str | None = None,
+	remote_path: str | None = None,
+	auto_print: str | int | None = None,
+	label_printer: str | None = None,
 	**kwargs,
 ):
 	"""Accept raw SOR bytes (multipart `file`), grade them, answer pass/fail.
@@ -137,8 +137,45 @@ def submit_measurement(
 	except Exception as e:
 		parse_error = f"parse failed: {e}"
 
+	return record_measurement(
+		workplace,
+		employee,
+		serial_no,
+		fname,
+		raw,
+		sor_info,
+		parse_error=parse_error,
+		remote_path=remote_path,
+		auto_print=auto_print,
+		label_printer=label_printer,
+	)
+
+
+def record_measurement(
+	workplace,
+	employee,
+	serial_no,
+	fname,
+	raw,
+	sor_info,
+	parse_error=None,
+	remote_path=None,
+	auto_print=None,
+	label_printer=None,
+):
+	"""Store a parsed trace as an OTDR Measurement and hand it to the workplace script."""
 	# An unknown serial must not blow up on link validation — the operator mistyped or scanned
 	# the wrong code, and they need a readable answer, not an HTTP 417 with no body.
+	from erpnext.devices.otdr_target import session_unit
+
+	unit = (
+		session_unit(workplace, employee)
+		if not serial_no
+		else serial_no
+		if frappe.db.exists("Production Unit", serial_no)
+		else None
+	)
+	serial_no = None if unit else serial_no
 	unknown_serial = None
 	if serial_no and not frappe.db.exists("Serial No", serial_no):
 		unknown_serial = serial_no
@@ -147,8 +184,8 @@ def submit_measurement(
 	payload = {
 		"filename": fname,
 		"remote_path": remote_path or "",
-		"size_bytes": len(raw),
-		"serial_no": serial_no or unknown_serial or "",
+		"size_bytes": len(raw or b""),
+		"serial_no": serial_no or unit or unknown_serial or "",
 		"workplace": workplace,
 	}
 	if sor_info:
@@ -160,6 +197,7 @@ def submit_measurement(
 			"doctype": "OTDR Measurement",
 			"measurement_type": "SOR",
 			"serial_no": serial_no or None,
+			"production_unit": unit,
 			"workplace": workplace,
 			"employee": employee,
 			"measured_on": frappe.utils.now_datetime(),
@@ -178,7 +216,7 @@ def submit_measurement(
 	measurement.flags.ignore_permissions = True
 	measurement.insert()
 
-	sor_file_url = _attach_sor(measurement.name, fname, raw)
+	sor_file_url = _attach_sor(measurement.name, fname, raw) if raw else None
 
 	if not sor_info:
 		measurement.db_set({"sor_file": sor_file_url, "verdict": "Undetermined"})
@@ -206,7 +244,7 @@ def submit_measurement(
 		workplace,
 		employee=employee,
 		payload=payload,
-		serial_no=serial_no,
+		serial_no=serial_no or unit,
 		measurement=measurement.name,
 		auto_print=cint(auto_print),
 		label_printer=label_printer,
@@ -287,7 +325,7 @@ def _printers(workplace):
 
 
 @frappe.whitelist(methods=["GET"])
-def get_workplaces(line_type=None, production_line=None, **kwargs):
+def get_workplaces(line_type: str | None = None, production_line: str | None = None, **kwargs):
 	"""Workplaces the caller may measure at, each with its printers.
 
 	This is what fills the app's workplace picker, replacing the device-scoped item
@@ -299,6 +337,9 @@ def get_workplaces(line_type=None, production_line=None, **kwargs):
 	filter: the full list is returned, so a line set up before the workplace table keeps
 	working.
 	"""
+	from erpnext.devices.otdr_target import SESSION_MODE
+	from erpnext.devices.otdr_target import mode as otdr_mode
+
 	employee = _session_employee()
 	is_manager = any(role in frappe.get_roles() for role in MANAGER_ROLES)
 
@@ -324,7 +365,7 @@ def get_workplaces(line_type=None, production_line=None, **kwargs):
 
 		allowed = production_line_engine.line_workplaces(line_type=line_type, production_line=production_line)
 		if allowed:
-			names = [name for name in names if name in allowed]
+			names = [name for name in names if name in allowed or otdr_mode(name) == SESSION_MODE]
 
 	out = []
 	for name in names:
@@ -336,6 +377,7 @@ def get_workplaces(line_type=None, production_line=None, **kwargs):
 				"short_name": doc.short_name,
 				"otdr_configuration": doc.otdr_configuration,
 				"printers": _printers(doc.name),
+				"mode": otdr_mode(doc.name),
 			}
 		)
 	return out

@@ -1,0 +1,166 @@
+{
+ "actions": [],
+ "creation": "2026-11-22 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "editable_grid": 0,
+ "naming_rule": "By script",
+ "description": "Stages a unit goes through on a production line",
+ "track_changes": 1,
+ "search_fields": "status",
+ "title_field": "route_name",
+ "show_title_field_in_link": 0,
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Manufacturing Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Manufacturing User"
+  },
+  {
+   "role": "Stock Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "field_order": [
+  "route_name",
+  "status",
+  "version",
+  "column_break_main",
+  "company",
+  "previous_version",
+  "description",
+  "boms_section",
+  "boms",
+  "editor_section",
+  "editor",
+  "stages_section",
+  "stages",
+  "branches",
+  "stage_hooks"
+ ],
+ "fields": [
+  {
+   "fieldname": "route_name",
+   "fieldtype": "Data",
+   "label": "Route Name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nActive\nArchived",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "version",
+   "fieldtype": "Int",
+   "label": "Version",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "previous_version",
+   "fieldtype": "Link",
+   "label": "Previous Version",
+   "options": "Process Route",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "editor_section",
+   "fieldtype": "Section Break",
+   "label": "Route Process"
+  },
+  {
+   "fieldname": "editor",
+   "fieldtype": "HTML",
+   "label": "Editor"
+  },
+  {
+   "fieldname": "stages_section",
+   "fieldtype": "Section Break",
+   "label": "Tables",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "stages",
+   "fieldtype": "Table",
+   "label": "Stages",
+   "options": "Process Route Stage",
+   "reqd": 1
+  },
+  {
+   "fieldname": "branches",
+   "fieldtype": "Table",
+   "label": "Branches",
+   "options": "Process Route Branch"
+  },
+  {
+   "fieldname": "stage_hooks",
+   "fieldtype": "Table",
+   "label": "Hooks",
+   "options": "Process Route Hook"
+  },
+  {
+   "fieldname": "boms_section",
+   "fieldtype": "Section Break",
+   "label": "Bills of Materials"
+  },
+  {
+   "fieldname": "boms",
+   "fieldtype": "Table",
+   "label": "Bills of Materials",
+   "options": "Process Route BOM",
+   "description": "Work orders with these bills of materials run on the route. Other bills of the same item or of its variants join by themselves if their operations are the same"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-08 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Process Route",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

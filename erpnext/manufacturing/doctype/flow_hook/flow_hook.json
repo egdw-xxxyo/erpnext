@@ -1,0 +1,164 @@
+{
+ "actions": [],
+ "autoname": "field:hook_key",
+ "creation": "2026-12-09 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "naming_rule": "By fieldname",
+ "track_changes": 1,
+ "title_field": "label",
+ "show_title_field_in_link": 1,
+ "search_fields": "label",
+ "field_order": [
+  "hook_key",
+  "label",
+  "column_break_main",
+  "enabled",
+  "tracks",
+  "section_events",
+  "events",
+  "section_params",
+  "params",
+  "section_description",
+  "description",
+  "section_script",
+  "script"
+ ],
+ "fields": [
+  {
+   "fieldname": "hook_key",
+   "fieldtype": "Data",
+   "label": "Key",
+   "reqd": 1,
+   "unique": 1,
+   "set_only_once": 1,
+   "in_list_view": 1,
+   "description": "Latin letters, digits and underscores: the name routes refer to"
+  },
+  {
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "label": "Label",
+   "reqd": 1,
+   "in_list_view": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "tracks",
+   "fieldtype": "Select",
+   "label": "Works on",
+   "options": "Unit\nBlank\nBatch",
+   "default": "Unit",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "section_events",
+   "fieldtype": "Section Break",
+   "label": "Events"
+  },
+  {
+   "fieldname": "events",
+   "fieldtype": "Table",
+   "label": "Events",
+   "options": "Flow Hook Event",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_params",
+   "fieldtype": "Section Break",
+   "label": "Parameters",
+   "description": "What the route fills in for this hook; the script reads it as e.params.<key>"
+  },
+  {
+   "fieldname": "params",
+   "fieldtype": "Table",
+   "label": "Parameters",
+   "options": "Flow Hook Param"
+  },
+  {
+   "fieldname": "section_description",
+   "fieldtype": "Section Break",
+   "label": "Description"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Markdown Editor",
+   "label": "Description"
+  },
+  {
+   "fieldname": "section_script",
+   "fieldtype": "Section Break",
+   "label": "Script"
+  },
+  {
+   "fieldname": "script",
+   "fieldtype": "Code",
+   "label": "Script",
+   "options": "Python",
+   "reqd": 1,
+   "description": "Define run(e): e.unit, e.stage, e.row, e.hook, e.event and the event data. Return a note or None. For a break hook also define measured(unit): the suggested length."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-09 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Flow Hook",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Manufacturing Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Manufacturing User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Stock Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

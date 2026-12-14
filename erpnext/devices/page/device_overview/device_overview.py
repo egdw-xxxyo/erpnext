@@ -192,7 +192,12 @@ def _state_label(script_name, state_name):
 
 
 def _snapshot(script_name):
+	from erpnext.devices import builtin_flows
+
 	cache = frappe.flags.setdefault("device_overview_snapshots", {})
+	builtin = builtin_flows.named(script_name)
+	if builtin:
+		cache[script_name] = {"states": builtin["states"]}
 	if script_name not in cache:
 		try:
 			cache[script_name] = _resolve_default_snapshot(

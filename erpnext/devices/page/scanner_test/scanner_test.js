@@ -8,6 +8,8 @@ frappe.pages["scanner-test"].on_page_load = function (wrapper) {
 	new ScannerTest(page);
 };
 
+const blank = (value) => value === null || value === undefined || value === "";
+
 class ScannerTest {
 	constructor(page) {
 		this.page = page;
@@ -40,6 +42,9 @@ class ScannerTest {
 						overflow: hidden;
 					"></div>
 				</div>
+
+				<div class="session-area" style="margin-top: 15px; display: none;"></div>
+				<div class="otdr-sim-area" style="margin-top: 15px; display: none;"></div>
 
 				<div class="endpoint-area" style="margin-top: 15px; display: none;">
 					<div style="background: var(--bg-color); border: 1px solid var(--border-color);
@@ -94,6 +99,7 @@ class ScannerTest {
 		this.make_test_case_select();
 		this.make_scan_input();
 		this.bind_events();
+		this.make_otdr_simulator();
 	}
 
 	make_scanner_select() {
@@ -167,8 +173,11 @@ class ScannerTest {
 			$send.prop("disabled", true);
 			this.scanner_key = null;
 			this.display_config = null;
+			this.page.main.find(".session-area, .otdr-sim-area").hide();
 			return;
 		}
+
+		this.refresh_session();
 
 		frappe.call({
 			method: "erpnext.devices.doctype.scanner.scanner.get_scanner_key",
@@ -302,7 +311,22 @@ class ScannerTest {
 		const $display = this.page.main.find(".scanner-display");
 		const { rows, cols } = this.display_config;
 
-		const raw_lines = (message || "").split("\n");
+		const wrap = (line) =>
+			line.length <= cols
+				? [line]
+				: line
+						.split(" ")
+						.reduce(
+							(lines, word) => {
+								const last = lines[lines.length - 1];
+								return !last || `${last} ${word}`.length > cols
+									? [...lines, ...(word.match(new RegExp(`.{1,${cols}}`, "g")) || [""])]
+									: [...lines.slice(0, -1), `${last} ${word}`];
+							},
+							[""]
+						)
+						.filter((part, i) => i || part);
+		const raw_lines = (message || "").split("\n").flatMap(wrap);
 		const display_lines = [];
 		for (let i = 0; i < rows; i++) {
 			const line = raw_lines[i] || "";
@@ -342,6 +366,7 @@ class ScannerTest {
 				const color = res.success ? "green" : "red";
 				this.log_entry(ts, "\u2190", JSON.stringify(res, null, 2), color);
 				this.update_display(res.message || res.error);
+				this.refresh_session();
 				if (callback) callback(res);
 			},
 			error: (r) => {
@@ -363,5 +388,123 @@ class ScannerTest {
 				colorMap[color] || "inherit"
 			}; white-space: pre-wrap;">[${ts}] ${arrow} ${frappe.utils.escape_html(text)}</div>`
 		);
+	}
+
+	refresh_session() {
+		const scanner = this.scanner_field.get_value();
+		if (!scanner) return;
+		frappe.call({
+			method: "erpnext.devices.scanner_session_api.get_scanner_session",
+			type: "GET",
+			args: { scanner },
+			callback: (r) => this.render_session(r.message),
+		});
+	}
+
+	render_session(session) {
+		if (!session) return;
+		const $area = this.page.main.find(".session-area");
+		const fields = ((session && session.context_fields) || []).filter(
+			(f) => f.show_in_app && !f.undeclared
+		);
+		$area.html(`
+			<div style="border: 1px solid var(--border-color); border-radius: 4px; padding: 10px 12px;">
+				<div class="text-muted" style="font-size: 12px; margin-bottom: 6px;">
+					${__("Session")}: ${frappe.utils.escape_html(session.state_label || session.state || __("Not started"))}
+				</div>
+				<div class="session-fields"></div>
+			</div>
+		`);
+		const $fields = $area.find(".session-fields");
+		this.session_controls = fields.map((f) => this.make_context_control($fields, session, f));
+		$area.show();
+		this.page.main.find(".otdr-sim-area").toggle(Boolean(this.simulator_enabled));
+	}
+
+	make_context_control($parent, session, field) {
+		const editable = field.app_editable && field.editable_now;
+		const control = frappe.ui.form.make_control({
+			df: {
+				fieldtype: field.link_doctype ? "Link" : field.fieldtype,
+				options: field.link_doctype || field.options,
+				fieldname: field.key,
+				label: __(field.label),
+				read_only: editable ? 0 : 1,
+				change: () => this.on_context_change(session.scanner, field, control),
+			},
+			parent: $("<div>").appendTo($parent),
+			render_input: true,
+		});
+		control.applying = blank(field.value) ? null : control.set_value(field.value);
+		Promise.resolve(control.applying).then(() => (control.applying = null));
+		return control;
+	}
+
+	on_context_change(scanner, field, control) {
+		const value = control.get_value();
+		if (control.applying || blank(value) || value === field.value) return;
+		frappe.call({
+			method: "erpnext.devices.scanner_session_api.set_context_field",
+			args: { scanner, key: field.key, value },
+			callback: (r) => this.render_session(r.message),
+			error: () => this.refresh_session(),
+		});
+	}
+
+	make_otdr_simulator() {
+		frappe.call({
+			method: "erpnext.devices.otdr_simulator.is_enabled",
+			type: "GET",
+			callback: (r) => {
+				this.simulator_enabled = Boolean(r.message);
+				if (this.simulator_enabled) this.render_otdr_simulator();
+			},
+		});
+	}
+
+	render_otdr_simulator() {
+		const $area = this.page.main.find(".otdr-sim-area");
+		$area.html(`
+			<div style="border: 1px dashed var(--border-color); border-radius: 4px; padding: 10px 12px;">
+				<div class="text-muted" style="font-size: 12px;">${__("OTDR measurement simulator")}</div>
+				<div class="otdr-sim-fields"></div>
+				<button class="btn btn-default btn-sm btn-otdr-sim">${__("Simulate Measurement")}</button>
+			</div>
+		`);
+		const $fields = $area.find(".otdr-sim-fields");
+		const make = (fieldname, label, fieldtype) =>
+			frappe.ui.form.make_control({
+				df: { fieldname, label, fieldtype },
+				parent: $("<div>").appendTo($fields),
+				render_input: true,
+			});
+		this.sim = {
+			serial_no: make("serial_no", __("Serial No or spool"), "Data"),
+			loss_db: make("loss_db", __("Loss"), "Float"),
+			distance_km: make("distance_km", __("Length"), "Float"),
+		};
+		$area.find(".btn-otdr-sim").on("click", () => this.simulate_measurement());
+	}
+
+	simulate_measurement() {
+		const scanner = this.scanner_field.get_value();
+		if (!scanner) {
+			frappe.show_alert({ message: __("Select a scanner first"), indicator: "orange" });
+			return;
+		}
+		const args = Object.fromEntries(
+			Object.entries(this.sim).map(([key, control]) => [key, control.get_value()])
+		);
+		const ts = new Date().toLocaleTimeString();
+		this.log_entry(ts, "\u2192", `OTDR ${args.serial_no}: ${args.loss_db}`, "blue");
+		frappe.call({
+			method: "erpnext.devices.otdr_simulator.simulate_measurement",
+			args: { scanner, ...args },
+			callback: (r) => {
+				const res = r.message || {};
+				this.log_entry(ts, "\u2190", JSON.stringify(res, null, 2), res.success ? "green" : "red");
+				this.refresh_session();
+			},
+		});
 	}
 }

@@ -100,6 +100,7 @@ doctype_js = {
 	"User Company Access": "public/js/access_control/company_access.js",
 	"User": "public/js/custom/user_company_access_button.js",
 	"Address": "public/js/address.js",
+	"Work Order": "public/js/custom/work_order_progress.js",
 	"Job Card": "public/js/custom/job_card.js",
 	"BOM": [
 		"public/js/custom/bom_capacity.js",
@@ -127,6 +128,14 @@ doctype_js = {
 	],
 	# сканер серійних / партійних номерів на самому комплекті
 	"Serial and Batch Bundle": "public/js/custom/serial_and_batch_bundle.js",
+	"Batch": [
+		"public/js/custom/batch_qc.js",
+		"public/js/custom/fo_batch.js",
+		"public/js/custom/unit_genealogy.js",
+	],
+	"Serial No": "public/js/custom/unit_genealogy.js",
+	"Process Route": "manufacturing/doctype/process_route/route_simulator.js",
+	"Workstation": "public/js/custom/fo_workstation.js",
 	# prefill the Responsible Employee dimension with the Employee of the current user
 	"Stock Entry": [
 		"public/js/responsible_employee.js",
@@ -164,6 +173,7 @@ doctype_js = {
 		"public/js/custom/sales_order_wizard.js",
 		"public/js/custom/sales_order_form.js",
 		"public/js/custom/procurement_form.js",
+		"public/js/custom/sales_order_production.js",
 	],
 	"Delivery Note": [
 		"public/js/responsible_employee.js",
@@ -178,6 +188,7 @@ doctype_js = {
 	"Stock Reconciliation": "public/js/responsible_employee.js",
 }
 doctype_list_js = {
+	"Workstation": "public/js/custom/fo_workstation_list.js",
 	"Repair Unit": "public/js/custom/repair_unit_list.js",
 	"Purchase Invoice": "public/js/custom/purchase_invoice_vat_list.js",
 	"ToDo": "public/js/custom/todo_list.js",
@@ -215,7 +226,28 @@ extend_doctype_class = {
 	"Employee": ["erpnext.hr.employee_full_name.EmployeeFullName"],
 	"Email Account": ["erpnext.correspondence.email_account.ForwardingEmailAccount"],
 	"Quality Inspection": ["erpnext.stock.inspection_formula.InspectionFormulaContext"],
+	"Work Order": ["erpnext.manufacturing.flow.work_order.SerialAtStageWorkOrder"],
+	"Stock Entry": ["erpnext.manufacturing.flow.work_order.SerialAtStageStockEntry"],
 }
+
+scan_resolvers = [
+	"erpnext.manufacturing.flow.scan.resolve",
+	"erpnext.manufacturing.fo.scan.resolve",
+]
+
+flow_measurement_handlers = ["erpnext.manufacturing.fo.otdr.measurement_handler"]
+
+flow_length_sources = ["erpnext.manufacturing.fo.otdr.fiber_length"]
+
+builtin_workplace_flows = ["erpnext.manufacturing.flow.post_flow.flow"]
+
+scanner_context_fields = [
+	"erpnext.manufacturing.flow.measure.session_fields",
+	"erpnext.manufacturing.flow.batches.session_fields",
+]
+
+measurement_adapters = ["values:erpnext.manufacturing.flow.measure.values_adapter"]
+
 
 override_whitelisted_methods = {
 	"frappe.www.contact.send_message": "erpnext.templates.utils.send_message",
@@ -815,7 +847,12 @@ doc_events = {
 		"on_submit": "erpnext.stock.package_shipping.mark_shipped",
 		"on_cancel": "erpnext.stock.package_shipping.revert_shipped",
 	},
-	"Work Order": {"before_validate": "erpnext.manufacturing.unit_route.drop_after_stock_operations"},
+	"Work Order": {
+		"before_validate": [
+			"erpnext.manufacturing.unit_route.drop_after_stock_operations",
+			"erpnext.manufacturing.flow.tiers.keep_single_level",
+		]
+	},
 	# every desk notification is mirrored to WhatsApp for users who opted into CallMeBot,
 	# and pushed to the mobile app's registered devices
 	"Notification Log": {
@@ -1000,6 +1037,15 @@ doc_events = {
 			"erpnext.stock.serial_charset.validate_serial_no",
 			"erpnext.stock.serial_manufacturer.set_serial_manufacturer",
 		],
+	},
+	"Workstation": {
+		"before_insert": "erpnext.manufacturing.fo.workstation.assign_barcode",
+	},
+	"Batch": {
+		"onload": "erpnext.manufacturing.flow.returns.set_onload",
+	},
+	"Production Unit": {
+		"onload": "erpnext.manufacturing.flow.returns.set_onload",
 	},
 	"Item": {
 		"validate": [

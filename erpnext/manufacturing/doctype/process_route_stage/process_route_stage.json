@@ -1,0 +1,107 @@
+{
+ "actions": [],
+ "creation": "2026-11-22 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "istable": 1,
+ "field_order": [
+  "branch",
+  "stage_name",
+  "operation",
+  "needs_workstation",
+  "column_break_stage",
+  "instructions",
+  "inspection_section",
+  "inspection",
+  "inspection_template",
+  "column_break_inspection",
+  "inspection_every"
+ ],
+ "fields": [
+  {
+   "fieldname": "branch",
+   "fieldtype": "Data",
+   "label": "Route Branch",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Empty: the main line"
+  },
+  {
+   "fieldname": "stage_name",
+   "fieldtype": "Data",
+   "label": "Stage",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "operation",
+   "fieldtype": "Link",
+   "label": "Operation",
+   "options": "Operation",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "needs_workstation",
+   "fieldtype": "Check",
+   "label": "Scan the Machine"
+  },
+  {
+   "fieldname": "column_break_stage",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "instructions",
+   "fieldtype": "Small Text",
+   "label": "Instructions"
+  },
+  {
+   "fieldname": "inspection_section",
+   "fieldtype": "Section Break",
+   "label": "Inspection"
+  },
+  {
+   "fieldname": "inspection",
+   "fieldtype": "Select",
+   "label": "How to Inspect",
+   "options": "\nManual\nDevice",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "inspection_template",
+   "fieldtype": "Link",
+   "label": "Measurement",
+   "options": "Quality Inspection Template",
+   "description": "Readings the worker or a device records before the stage can pass",
+   "depends_on": "inspection",
+   "mandatory_depends_on": "eval:doc.inspection === 'Manual'"
+  },
+  {
+   "fieldname": "column_break_inspection",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "inspection_every",
+   "fieldtype": "Int",
+   "label": "Inspect Every Nth Unit",
+   "default": "1",
+   "depends_on": "inspection",
+   "description": "1: every unit. 3: the 3rd, 6th, 9th unit of the order, in the order they arrive"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-09 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Process Route Stage",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

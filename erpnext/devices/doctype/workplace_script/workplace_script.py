@@ -439,7 +439,7 @@ def run_state(script_name, e, scripts=None, handler="on_scan"):
 
 
 @frappe.whitelist()
-def script_for_workplace(workplace=None, include_default=1):
+def script_for_workplace(workplace: str | None = None, include_default: int | str = 1):
 	"""Name of the active root script that runs at `workplace`.
 
 	An inactive workplace runs nothing, not even the default.
@@ -465,6 +465,11 @@ def script_for_workplace(workplace=None, include_default=1):
 			)
 			if script and script.is_active and not script.parent_script:
 				return script.name
+		from erpnext.devices import builtin_flows
+
+		builtin = builtin_flows.for_workplace(workplace)
+		if builtin:
+			return builtin["name"]
 
 	if not frappe.utils.cint(include_default):
 		return None

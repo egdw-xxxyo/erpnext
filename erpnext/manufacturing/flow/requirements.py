@@ -1,0 +1,233 @@
+import frappe
+from frappe import _
+from frappe.utils import flt
+from frappe.utils.caching import request_cache
+
+from erpnext.manufacturing.flow import actions, routes
+
+ITEM_FIELDS = ("item_name", "stock_uom", "has_serial_no", "has_batch_no")
+
+
+@request_cache
+def _item(item_code):
+	return frappe.get_cached_value("Item", item_code, ITEM_FIELDS, as_dict=True) or frappe._dict()
+
+
+def _per_unit(rows, total):
+	keys = list(dict.fromkeys((code, operation) for code, operation, _qty in rows))
+	return tuple(
+		(code, operation, sum(flt(qty) for c, o, qty in rows if (c, o) == (code, operation)) / total)
+		for code, operation in keys
+	)
+
+
+@request_cache
+def work_order_items(work_order):
+	return bom_items(frappe.db.get_value("Work Order", work_order, "bom_no"))
+
+
+@request_cache
+def bom_items(bom):
+	total = flt(frappe.db.get_value("BOM", bom, "quantity")) or 1
+	operations = frappe.get_all(
+		"BOM Operation", filters={"parent": bom, "parenttype": "BOM"}, pluck="operation"
+	)
+	only = operations[0] if len(operations) == 1 else None
+	rows = frappe.get_all(
+		"BOM Item",
+		filters={"parent": bom, "parenttype": "BOM"},
+		fields=["item_code", "operation", "stock_qty"],
+		order_by="idx asc",
+	)
+	return _per_unit([(row.item_code, row.operation or only, row.stock_qty) for row in rows], total)
+
+
+def _stages_of(route, operation):
+	return [row.idx for row in routes.route_doc(route).stages if operation and row.operation == operation]
+
+
+def layout(route, items):
+	return [
+		frappe._dict(
+			{
+				"item_code": code,
+				"item_name": _item(code).item_name,
+				"operation": operation,
+				"qty": qty,
+				"uom": _item(code).stock_uom,
+				"has_serial_no": _item(code).has_serial_no,
+				"has_batch_no": _item(code).has_batch_no,
+				"stage_no": stages[0] if len(stages) == 1 else None,
+				"matched": len(stages),
+			}
+		)
+		for code, operation, qty in items
+		for stages in [_stages_of(route, operation)]
+	]
+
+
+def blank_branches(route):
+	return [row for row in routes.route_doc(route).branches if row.tracks == "Blank"]
+
+
+def _blanks_of(route, branch, bom):
+	return [
+		row.item_code
+		for row in layout(route, bom_items(bom))
+		if row.operation == branch.merge_operation
+		and not row.has_serial_no
+		and not row.has_batch_no
+		and flt(row.qty) == 1
+	]
+
+
+def blanks(route, bom):
+	return list(dict.fromkeys(code for row in blank_branches(route) for code in _blanks_of(route, row, bom)))
+
+
+def stock_stage(route):
+	operations = {hook.operation for hook in actions.hooks_of(route, action=actions.ENTER_STOCK)}
+	return next((row.idx for row in routes.route_doc(route).stages if row.operation in operations), None)
+
+
+def _after_stock(route, stage_no):
+	entry = stock_stage(route)
+	return bool(entry and stage_no) and stage_no > entry and not routes.stage(route, stage_no).branch
+
+
+def _unknown_operations(route, bom):
+	known = {row.operation for row in routes.route_doc(route).stages}
+	return sorted(routes.bom_operations(bom) - known)
+
+
+def problems(route, bom):
+	rows = layout(route, bom_items(bom))
+	entry = stock_stage(route)
+	late = [row for row in rows if _after_stock(route, row.stage_no)]
+	split = [row for row in rows if row.stage_no and row.has_serial_no and flt(row.qty) % 1]
+	unmarked = [row.branch_name for row in blank_branches(route) if not _blanks_of(route, row, bom)]
+	stock_operation = entry and routes.stage(route, entry).operation
+	unknown = _unknown_operations(route, bom)
+	return [
+		*(
+			_("Operation {0} of the bill of materials is not a stage of the route").format(operation)
+			for operation in unknown
+		),
+		*(
+			_("The bill of materials has no part to mark for branch {0}").format(branch)
+			for branch in unmarked
+		),
+		*(
+			[
+				_("The bill of materials has no operation {0}, where the unit enters stock").format(
+					stock_operation
+				)
+			]
+			if stock_operation
+			and routes.bom_operations(bom)
+			and stock_operation not in routes.bom_operations(bom)
+			else []
+		),
+		*(
+			_("{0}: operation {1} is not a stage of the route").format(row.item_code, row.operation)
+			for row in rows
+			if row.operation and not row.matched and row.operation not in unknown
+		),
+		*(
+			_("{0}: operation {1} is on several stages, the stage is ambiguous").format(
+				row.item_code, row.operation
+			)
+			for row in rows
+			if row.matched > 1
+		),
+		*(
+			_("{0} is installed at stage {1}, after the unit enters stock at stage {2}").format(
+				row.item_code, row.stage_no, entry
+			)
+			for row in late
+		),
+		*(
+			_("{0} is serialized but needs {1} per unit").format(row.item_code, flt(row.qty, 6))
+			for row in split
+		),
+	]
+
+
+def source_warehouse(unit, item_code):
+	return frappe.db.get_value(
+		"Work Order Item", {"parent": unit.work_order, "item_code": item_code}, "source_warehouse"
+	) or frappe.db.get_value("Work Order", unit.work_order, "source_warehouse")
+
+
+def check_layout(route, bom):
+	found = problems(route, bom)
+	if found:
+		frappe.throw(
+			_("Route {0} does not fit the bill of materials:").format(route) + "<br>" + "<br>".join(found)
+		)
+
+
+def required(unit, stage_no):
+	return [row for row in _stage_rows(unit, stage_no) if row.has_serial_no or row.has_batch_no]
+
+
+def _stage_rows(unit, stage_no):
+	return [row for row in layout(unit.route, work_order_items(unit.work_order)) if row.stage_no == stage_no]
+
+
+def unscanned(unit, stage_no):
+	return [
+		{"item_code": row.item_code, "qty": left, "warehouse": warehouse, "source_warehouse": warehouse}
+		for row in _stage_rows(unit, stage_no)
+		if not row.has_serial_no and not row.has_batch_no
+		for left in [flt(flt(row.qty) - installed(unit, stage_no, row.item_code), 6)]
+		if left > 0
+		for warehouse in [needed_warehouse(unit, row.item_code)]
+	]
+
+
+def needed_warehouse(unit, item_code):
+	warehouse = source_warehouse(unit, item_code)
+	if not warehouse:
+		frappe.throw(_("Work Order {0} has no source warehouse for {1}").format(unit.work_order, item_code))
+	return warehouse
+
+
+def installed(unit, stage_no, item_code):
+	return sum(
+		flt(row.qty) for row in unit.components if row.stage_no == stage_no and row.item_code == item_code
+	)
+
+
+def progress(unit, stage_no):
+	return [
+		{
+			"item_code": row.item_code,
+			"item_name": row.item_name,
+			"uom": row.uom,
+			"required": flt(row.qty, 6),
+			"installed": installed(unit, stage_no, row.item_code),
+			"has_serial_no": row.has_serial_no,
+			"has_batch_no": row.has_batch_no,
+		}
+		for row in required(unit, stage_no)
+	]
+
+
+def missing(unit, stage_no):
+	return [row for row in progress(unit, stage_no) if row["installed"] < row["required"]]
+
+
+def check_complete(unit, stage):
+	short = missing(unit, stage.idx)
+	if short:
+		frappe.throw(
+			_("Install the components of stage {0} first: {1}").format(
+				stage.stage_name,
+				", ".join(f"{row['item_code']} {row['installed']:g}/{row['required']:g}" for row in short),
+			)
+		)
+
+
+def check_installed(unit):
+	[check_complete(unit, stage) for stage in routes.unit_path(unit)]

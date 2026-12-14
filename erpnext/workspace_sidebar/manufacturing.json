@@ -81,6 +81,30 @@
   {
    "child": 0,
    "collapsible": 1,
+   "icon": "disc",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Production Unit",
+   "link_to": "Production Unit",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "icon": "scan-line",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Unit Stage",
+   "link_to": "unit-post",
+   "link_type": "Page",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
    "icon": "getting-started",
    "indent": 1,
    "keep_closed": 1,
@@ -280,6 +304,77 @@
   {
    "child": 0,
    "collapsible": 1,
+   "icon": "git-branch",
+   "indent": 1,
+   "keep_closed": 1,
+   "label": "Process Routes",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Section Break"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Process Route",
+   "link_to": "Process Route",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Production Shift",
+   "link_to": "Production Shift",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Production Line",
+   "link_to": "Production Line",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Flow Hook",
+   "link_to": "Flow Hook",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Flow Scenario",
+   "link_to": "Flow Scenario",
+   "link_type": "DocType",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
    "icon": "notepad-text",
    "indent": 1,
    "keep_closed": 1,
@@ -388,6 +483,30 @@
    "type": "Link"
   },
   {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Stage Performance",
+   "link_to": "Stage Performance",
+   "link_type": "Report",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 1,
+   "collapsible": 1,
+   "icon": "",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Unit Genealogy",
+   "link_to": "Unit Genealogy",
+   "link_type": "Report",
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
    "child": 0,
    "collapsible": 1,
    "icon": "database",
@@ -491,7 +610,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-30 10:00:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "module_onboarding": "Manufacturing Onboarding",

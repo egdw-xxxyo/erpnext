@@ -1,0 +1,286 @@
+{
+ "actions": [],
+ "creation": "2026-11-22 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "editable_grid": 0,
+ "autoname": "PU-.######",
+ "naming_rule": "Expression (old style)",
+ "description": "One unit on its way through a process route, from its first stage to stock and beyond",
+ "track_changes": 1,
+ "search_fields": "status,serial_no,item_code",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Manufacturing Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Manufacturing User",
+   "write": 1
+  },
+  {
+   "role": "Stock Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "field_order": [
+  "status",
+  "production_line",
+  "item_code",
+  "work_order",
+  "company",
+  "route",
+  "branch",
+  "column_break_main",
+  "next_stage",
+  "current_stage",
+  "current_operation",
+  "base_item",
+  "marked_by",
+  "marked_on",
+  "serial_no",
+  "stock_entry",
+  "merged_into",
+  "material_qty",
+  "was_repaired",
+  "rewound_from",
+  "repair_section",
+  "repair_note",
+  "components_section",
+  "components",
+  "stages_section",
+  "stages",
+  "genealogy_section",
+  "genealogy"
+ ],
+ "fields": [
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Free\nIn Work\nUnder Repair\nScrapped\nReady\nMerged\nManufactured\nCompleted",
+   "default": "Free",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "production_line",
+   "fieldtype": "Link",
+   "label": "Production Line",
+   "options": "Production Line",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item",
+   "options": "Item",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "work_order",
+   "fieldtype": "Link",
+   "label": "Work Order",
+   "options": "Work Order",
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "fetch_from": "work_order.company",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "route",
+   "fieldtype": "Link",
+   "label": "Process Route",
+   "options": "Process Route",
+   "read_only": 1
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Data",
+   "label": "Route Branch",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "next_stage",
+   "fieldtype": "Int",
+   "label": "Due Stage",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "current_stage",
+   "fieldtype": "Int",
+   "label": "Last Passed Stage",
+   "read_only": 1
+  },
+  {
+   "fieldname": "current_operation",
+   "fieldtype": "Link",
+   "label": "Current Operation",
+   "options": "Operation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "base_item",
+   "fieldtype": "Link",
+   "label": "Base Item",
+   "options": "Item",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "What the unit number was stuck on at marking"
+  },
+  {
+   "fieldname": "marked_by",
+   "fieldtype": "Link",
+   "label": "Marked By",
+   "options": "Employee",
+   "read_only": 1,
+   "depends_on": "base_item"
+  },
+  {
+   "fieldname": "marked_on",
+   "fieldtype": "Datetime",
+   "label": "Marked On",
+   "read_only": 1,
+   "depends_on": "base_item"
+  },
+  {
+   "fieldname": "serial_no",
+   "fieldtype": "Link",
+   "label": "Serial No",
+   "options": "Serial No",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "stock_entry",
+   "fieldtype": "Link",
+   "label": "Entered Stock With",
+   "options": "Stock Entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "merged_into",
+   "fieldtype": "Link",
+   "label": "Part of Unit",
+   "options": "Production Unit",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "material_qty",
+   "fieldtype": "Float",
+   "label": "Material Quantity",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "was_repaired",
+   "fieldtype": "Check",
+   "label": "Was Under Repair",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "rewound_from",
+   "fieldtype": "Link",
+   "label": "Rewound From",
+   "options": "Production Unit",
+   "read_only": 1,
+   "search_index": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "repair_section",
+   "fieldtype": "Section Break",
+   "label": "Repair",
+   "depends_on": "eval:doc.status === 'Under Repair' || doc.repair_note"
+  },
+  {
+   "fieldname": "repair_note",
+   "fieldtype": "Small Text",
+   "label": "Repair Description",
+   "no_copy": 1,
+   "read_only_depends_on": "eval:doc.status !== 'Under Repair'"
+  },
+  {
+   "fieldname": "components_section",
+   "fieldtype": "Section Break",
+   "label": "Components"
+  },
+  {
+   "fieldname": "components",
+   "fieldtype": "Table",
+   "label": "Components",
+   "options": "Production Unit Component",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stages_section",
+   "fieldtype": "Section Break",
+   "label": "Stages"
+  },
+  {
+   "fieldname": "stages",
+   "fieldtype": "Table",
+   "label": "Stages",
+   "options": "Production Unit Stage",
+   "read_only": 1
+  },
+  {
+   "fieldname": "genealogy_section",
+   "fieldtype": "Section Break",
+   "label": "Genealogy",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "genealogy",
+   "fieldtype": "HTML",
+   "label": "Genealogy"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Production Unit",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

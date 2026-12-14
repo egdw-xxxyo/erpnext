@@ -18,6 +18,7 @@
   "is_required",
   "preserve_on_switch",
   "blocks_switch",
+  "keep_on_timeout",
   "section_behaviour",
   "editable_in_states",
   "enter_state",
@@ -121,6 +122,13 @@
    "description": "While this key holds a non-empty value, the app refuses to switch the primary entity and asks the operator to finish or reset the session first. Use for keys recording work already committed to the database."
   },
   {
+   "default": "0",
+   "description": "The value survives the state timeout, until it is changed or the shift ends",
+   "fieldname": "keep_on_timeout",
+   "fieldtype": "Check",
+   "label": "Keep After Timeout"
+  },
+  {
    "fieldname": "section_behaviour",
    "fieldtype": "Section Break",
    "label": "App Behaviour"
@@ -160,7 +168,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-10-19 14:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Devices",
  "name": "Workplace Script Context Field",
