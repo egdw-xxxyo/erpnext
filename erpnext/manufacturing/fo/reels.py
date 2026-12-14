@@ -109,14 +109,25 @@ def _new_receipt(supplier, company, order):
 			"conversion_rate": order.conversion_rate if order else 1,
 			"buying_price_list": order and order.buying_price_list,
 			"posting_date": nowdate(),
+			"status": "Draft",
 		}
 	)
 
 
+def fiber_thickness(item_code):
+	return frappe.db.get_value(
+		"Item Variant Attribute",
+		{"parent": item_code, "parenttype": "Item", "attribute": THICKNESS_ATTRIBUTE},
+		"attribute_value",
+	)
+
+
 def _check_fiber_item(item_code):
-	item = frappe.db.get_value("Item", item_code, ["has_batch_no", "disabled"], as_dict=True)
+	item = frappe.db.get_value("Item", item_code, ["has_batch_no", "disabled", "has_variants"], as_dict=True)
 	if not item or item.disabled or not item.has_batch_no:
 		frappe.throw(_("{0} is not a fiber item tracked by reel").format(item_code))
+	if item.has_variants:
+		frappe.throw(_("{0} is a template: choose a specific fiber item").format(item_code))
 
 
 def order_fiber_item(purchase_order):
@@ -209,7 +220,6 @@ def receive_reel(
 	supplier=None,
 	company=None,
 	purchase_order=None,
-	thickness=None,
 	manufacturer=None,
 ):
 	_check_fiber_item(item_code)
@@ -230,8 +240,9 @@ def receive_reel(
 			"item": item_code,
 			"supplier": receipt.supplier,
 			"qc_status": batch_qc.NEEDS,
+			"reel_km": flt(km, 3),
 			"batch_manufacturer": manufacturer or None,
-			"batch_attributes": batch_attributes.as_rows({THICKNESS_ATTRIBUTE: thickness}),
+			"batch_attributes": batch_attributes.as_rows({THICKNESS_ATTRIBUTE: fiber_thickness(item_code)}),
 		}
 	).insert(ignore_permissions=True)
 	_add_line(

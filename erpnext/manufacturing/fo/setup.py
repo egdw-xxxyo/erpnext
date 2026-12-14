@@ -2,6 +2,7 @@ import frappe
 
 from erpnext.devices.scripts import fo_reel_workplace_v1
 from erpnext.manufacturing.fo.inventory import REASONS
+from erpnext.manufacturing.fo.piece_session import COMMANDS as PIECE_COMMANDS
 from erpnext.manufacturing.fo.reel_scanner import COMMANDS as REEL_COMMANDS
 from erpnext.manufacturing.fo.reels import (
 	LOSS_PARAMETER,
@@ -15,7 +16,7 @@ from erpnext.manufacturing.fo.scanner import COMMANDS
 def seed_scanner_commands():
 	missing = [
 		(barcode, label, description)
-		for barcode, (label, description) in {**COMMANDS, **REEL_COMMANDS}.items()
+		for barcode, (label, description) in {**COMMANDS, **REEL_COMMANDS, **PIECE_COMMANDS}.items()
 		if not frappe.db.exists("Scanner Command", {"barcode_id": barcode})
 	]
 	[

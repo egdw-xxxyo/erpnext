@@ -2,16 +2,27 @@
 
 RECEIVING_SCRIPT = "Приймання FO"
 INSPECTION_SCRIPT = "ОТК FO"
+RECEIPT_CONFIRM = "Провести накладну[ {receipt}]?[ Бобін у ній: {counted}.]"
+ENTRY_CONFIRM = "Оприбуткувати шматки[ {receipt_entry}]?[ Усього: {counted}.]"
 
 
-def _main(script_name):
+MEASURED_MAIN = """
+
+def on_measurement(e):
+    from erpnext.manufacturing.fo.reel_scanner import on_measurement as reel_measurement
+
+    return reel_measurement(e)
+"""
+
+
+def _main(script_name, measured=False):
 	return f"""
 from erpnext.devices.doctype.workplace_script.workplace_script import run_state
 
 
 def on_scan(e):
     return run_state("{script_name}", e, scripts=scripts)
-"""
+""" + (MEASURED_MAIN if measured else "")
 
 
 def _state_body(state):
@@ -24,16 +35,24 @@ def on_scan(e):
 """
 
 
-def _definition(name, states, transitions, context_fields):
+def _transition(src, event, dst, button_label=None, confirm=None):
+	return {
+		"from_state": src,
+		"event": event,
+		"to_state": dst,
+		"button_label": button_label,
+		"confirm": confirm,
+	}
+
+
+def _definition(name, states, transitions, context_fields, measured=False):
 	return {
 		"doctype": "Workplace Script",
 		"script_name": name,
 		"is_active": 0,
-		"script": _main(name),
+		"script": _main(name, measured),
 		"states": [{**row, "on_enter_script": _state_body(row["state"])} for row in states],
-		"transitions": [
-			{"from_state": src, "event": event, "to_state": dst} for src, event, dst in transitions
-		],
+		"transitions": [_transition(*row) for row in transitions],
 		"context_fields": context_fields,
 	}
 
@@ -41,11 +60,18 @@ def _definition(name, states, transitions, context_fields):
 def receiving():
 	return _definition(
 		RECEIVING_SCRIPT,
-		[{"state": "receiving", "label": "Приймання бобін", "is_initial": 1}],
 		[
-			("receiving", "бобіна", "receiving"),
-			("receiving", "CMD-FO-NO-BARCODE", "receiving"),
-			("receiving", "CMD-FO-SUBMIT", "receiving"),
+			{"state": "receiving", "label": "Приймання бобін", "is_initial": 1},
+			{"state": "reel_open", "label": "Бобіна на посту"},
+		],
+		[
+			("receiving", "бобіна", "reel_open"),
+			("receiving", "CMD-FO-NO-BARCODE", "reel_open", "Нова бобіна без штрихкоду"),
+			("receiving", "CMD-FO-SUBMIT", "receiving", "Провести накладну", RECEIPT_CONFIRM),
+			("reel_open", "бобіна", "reel_open"),
+			("reel_open", "CMD-FO-APPLY-OTDR", "reel_open"),
+			("reel_open", "CMD-FO-DONE", "receiving", "Зберегти бобіну"),
+			("reel_open", "CMD-FO-CANCEL", "receiving", "Скасувати бобіну"),
 		],
 		[
 			{
@@ -53,7 +79,7 @@ def receiving():
 				"label": "Замовлення постачальнику",
 				"fieldtype": "Link",
 				"link_doctype": "Purchase Order",
-				"link_filters": '{"docstatus": 1, "status": ["in", ["To Receive and Bill", "To Receive"]], "supplier": "{supplier?}", "_with_items": {"has_batch_no": 1, "item_name": ["like", "%Волокно%"]}}',
+				"link_filters": '{"docstatus": 1, "status": ["in", ["To Receive and Bill", "To Receive"]], "supplier": "{supplier?}", "_with_items": {"has_batch_no": 1, "has_variants": 0, "item_name": ["like", "%Волокно%"]}}',
 				"description": "Порожньо — прямий ввід",
 				"show_in_app": 1,
 				"app_editable": 1,
@@ -75,7 +101,7 @@ def receiving():
 				"label": "Волокно",
 				"fieldtype": "Link",
 				"link_doctype": "Item",
-				"link_filters": '{"has_batch_no": 1, "disabled": 0, "item_name": ["like", "%Волокно%"], "_in_purchase_order": "{purchase_order}"}',
+				"link_filters": '{"has_batch_no": 1, "has_variants": 0, "disabled": 0, "item_name": ["like", "%Волокно%"], "_in_purchase_order": "{purchase_order}"}',
 				"show_in_app": 1,
 				"app_editable": 1,
 				"is_primary": 1,
@@ -83,24 +109,26 @@ def receiving():
 				"is_required": 1,
 			},
 			{
+				"key": "reel",
+				"label": "Бобіна",
+				"fieldtype": "Link",
+				"link_doctype": "Batch",
+				"show_in_app": 1,
+			},
+			{
+				"key": "otdr_pending",
+				"label": "Замір OTDR, не підставлено",
+				"fieldtype": "Data",
+				"show_in_app": 1,
+				"description": "Новий замір рефлектометра — «Підставити замір»",
+			},
+			{
 				"key": "km",
 				"label": "Довжина бобіни, км",
 				"fieldtype": "Float",
+				"description": "«Підставити замір» або вручну, потім «Завершити етап»",
 				"show_in_app": 1,
 				"app_editable": 1,
-				"is_required": 1,
-				"preserve_on_switch": 1,
-				"keep_on_timeout": 1,
-			},
-			{
-				"key": "thickness",
-				"label": "Товщина волокна",
-				"fieldtype": "Data",
-				"description": "Як в атрибуті котушки, напр. 250 мкм",
-				"show_in_app": 1,
-				"app_editable": 1,
-				"preserve_on_switch": 1,
-				"keep_on_timeout": 1,
 			},
 			{
 				"key": "manufacturer",
@@ -133,6 +161,7 @@ def receiving():
 				"keep_on_timeout": 1,
 			},
 		],
+		measured=True,
 	)
 
 
@@ -194,10 +223,21 @@ def inventory():
 		"script_name": INVENTORY_SCRIPT,
 		"is_active": 0,
 		"script": INVENTORY_MAIN,
-		"states": [{"state": "inventory", "label": "Інвентаризація волокна", "is_initial": 1}],
+		"states": [
+			{"state": "inventory", "label": "Інвентаризація волокна", "is_initial": 1},
+			{"state": "piece_open", "label": "Шматок на посту"},
+		],
 		"transitions": [
-			{"from_state": "inventory", "event": event, "to_state": "inventory"}
-			for event in ("бобіна", "CMD-FO-NO-BARCODE", "CMD-FO-DONE", "CMD-FO-CANCEL", "CMD-FO-SUBMIT")
+			_transition(*row)
+			for row in (
+				("inventory", "бобіна", "piece_open"),
+				("inventory", "CMD-FO-NO-BARCODE", "piece_open", "Новий шматок без штрихкоду"),
+				("inventory", "CMD-FO-SUBMIT", "inventory", "Оприбуткувати все", ENTRY_CONFIRM),
+				("piece_open", "бобіна", "piece_open"),
+				("piece_open", "CMD-FO-APPLY-OTDR", "piece_open"),
+				("piece_open", "CMD-FO-DONE", "inventory", "Зберегти шматок"),
+				("piece_open", "CMD-FO-CANCEL", "inventory", "Скасувати шматок"),
+			)
 		],
 		"context_fields": [
 			_setting(
@@ -205,17 +245,16 @@ def inventory():
 				"Волокно",
 				"Link",
 				link_doctype="Item",
-				link_filters='{"has_batch_no": 1, "disabled": 0, "item_name": ["like", "%Волокно%"]}',
+				link_filters='{"has_batch_no": 1, "has_variants": 0, "disabled": 0, "item_name": ["like", "%Волокно%"]}',
 				is_required=1,
 			),
-			_setting("thickness", "Товщина волокна", "Data", description="Як в атрибуті, напр. 250"),
 			_setting(
 				"warehouse",
 				"Склад волокна",
 				"Link",
 				link_doctype="Warehouse",
 				link_filters='{"is_group": 0}',
-				is_required=1,
+				description="Потрібен лише для шматків «Не в утиль»",
 			),
 			_setting(
 				"reject_warehouse",
@@ -256,7 +295,14 @@ def inventory():
 				"fieldtype": "Float",
 				"show_in_app": 1,
 				"app_editable": 1,
-				"description": "Приходить з рефлектометра; вручну — і «Завершити етап»",
+				"description": "«Підставити замір» або вручну, потім «Завершити етап»",
+			},
+			{
+				"key": "otdr_pending",
+				"label": "Замір OTDR, не підставлено",
+				"fieldtype": "Data",
+				"show_in_app": 1,
+				"description": "Новий замір рефлектометра — «Підставити замір»",
 			},
 			{
 				"key": "receipt_entry",

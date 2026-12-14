@@ -96,10 +96,11 @@ def mode(workplace):
 
 
 def session_scripts():
+	from erpnext.devices.scripts.fo_reel_workplace_v1 import RECEIVING_SCRIPT
 	from erpnext.manufacturing.flow.post_flow import NAME as POST_FLOW
 	from erpnext.manufacturing.fo.inventory import SCRIPT as INVENTORY
 
-	return (POST_FLOW, INVENTORY)
+	return (POST_FLOW, INVENTORY, RECEIVING_SCRIPT)
 
 
 @frappe.whitelist(methods=["GET"])

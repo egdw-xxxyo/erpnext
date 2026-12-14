@@ -591,3 +591,6 @@ erpnext.patches.v16_0.repost_missing_transfer_receipts
 erpnext.patches.v16_0.eskd_classifier_to_dictionary
 erpnext.patches.v16_0.rebuild_eskd_classifier_tree
 erpnext.patches.v16_0.set_production_company
+erpnext.patches.v16_0.backfill_reel_length
+erpnext.patches.v16_0.sync_fo_workplace_scripts
+erpnext.patches.v16_0.batch_thickness_from_variant
