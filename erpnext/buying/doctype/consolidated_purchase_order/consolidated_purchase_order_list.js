@@ -30,6 +30,7 @@ frappe.listview_settings["Consolidated Purchase Order"] = {
 		},
 	],
 	add_fields: [
+		"request_initiator_user",
 		"custom_has_delivery_note",
 		"custom_delivery_note_supplier_count",
 		"custom_delivery_note_supplier_total",
@@ -47,7 +48,26 @@ frappe.listview_settings["Consolidated Purchase Order"] = {
 			completion_values: ["Завершено", "Скасовано"],
 		});
 	},
+	async refresh(listview) {
+		const cells = listview.$result.find(".cpo-list-initiator[data-user]");
+		const users = [...new Set(cells.toArray().map((cell) => cell.dataset.user))].filter(
+			(user) => !frappe.boot.user_info?.[user]?.fullname
+		);
+		if (!users.length) return;
+		const profiles = await frappe.xcall("frappe.desk.form.load.get_user_info_for_viewers", { users });
+		frappe.update_user_info(profiles);
+		for (const cell of cells.toArray()) {
+			cell.textContent = frappe.user_info(cell.dataset.user).fullname;
+		}
+	},
 	formatters: {
+		request_initiator_user(value) {
+			if (!value) return "—";
+			const escape = frappe.utils.escape_html;
+			return `<span class="cpo-list-initiator" data-user="${escape(value)}">${escape(
+				frappe.boot.user_info?.[value]?.fullname || "—"
+			)}</span>`;
+		},
 		custom_has_delivery_note(value, df, doc) {
 			const attached = cint(doc.custom_delivery_note_supplier_count);
 			const total = cint(doc.custom_delivery_note_supplier_total);

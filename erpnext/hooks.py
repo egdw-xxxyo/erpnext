@@ -82,16 +82,19 @@ doctype_js = {
 	"Supplier": "public/js/custom/supplier_paid_vat.js",
 	"Purchase Order": "public/js/procurement_receipt_linking.js",
 	"Material Request": [
+		"public/js/custom/order_justification.js",
 		"public/js/custom/procurement_assistant.js",
 		"public/js/custom/procurement_form.js",
 	],
 	"Consolidated Purchase Order": [
+		"public/js/custom/order_justification.js",
 		"public/js/procurement_links.js",
 		"public/js/custom/procurement_supplier_item_matching.js",
 		"public/js/custom/procurement_vat.js",
 		"public/js/custom/procurement_assistant.js",
 		"public/js/custom/procurement_form.js",
 	],
+	"Recurring Purchase": "public/js/custom/procurement_form.js",
 	"Buying Settings": "public/js/procurement_links.js",
 	"Company Access Scope": "public/js/access_control/company_access.js",
 	"User Company Access": "public/js/access_control/company_access.js",
@@ -100,8 +103,12 @@ doctype_js = {
 	"Work Order": "public/js/custom/work_order_progress.js",
 	"Sales Order": "public/js/custom/sales_order_production.js",
 	"Job Card": "public/js/custom/job_card.js",
-	"BOM": ["public/js/custom/bom_capacity.js", "public/js/custom/bom_firmware.js"],
-	"Item": "public/js/custom/bom_capacity.js",
+	"BOM": [
+		"public/js/custom/bom_capacity.js",
+		"public/js/custom/bom_firmware.js",
+		"public/js/custom/bom_eskd.js",
+	],
+	"Item": ["public/js/custom/bom_capacity.js", "public/js/custom/item_eskd.js"],
 	"Communication": "public/js/communication.js",
 	"Event": "public/js/event.js",
 	"Newsletter": "public/js/newsletter.js",
@@ -138,6 +145,7 @@ doctype_js = {
 	],
 	"Purchase Receipt": ["public/js/responsible_employee.js", "public/js/custom/serial_duplicates.js"],
 	"Purchase Invoice": [
+		"public/js/custom/order_justification.js",
 		"public/js/custom/supplier_vat_display.js",
 		"public/js/responsible_employee.js",
 		"public/js/procurement_supplier_invoice_files.js",
@@ -147,6 +155,7 @@ doctype_js = {
 		"public/js/custom/procurement_form.js",
 	],
 	"Payment Request": [
+		"public/js/custom/order_justification.js",
 		"public/js/custom/supplier_vat_display.js",
 		"public/js/procurement_supplier_invoice_files.js",
 		"public/js/invoice_payment_route.js",
@@ -157,6 +166,13 @@ doctype_js = {
 		"public/js/procurement_supplier_invoice_files.js",
 		"public/js/custom/supplier_vat_display.js",
 		"public/js/custom/payment_entry_form.js",
+		"public/js/custom/procurement_form.js",
+	],
+	"Sales Order": [
+		"public/js/custom/sales_order_packing.js",
+		"public/js/custom/sales_order_recipients.js",
+		"public/js/custom/sales_order_wizard.js",
+		"public/js/custom/sales_order_form.js",
 		"public/js/custom/procurement_form.js",
 	],
 	"Delivery Note": [
@@ -336,6 +352,7 @@ before_migrate = "erpnext.setup.payment_workflow_setup.before_migrate"
 after_app_install = "erpnext.setup.install.after_app_install"
 after_app_uninstall = "erpnext.setup.install.after_app_uninstall"
 after_migrate = [
+	"erpnext.technical_documentation.eskd_spec_print.ensure_print_format",
 	"erpnext.import_center.seed.seed_import_scripts",
 	"erpnext.patches.setup_custom_fields.setup_service_repair_fields",
 	"erpnext.support.repair_units_setup.execute",
@@ -812,7 +829,9 @@ doc_events = {
 		"validate": [
 			"erpnext.manufacturing.unit_route.validate_bom",
 			"erpnext.manufacturing.flashing.validate_bom_firmware",
-		]
+			"erpnext.technical_documentation.bom_eskd.validate_bom",
+		],
+		"before_update_after_submit": "erpnext.technical_documentation.bom_eskd.validate_bom",
 	},
 	# a card of a flashing operation freezes the firmware version it will flash
 	"Job Card": {"before_insert": "erpnext.manufacturing.flashing.stamp_job_card"},
@@ -900,6 +919,7 @@ doc_events = {
 			"erpnext.regional.united_arab_emirates.utils.update_grand_total_for_rcm",
 			"erpnext.regional.united_arab_emirates.utils.validate_returns",
 			"erpnext.buying.procurement_automation.set_purchase_invoice_external_payment_details",
+			"erpnext.buying.order_justification.validate",
 		],
 		"after_insert": "erpnext.projects.task_activity.log_linked_document_creation",
 		"on_submit": [
@@ -920,6 +940,7 @@ doc_events = {
 			"erpnext.accounts.payment_workflow_reason.validate_required_reason",
 			"erpnext.projects.task_payments.set_payment_request_task",
 			"erpnext.projects.task_payments.validate_payment_request_short_description",
+			"erpnext.buying.order_justification.validate",
 		],
 		"on_change": [
 			"erpnext.accounts.payment_workflow_automation.sync_payment_request_assignment",
@@ -934,7 +955,10 @@ doc_events = {
 			"erpnext.projects.task_activity.log_linked_document_creation",
 			"erpnext.buying.procurement_automation.sync_procurement_document_participants",
 		],
-		"validate": "erpnext.buying.procurement_automation.validate_material_request_purchase_receipts",
+		"validate": [
+			"erpnext.buying.procurement_automation.validate_material_request_purchase_receipts",
+			"erpnext.buying.order_justification.validate",
+		],
 		"on_submit": [
 			"erpnext.buying.procurement_automation.on_material_request_submit",
 			"erpnext.buying.procurement_automation.sync_procurement_stage_assignment",
@@ -962,6 +986,7 @@ doc_events = {
 		"validate": [
 			"erpnext.buying.procurement_workflow_reason.validate_required_reason",
 			"erpnext.buying.procurement_final_approval.capture_final_approvers",
+			"erpnext.buying.order_justification.validate",
 		],
 		# Manage buyer ToDos and send approval-stage alerts without assigning
 		# ToDos to the department head or the configured CEO approvers.
@@ -1008,7 +1033,10 @@ doc_events = {
 	},
 	# barcode-safe serial numbers: block non-Latin characters everywhere one is composed
 	"Serial No": {
-		"validate": "erpnext.stock.serial_charset.validate_serial_no",
+		"validate": [
+			"erpnext.stock.serial_charset.validate_serial_no",
+			"erpnext.stock.serial_manufacturer.set_serial_manufacturer",
+		],
 	},
 	"Workstation": {
 		"before_insert": "erpnext.manufacturing.fo.workstation.assign_barcode",
@@ -1020,8 +1048,16 @@ doc_events = {
 		"onload": "erpnext.manufacturing.flow.returns.set_onload",
 	},
 	"Item": {
-		"validate": "erpnext.stock.serial_charset.validate_item_serial_series",
+		"validate": [
+			"erpnext.stock.serial_charset.validate_item_serial_series",
+			"erpnext.technical_documentation.item_eskd.validate_item",
+		],
+		"on_update": [
+			"erpnext.technical_documentation.bom_eskd.propagate_item",
+			"erpnext.technical_documentation.item_eskd.sync_designation_rows",
+		],
 	},
+	"Item Group": {"on_update": "erpnext.technical_documentation.bom_eskd.propagate_item_group"},
 	"Item Attribute": {
 		"validate": "erpnext.stock.serial_charset.validate_item_attribute_abbr",
 	},
@@ -1408,6 +1444,7 @@ global_search_doctypes = {
 
 ignore_links_on_delete = [
 	"Tax Withholding Entry",
+	"ESKD Designation Item",
 ]
 
 additional_timeline_content = {"*": ["erpnext.telephony.doctype.call_log.call_log.get_linked_call_logs"]}

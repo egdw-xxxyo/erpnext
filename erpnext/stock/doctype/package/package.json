@@ -26,6 +26,8 @@
   "gross_weight",
   "items_section",
   "items",
+  "unpacked_items_section",
+  "unpacked_items",
   "references_section",
   "bpak_serial_no",
   "bpak_template_name",
@@ -279,10 +281,25 @@
    "options": "Package",
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "unpacked_items_section",
+   "fieldtype": "Section Break",
+   "label": "Unpacked Items"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "unpacked_items",
+   "fieldtype": "Table",
+   "label": "Unpacked Items",
+   "no_copy": 1,
+   "options": "Package Unpacked Item",
+   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-10-16 12:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Stock",
  "name": "Package",

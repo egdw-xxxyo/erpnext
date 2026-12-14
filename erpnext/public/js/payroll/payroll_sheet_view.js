@@ -42,6 +42,15 @@ erpnext.payroll.sheet_view = function (doctype, options) {
 				frm.add_custom_button(__("Accrue Salary"), () => run(frm, "create_payroll"), __("Payroll"));
 			}
 
+			// Бронювання: офіційна зарплата не нижче мінімуму — доплату проводить бухгалтер.
+			if (is_official(frm) && reservation_rows(frm).length) {
+				frm.add_custom_button(
+					__("Top Up to Reservation Minimum"),
+					() => confirm_top_up(frm),
+					__("Payroll")
+				);
+			}
+
 			// Друга половина того самого місяця платиться іншим документом і в іншу дату.
 			frm.add_custom_button(__("The Other Half"), () => open_counterpart(frm), __("Payroll"));
 
@@ -99,6 +108,18 @@ erpnext.payroll.sheet_view = function (doctype, options) {
 				frm.dashboard.add_comment(
 					__("{0} employees have no salary set on their card — fill it in to pay them.", [
 						without_salary,
+					]),
+					"orange",
+					true
+				);
+			}
+
+			const below_minimum = rows.filter((row) => !row.paid && flt(row.reservation_shortfall) > 0);
+
+			if (is_official(frm) && below_minimum.length) {
+				frm.dashboard.add_comment(
+					__("{0} employees are below the reservation minimum — top up their official salary.", [
+						below_minimum.length,
 					]),
 					"orange",
 					true
@@ -213,6 +234,14 @@ function render_preview(frm) {
 							value: (row) => money(row.earned_official),
 							secret: true,
 							click: (row) => show_payout(frm, row),
+						},
+						{
+							// Мінімум бронювання: число видно лише тим, на кого він поширюється.
+							label: __("Reservation"),
+							clickable: (row) => !!row.reservation_required,
+							value: (row) => reservation_label(row),
+							secret: true,
+							click: (row) => show_reservation(frm, row),
 						},
 						{
 							// Скільки працівникові вже виплатили за місяць — до податків, щоб
@@ -773,6 +802,77 @@ function show_receipt(frm, row) {
 			}
 		`,
 	});
+}
+
+function reservation_rows(frm) {
+	return (frm.doc.employees || []).filter((row) => row.reservation_required && !row.paid);
+}
+
+function reservation_label(row) {
+	if (!row.reservation_required) return "—";
+	if (flt(row.reservation_shortfall) > 0) return `⚠ −${money(row.reservation_shortfall)}`;
+
+	return flt(row.reservation_topup) ? `${money(row.reservation_topup)} ✓` : __("OK");
+}
+
+function reservation_lines(row) {
+	const lines = [
+		[__("Reservation Minimum"), money(row.reservation_minimum)],
+		[__("Accrued Officially"), money(flt(row.reservation_counted) - flt(row.reservation_topup))],
+	];
+
+	if (flt(row.reservation_topup)) {
+		lines.push([__("Top-up"), `+ ${money(row.reservation_topup)}`]);
+	}
+
+	lines.push([__("Counted Towards the Minimum"), money(row.reservation_counted)]);
+
+	if (flt(row.reservation_shortfall) > 0) {
+		lines.push([__("Below the Minimum By"), `<b>${money(row.reservation_shortfall)}</b>`]);
+	}
+
+	return lines;
+}
+
+function show_reservation(frm, row) {
+	const dialog = new frappe.ui.Dialog({
+		title: `${row.employee_name || row.employee} — ${__("Reservation Minimum")}`,
+		fields: [
+			{ fieldtype: "HTML", fieldname: "details" },
+			{
+				fieldtype: "HTML",
+				fieldname: "note",
+				options: `<p class="text-muted small">${__(
+					"The top-up is accrued with taxes. The cash half takes back only what was paid out: the amount after PIT and military levy."
+				)}</p>`,
+			},
+		],
+	});
+
+	dialog.fields_dict.details.$wrapper.html(lines_html(reservation_lines(row)));
+
+	if (!row.paid && flt(row.reservation_shortfall) > 0) {
+		dialog.set_primary_action(__("Top Up to Minimum"), () => {
+			dialog.hide();
+			run(frm, "top_up_reservation", { employees: [row.employee] });
+		});
+	} else if (!row.paid && flt(row.reservation_topup)) {
+		dialog.set_primary_action(__("Remove Top-up"), () => {
+			dialog.hide();
+			run(frm, "remove_reservation_topup", { employees: [row.employee] });
+		});
+	}
+
+	dialog.show();
+}
+
+function confirm_top_up(frm) {
+	frappe.confirm(
+		__(
+			"Top up the official salary to the reservation minimum for every unpaid employee below it? The cash half will take the paid part back."
+		),
+		() => run(frm, "top_up_reservation")
+	);
 }
 
 function run(frm, method, args) {

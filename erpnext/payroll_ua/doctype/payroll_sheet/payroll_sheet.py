@@ -8,7 +8,9 @@
 
 import frappe
 from frappe import _
+from frappe.utils import flt
 
+from erpnext.hr import payroll_tax
 from erpnext.payroll_ua.payroll_sheet_base import CARD, PayrollSheetBase
 
 
@@ -79,6 +81,55 @@ class PayrollSheet(PayrollSheetBase):
 		slip.submit()
 
 		return slip.name
+
+	@frappe.whitelist()
+	def top_up_reservation(self, employees=None):
+		"""Доплачує офіційну частину до мінімуму бронювання тим, у кого вона нижча.
+
+		Доплата — нарахована сума з податками. Готівкова відомість утримає з готівки лише ту
+		частину, що фактично виплачена (без ПДФО й військового збору): див. `official_overpaid`.
+		"""
+		if not payroll_tax.reservation_minimum():
+			frappe.throw(_("Set the minimum salary for reservation in the Payroll Tax Settings first."))
+
+		selected = frappe.parse_json(employees) if isinstance(employees, str) else employees
+		changed = 0
+
+		for row in self.employees:
+			if row.paid or not row.reservation_required or (selected and row.employee not in selected):
+				continue
+
+			base = flt(row.reservation_counted) - flt(row.reservation_topup)
+			needed = flt(max(flt(row.reservation_minimum) - base, 0), 2)
+
+			if needed != flt(row.reservation_topup):
+				row.reservation_topup = needed
+				changed += 1
+
+		if not changed:
+			frappe.throw(_("Nobody needs a top-up: every salary already meets the minimum."))
+
+		self.save()
+
+		return changed
+
+	@frappe.whitelist()
+	def remove_reservation_topup(self, employees=None):
+		"""Знімає доплату з ще не виплачених рядків."""
+		selected = frappe.parse_json(employees) if isinstance(employees, str) else employees
+		changed = 0
+
+		for row in self.employees:
+			if row.paid or not flt(row.reservation_topup) or (selected and row.employee not in selected):
+				continue
+
+			row.reservation_topup = 0
+			changed += 1
+
+		if changed:
+			self.save()
+
+		return changed
 
 	@frappe.whitelist()
 	def create_payroll(self):

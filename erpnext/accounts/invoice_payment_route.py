@@ -178,6 +178,12 @@ def get_payment_route(doctype: str, name: str):
 		if doc.get(SNAPSHOT)
 		else (_source_snapshot(invoice) if invoice else None)
 	)
+	request_source = None
+	if not data and doctype == "Purchase Invoice":
+		request_source = _latest_visible_payment_request(invoice.name)
+		if not request_source:
+			return {"visible": False}
+		doc = request_source
 	if data:
 		steps = [
 			_step("initiator", "Purchase initiator", [data.get("initiator")], True),
@@ -185,7 +191,7 @@ def get_payment_route(doctype: str, name: str):
 			_step("ceo", "Final Approval", data.get("ceo") or [], True, data.get("automatic")),
 			_step("invoice", "Invoice created by", [data.get("invoice_creator")], True),
 		]
-	elif doctype == "Payment Request" and invoice:
+	elif doc.doctype == "Payment Request" and invoice:
 		state = doc.workflow_state
 		department_done = state in {FINAL, TREASURY, "Погоджено"}
 		ceo_done = state in {TREASURY, "Погоджено"}
@@ -194,7 +200,7 @@ def get_payment_route(doctype: str, name: str):
 			_step(
 				"department",
 				"Department Review",
-				[doc.get(DEPARTMENT_ACTOR) or _department_actor(doctype, name)],
+				[doc.get(DEPARTMENT_ACTOR) or _department_actor(doc.doctype, doc.name)],
 				department_done,
 			),
 			_step("ceo", "Final Approval", votes(doc), ceo_done, doc.get("custom_payment_ceo_automatic")),
@@ -210,8 +216,13 @@ def get_payment_route(doctype: str, name: str):
 	steps.append(_payment_progress(doc, invoice))
 	return {
 		"visible": True,
-		"source": data.get("source") if data else None,
-		"source_doctype": data.get("source_doctype", "Consolidated Purchase Order") if data else None,
+		"source": data.get("source") if data else request_source.name if request_source else None,
+		"source_doctype": data.get("source_doctype", "Consolidated Purchase Order")
+		if data
+		else "Payment Request"
+		if request_source
+		else None,
+		"workflow_state": request_source.workflow_state if request_source else None,
 		"source_creator": _user(
 			data.get("source_owner")
 			or frappe.get_cached_value(
@@ -219,6 +230,8 @@ def get_payment_route(doctype: str, name: str):
 			)
 		)
 		if data
+		else _user(request_source.owner)
+		if request_source
 		else None,
 		"steps": steps,
 		"ceo_votes": len(votes(doc)) if not data else len(data.get("ceo") or []),
@@ -230,6 +243,20 @@ def get_payment_route(doctype: str, name: str):
 		else data.get("ceo_department_head"),
 		"ceo_required": len(approvers(doc)) if not data else len(data.get("ceo") or []),
 	}
+
+
+def _latest_visible_payment_request(invoice):
+	if not frappe.has_permission("Payment Request", "read"):
+		return None
+	names = frappe.get_list(
+		"Payment Request",
+		filters={"reference_doctype": "Purchase Invoice", "reference_name": invoice, "docstatus": ["<", 2]},
+		order_by="creation desc, name desc",
+		pluck="name",
+		limit_page_length=1,
+	)
+	if names:
+		return frappe.get_doc("Payment Request", names[0], check_permission="read")
 
 
 def _pending_requests(invoice):

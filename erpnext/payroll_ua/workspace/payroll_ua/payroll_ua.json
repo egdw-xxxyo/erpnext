@@ -100,6 +100,17 @@
    "dependencies": "",
    "hidden": 0,
    "is_query_report": 0,
+   "label": "Sick Payments",
+   "link_count": 0,
+   "link_to": "sick-payments",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "Vacation Schedule",
    "link_count": 0,
    "link_to": "vacation-schedule",
@@ -358,6 +369,11 @@
   {
    "label": "Vacation Payments",
    "link_to": "vacation-payments",
+   "type": "Page"
+  },
+  {
+   "label": "Sick Payments",
+   "link_to": "sick-payments",
    "type": "Page"
   },
   {

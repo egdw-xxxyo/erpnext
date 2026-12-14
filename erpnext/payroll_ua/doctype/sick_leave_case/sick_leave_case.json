@@ -49,6 +49,8 @@
   "payroll_sheet",
   "employer_period",
   "employer_paid_date",
+  "je_employer_card",
+  "je_employer_tax",
   "section_break_fund",
   "fund_days",
   "fund_expected",
@@ -343,6 +345,22 @@
    "fieldname": "employer_paid_date",
    "fieldtype": "Date",
    "label": "Employer Part Paid On",
+   "read_only": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "je_employer_card",
+   "fieldtype": "Link",
+   "label": "Employer Part Payment Entry",
+   "options": "Journal Entry",
+   "read_only": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "je_employer_tax",
+   "fieldtype": "Link",
+   "label": "Employer Part Tax Entry",
+   "options": "Journal Entry",
    "read_only": 1,
    "allow_on_submit": 1
   },

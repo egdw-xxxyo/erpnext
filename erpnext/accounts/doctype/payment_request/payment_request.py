@@ -716,6 +716,7 @@ class PaymentRequest(Document):
 @frappe.whitelist()
 def make_payment_request(**args):
 	"""Make payment request"""
+	from erpnext.buying.order_justification import prefill
 
 	args = frappe._dict(args)
 	if args.dt not in ALLOWED_DOCTYPES_FOR_PAYMENT_REQUEST:
@@ -910,7 +911,11 @@ def make_payment_request(**args):
 		for dimension in get_accounting_dimensions():
 			pr.update({dimension: ref_doc.get(dimension)})
 
+		prefill(pr)
 		if frappe.db.get_single_value("Accounts Settings", "create_pr_in_draft_status", cache=True):
+			pr.flags.order_justification_generated = (
+				not args.submit_doc and ref_doc.doctype == "Purchase Invoice"
+			)
 			pr.insert(ignore_permissions=True)
 		if args.submit_doc:
 			if pr.get("__unsaved"):

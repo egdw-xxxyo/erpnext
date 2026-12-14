@@ -4121,9 +4121,10 @@ def update_child_qty_rate(
 	items_added_or_removed = False  # updated to true if any new item is added or removed
 	any_conversion_factor_changed = False
 
-	parent = frappe.get_doc(parent_doctype, parent_doctype_name)
+	parent = frappe.get_doc(parent_doctype, parent_doctype_name, for_update=parent_doctype == "Sales Order")
 
 	check_doc_permissions(parent, "write")
+	before_item_update = parent.as_dict() if parent_doctype == "Sales Order" else None
 
 	if parent_doctype == "Quotation":
 		ordered_items = get_ordered_items(parent.name)
@@ -4318,6 +4319,9 @@ def update_child_qty_rate(
 	for idx, row in enumerate(parent.get(child_docname), start=1):
 		row.idx = idx
 
+	if before_item_update is not None:
+		# The child rows have already been written, so the normal save snapshot is too late.
+		parent.flags.before_item_update = before_item_update
 	parent.save()
 
 	if parent_doctype == "Purchase Order":

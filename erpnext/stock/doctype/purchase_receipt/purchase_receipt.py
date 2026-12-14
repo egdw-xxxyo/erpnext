@@ -7,6 +7,7 @@ import json
 import frappe
 from frappe import _, throw
 from frappe.desk.notifications import clear_doctype_notifications
+from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
 from frappe.query_builder.functions import Abs, CombineDatetime, Sum
 from frappe.utils import cint, flt, get_datetime, getdate, nowdate
@@ -1579,7 +1580,11 @@ def get_item_wise_returned_qty(pr_doc):
 
 
 @frappe.whitelist()
-def make_purchase_invoice(source_name, target_doc=None, args=None):
+def make_purchase_invoice(
+	source_name: str, target_doc: Document | str | None = None, args: dict | str | None = None
+):
+	from erpnext.buying.order_justification import prefill
+
 	if args is None:
 		args = {}
 	if isinstance(args, str):
@@ -1691,7 +1696,7 @@ def make_purchase_invoice(source_name, target_doc=None, args=None):
 		set_missing_values,
 	)
 
-	return doclist
+	return prefill(doclist)
 
 
 def get_invoiced_qty_map(purchase_receipt):

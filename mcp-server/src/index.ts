@@ -25,6 +25,7 @@ import axios, { AxiosInstance } from "axios";
 import { SCRIPT_TOOLS, isScriptTool, handleScriptTool } from "./scripts.js";
 import { IMPORT_SCRIPT_TOOLS, isImportScriptTool, handleImportScriptTool } from "./importScripts.js";
 import { LABEL_TEMPLATE_TOOLS, isLabelTemplateTool, handleLabelTemplateTool } from "./labelTemplate.js";
+import { ESKD_PRINT_TOOLS, isEskdPrintTool, handleEskdPrintTool } from "./eskdPrint.js";
 
 // ERPNext API client configuration
 export class ERPNextClient {
@@ -829,7 +830,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       ...SCRIPT_TOOLS,
       ...IMPORT_SCRIPT_TOOLS,
-      ...LABEL_TEMPLATE_TOOLS
+      ...LABEL_TEMPLATE_TOOLS,
+      ...ESKD_PRINT_TOOLS
     ]
   };
 });
@@ -1368,6 +1370,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
       if (isLabelTemplateTool(request.params.name)) {
         return await handleLabelTemplateTool(request.params.name, request.params.arguments, erpnext);
+      }
+      if (isEskdPrintTool(request.params.name)) {
+        return await handleEskdPrintTool(request.params.name, request.params.arguments, erpnext);
       }
       throw new McpError(
         ErrorCode.MethodNotFound,

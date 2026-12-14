@@ -26,6 +26,7 @@ from erpnext.hr.salary_split import (
 	has_submitted_slip,
 )
 from erpnext.hr.team import visible_employees
+from erpnext.payroll_ua import reservation
 
 # До якого числа поточного місяця ще можна змінити оклад із цього ж місяця.
 CURRENT_MONTH_LAST_DAY = 14
@@ -353,11 +354,18 @@ def accrued_last_month(company: str, on_date=None) -> tuple:
 
 	rows = frappe.get_all(
 		"Payroll Sheet Item",
-		filters={"parent": sheet, "parenttype": "Payroll Sheet", "earned_official": (">", 0)},
-		fields=["employee", "earned_official"],
+		filters={"parent": sheet, "parenttype": "Payroll Sheet"},
+		fields=["employee", "earned_official", "sick_pay_fund"],
 	)
+	vacation = reservation.vacation_accrued(company, month)
+	amounts = {
+		row.employee: reservation.counted(row.earned_official, row.sick_pay_fund, vacation.get(row.employee))
+		for row in rows
+	}
 
-	return month, {row.employee: flt(row.earned_official) for row in rows}
+	# Людина, якій у місяці лише відпускні, теж нараховану зарплату має — тож нуль відсікаємо
+	# вже після того, як їх додано.
+	return month, {employee: amount for employee, amount in amounts.items() if amount > 0}
 
 
 def company_accrued_average(company: str, on_date=None) -> dict:

@@ -181,9 +181,11 @@ def employer_pay(employees, company, period_start, period_end) -> dict:
 			"employee": ("in", employees),
 			"company": company,
 			"docstatus": 1,
-			"end_date": ("<=", period_end),
 			"employer_days": (">", 0),
 		},
+		# Випадок, який виплатили зі сторінки «Виплати лікарняних», ще не закінчившись, теж
+		# належить місяцю виплати: його сума вже пішла на картку.
+		or_filters=[["end_date", "<=", period_end], ["employer_period", "=", period_start]],
 		fields=[
 			"name",
 			"employee",
@@ -194,6 +196,7 @@ def employer_pay(employees, company, period_start, period_end) -> dict:
 			"average_daily",
 			"percent",
 			"employer_period",
+			"je_employer_card",
 			"start_date",
 		],
 		order_by="start_date asc",
@@ -210,6 +213,7 @@ def employer_pay(employees, company, period_start, period_end) -> dict:
 				sick_calendar_days=0,
 				sick_pay=0.0,
 				sick_pay_fund=0.0,
+				sick_paid=0.0,
 				sick_average=0.0,
 				sick_percent=0.0,
 				sick_cases=[],
@@ -218,6 +222,10 @@ def employer_pay(employees, company, period_start, period_end) -> dict:
 		entry.sick_calendar_days += int(case.employer_days)
 		entry.sick_pay = flt(entry.sick_pay + flt(case.employer_gross), 2)
 		entry.sick_pay_fund = flt(entry.sick_pay_fund + flt(case.fund_gross), 2)
+
+		if case.je_employer_card:
+			entry.sick_paid = flt(entry.sick_paid + flt(case.employer_gross), 2)
+
 		entry.sick_average = flt(case.average_daily, 2)
 		entry.sick_percent = flt(case.percent)
 		entry.sick_cases.append(case.name)

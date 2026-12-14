@@ -17,6 +17,8 @@ async function render_invoice_payment_route(frm) {
 	if (!field) return;
 	const section = frm.fields_dict.custom_payment_route_section;
 	if (section?.wrapper?.length) section.wrapper.parent().prepend(section.wrapper);
+	const justification = frm.get_field("custom_order_justification_section")?.wrapper;
+	if (section?.wrapper?.length && justification?.length) section.wrapper.after(justification);
 	if (frm.is_new()) {
 		field.$wrapper.empty();
 		frm.toggle_display("custom_payment_route_section", false);
@@ -31,7 +33,10 @@ async function render_invoice_payment_route(frm) {
 		field.$wrapper.empty();
 		return;
 	}
-	const state = frm.doc.workflow_state || (frm.doc.docstatus === 1 ? "Проведено" : "Чернетка");
+	const state =
+		route.workflow_state ||
+		frm.doc.workflow_state ||
+		(frm.doc.docstatus === 1 ? "Проведено" : "Чернетка");
 	const rejected = state === "Відхилено";
 	const stateClass = rejected ? "is-rejected" : state === "Потребує доопрацювання" ? "is-rework" : "";
 	const currentIndex = rejected ? -1 : route.steps.findIndex((step) => !step.completed);
