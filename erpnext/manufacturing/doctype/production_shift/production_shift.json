@@ -1,0 +1,164 @@
+{
+ "actions": [],
+ "creation": "2026-11-22 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "editable_grid": 0,
+ "autoname": "SHIFT-.YYYY.-.#####",
+ "naming_rule": "Expression (old style)",
+ "description": "A worker's shift on one workplace with the units it handled",
+ "track_changes": 1,
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Manufacturing Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Manufacturing User"
+  },
+  {
+   "role": "Stock Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "field_order": [
+  "employee",
+  "employee_name",
+  "workplace",
+  "company",
+  "column_break_main",
+  "status",
+  "started_on",
+  "ended_on",
+  "totals_section",
+  "units",
+  "qty_total",
+  "column_break_totals",
+  "passed",
+  "repaired"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee",
+   "read_only": 1,
+   "fieldtype": "Link",
+   "label": "Employee",
+   "options": "Employee",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "fetch_from": "employee.employee_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "workplace",
+   "read_only": 1,
+   "fieldtype": "Link",
+   "label": "Workplace",
+   "options": "Workplace",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "fetch_from": "workplace.company",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Open\nClosed",
+   "default": "Open",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "started_on",
+   "read_only": 1,
+   "fieldtype": "Datetime",
+   "label": "Started On",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ended_on",
+   "read_only": 1,
+   "fieldtype": "Datetime",
+   "label": "Ended On"
+  },
+  {
+   "fieldname": "totals_section",
+   "fieldtype": "Section Break",
+   "label": "Totals"
+  },
+  {
+   "fieldname": "units",
+   "fieldtype": "Int",
+   "label": "Units",
+   "read_only": 1
+  },
+  {
+   "fieldname": "qty_total",
+   "fieldtype": "Float",
+   "label": "Material Quantity",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_totals",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "passed",
+   "fieldtype": "Int",
+   "label": "Passed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "repaired",
+   "fieldtype": "Int",
+   "label": "Repair",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-07 23:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Production Shift",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

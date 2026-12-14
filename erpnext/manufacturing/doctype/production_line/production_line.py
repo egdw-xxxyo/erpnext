@@ -80,6 +80,7 @@ class ProductionLine(Document):
 		planning_mode: DF.Literal["Daily Planning", "Manual Planning"]
 		plan_time: DF.Time
 		reject_warehouse: DF.Link | None
+		serial_at_stage: DF.Check
 		source_warehouse: DF.Link | None
 		wip_warehouse: DF.Link | None
 		workplaces: DF.Table[ProductionLineWorkplace]
@@ -593,6 +594,9 @@ def _create_work_order(line, item_code, qty, reason="plan", order_type="Daily"):
 	# Operations are pulled by a whitelisted method the desk form calls on BOM select; without
 	# it a programmatic Work Order submits with no operations and therefore no Job Cards.
 	wo.get_items_and_operations_from_bom()
+	if line.get("serial_at_stage"):
+		wo.operations = []
+		wo.skip_transfer = 1
 	wo.flags.ignore_permissions = True
 	wo.insert()
 	# Submit mints Serial Nos and Job Cards inside stock code that inserts them without

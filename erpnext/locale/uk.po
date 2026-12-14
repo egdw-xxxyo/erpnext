@@ -25697,7 +25697,7 @@ msgstr "Потужність робочого місця"
 #: erpnext/subcontracting/doctype/subcontracting_order_item/subcontracting_order_item.json
 #: erpnext/subcontracting/doctype/subcontracting_receipt_item/subcontracting_receipt_item.json
 msgid "Job Card"
-msgstr "Карта вакансій"
+msgstr "Картка завдання"
 
 #: erpnext/manufacturing/dashboard_fixtures.py:167
 msgid "Job Card Analysis"
@@ -27580,7 +27580,7 @@ msgstr "Дата виготовлення"
 #: erpnext/stock/doctype/stock_entry/stock_entry.json
 #: erpnext/stock/doctype/stock_entry_type/stock_entry_type.json
 msgid "Manufacturing Manager"
-msgstr "Виробництво менеджер"
+msgstr "Керівник виробництва"
 
 #: erpnext/stock/doctype/stock_entry/stock_entry.py:2386
 msgid "Manufacturing Quantity is mandatory"
@@ -27642,7 +27642,7 @@ msgstr "Тип виробництва"
 #: erpnext/stock/doctype/warehouse/warehouse.json
 #: erpnext/stock/doctype/warehouse_type/warehouse_type.json
 msgid "Manufacturing User"
-msgstr "Виробництво користувача"
+msgstr "Працівник виробництва"
 
 #: erpnext/subcontracting/doctype/subcontracting_inward_order/subcontracting_inward_order.js:106
 msgid "Mapping Subcontracting Inward Order ..."
@@ -47599,7 +47599,7 @@ msgstr "Зобов'язання по запасах"
 #: erpnext/stock/doctype/warehouse_type/warehouse_type.json
 #: erpnext/subcontracting/doctype/subcontracting_receipt/subcontracting_receipt.json
 msgid "Stock Manager"
-msgstr "Товарознавець"
+msgstr "Начальник складу"
 
 #: erpnext/stock/doctype/item/item_dashboard.py:34
 msgid "Stock Movement"
@@ -47996,7 +47996,7 @@ msgstr "Одиниця виміру запасів"
 #: erpnext/subcontracting/doctype/subcontracting_order/subcontracting_order.json
 #: erpnext/subcontracting/doctype/subcontracting_receipt/subcontracting_receipt.json
 msgid "Stock User"
-msgstr "Складській користувач"
+msgstr "Працівник складу"
 
 #. Label of the stock_validations_tab (Tab Break) field in DocType 'Stock
 #. Settings'

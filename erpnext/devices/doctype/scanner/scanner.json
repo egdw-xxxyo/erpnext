@@ -16,6 +16,7 @@
   "scanner_configuration",
   "section_status",
   "workplace",
+  "company",
   "column_break_status",
   "employee",
   "regenerate_api_key",
@@ -76,6 +77,15 @@
    "description": "Встановлюється скануванням штрихкоду робочого місця"
   },
   {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "fetch_from": "workplace.company",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
    "fieldname": "column_break_status",
    "fieldtype": "Column Break"
   },
@@ -124,7 +134,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-14 13:00:00.000000",
+ "modified": "2026-11-24 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Devices",
  "name": "Scanner",

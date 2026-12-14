@@ -39,6 +39,8 @@ def execute():
 	create_custom_field_on_serial_no()
 	create_scan_field_on_serial_batch_bundle()
 	create_spool_lineage_fields()
+	create_production_unit_fields()
+	setup_fo_stage_flow()
 	create_consumption_source_fields()
 	create_unit_route_fields()
 	remove_flight_test_status_from_serial_no()
@@ -51,6 +53,7 @@ def execute():
 	create_firmware_fields()
 	add_firmware_flashing_shortcut()
 	create_custom_fields_on_work_order()
+	create_production_tabs()
 	create_custom_fields_on_employee()
 	create_company_access_marker()
 	create_ai_helper_user_fields()
@@ -1072,6 +1075,174 @@ def create_spool_lineage_fields():
 		},
 	]
 	_create_custom_fields(fields)
+
+
+def create_production_unit_fields():
+	"""Fields the fiber optic spool line keeps on stock DocTypes.
+
+	A material batch carries its incoming inspection verdict and its characteristics, so a
+	route can refuse a batch nobody checked or one that does not fit the item. A machine is a Workstation scanned by its own barcode. The
+	permanent serial points back at the Production Unit whose stage journal is its whole history.
+	"""
+	_create_custom_fields(
+		[
+			{
+				"dt": "Batch",
+				"fieldname": "qc_status",
+				"fieldtype": "Select",
+				"options": "\nNeeds Inspection\nPassed\nFailed",
+				"label": "Стан вхідного контролю",
+				"insert_after": "supplier",
+				"read_only": 1,
+				"in_standard_filter": 1,
+			},
+			{
+				"dt": "Batch",
+				"fieldname": "returned_from_reject",
+				"fieldtype": "Check",
+				"label": "Повернута з браку",
+				"insert_after": "qc_status",
+				"read_only": 1,
+			},
+			{
+				"dt": "Batch",
+				"fieldname": "return_reason",
+				"fieldtype": "Small Text",
+				"label": "Причина повернення з браку",
+				"insert_after": "returned_from_reject",
+				"depends_on": "returned_from_reject",
+				"read_only": 1,
+			},
+			{
+				"dt": "Batch",
+				"fieldname": "rejected_from",
+				"fieldtype": "Link",
+				"options": "Warehouse",
+				"label": "Склад до браку",
+				"insert_after": "return_reason",
+				"depends_on": "rejected_from",
+				"read_only": 1,
+			},
+			{
+				"dt": "Batch",
+				"fieldname": "batch_manufacturer",
+				"fieldtype": "Link",
+				"options": "Manufacturer",
+				"label": "Виробник",
+				"insert_after": "rejected_from",
+				"in_standard_filter": 1,
+			},
+			{
+				"dt": "Batch",
+				"fieldname": "batch_attributes",
+				"fieldtype": "Table",
+				"options": "Batch Attribute",
+				"label": "Характеристики",
+				"insert_after": "batch_manufacturer",
+			},
+			{
+				"dt": "Batch",
+				"fieldname": "disposal_reason",
+				"fieldtype": "Link",
+				"options": "Disposal Reason",
+				"label": "Причина утилізації",
+				"insert_after": "batch_attributes",
+				"in_standard_filter": 1,
+			},
+			{
+				"dt": "Batch",
+				"fieldname": "disposal_comment",
+				"fieldtype": "Small Text",
+				"label": "Коментар до утилізації",
+				"insert_after": "disposal_reason",
+				"depends_on": "disposal_reason",
+			},
+			{
+				"dt": "Workstation",
+				"fieldname": "barcode",
+				"fieldtype": "Data",
+				"label": "Штрихкод",
+				"insert_after": "workstation_type",
+				"unique": 1,
+				"no_copy": 1,
+			},
+			{
+				"dt": "Serial No",
+				"fieldname": "production_unit",
+				"fieldtype": "Link",
+				"options": "Production Unit",
+				"label": "Виріб у виробництві",
+				"insert_after": "source_batch_no",
+				"read_only": 1,
+				"search_index": 1,
+			},
+			{
+				"dt": "OTDR Measurement",
+				"fieldname": "production_unit",
+				"fieldtype": "Link",
+				"options": "Production Unit",
+				"label": "Виріб у виробництві",
+				"insert_after": "serial_no",
+				"read_only": 1,
+				"search_index": 1,
+			},
+			{
+				"dt": "Quality Inspection",
+				"fieldname": "production_unit",
+				"fieldtype": "Link",
+				"options": "Production Unit",
+				"label": "Виріб у виробництві",
+				"insert_after": "item_serial_no",
+				"read_only": 1,
+				"search_index": 1,
+			},
+			{
+				"dt": "Quality Inspection",
+				"fieldname": "route_stage",
+				"fieldtype": "Int",
+				"label": "Етап маршруту",
+				"insert_after": "production_unit",
+				"read_only": 1,
+				"depends_on": "production_unit",
+			},
+			{
+				"dt": "Quality Inspection",
+				"fieldname": "measurement_source",
+				"fieldtype": "Select",
+				"options": "\nManual\nScanner\nDevice\nApp",
+				"label": "Джерело вимірювання",
+				"insert_after": "route_stage",
+				"read_only": 1,
+				"depends_on": "production_unit",
+			},
+			{
+				"dt": "Work Order",
+				"fieldname": "sample_inspection_every",
+				"fieldtype": "Int",
+				"label": "Вибірковий контроль: кожен N-й",
+				"description": "Порожньо — як у технологічному маршруті",
+				"insert_after": "production_line",
+				"allow_on_submit": 1,
+				"no_copy": 1,
+			},
+		]
+	)
+	backfill_workstation_barcodes()
+
+
+def setup_fo_stage_flow():
+	from erpnext.manufacturing.flow.setup import setup as setup_flow
+	from erpnext.manufacturing.fo.setup import setup
+
+	setup_flow()
+	setup()
+
+
+def backfill_workstation_barcodes():
+	from erpnext.manufacturing.fo.workstation import new_barcode
+
+	for name in frappe.get_all("Workstation", filters={"barcode": ("is", "not set")}, pluck="name"):
+		frappe.db.set_value("Workstation", name, "barcode", new_barcode(), update_modified=False)
 
 
 def create_consumption_source_fields():
@@ -5432,3 +5603,29 @@ def create_commercial_offer_company_fields():
 		},
 	]
 	_create_custom_fields(fields)
+
+
+def create_production_tabs():
+	_create_custom_fields(
+		[
+			field
+			for doctype, after in (("Work Order", "amended_from"), ("Sales Order", "party_account_currency"))
+			for field in (
+				{
+					"dt": doctype,
+					"fieldname": "production_tab",
+					"fieldtype": "Tab Break",
+					"label": "Production",
+					"insert_after": after,
+					"depends_on": "eval:doc.docstatus === 1",
+				},
+				{
+					"dt": doctype,
+					"fieldname": "production_html",
+					"fieldtype": "HTML",
+					"label": "Production",
+					"insert_after": "production_tab",
+				},
+			)
+		]
+	)

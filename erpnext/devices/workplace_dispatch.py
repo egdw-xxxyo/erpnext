@@ -139,28 +139,33 @@ def dispatch_measurement(workplace, employee=None, **event_fields):
 	result = None
 	error = None
 	try:
+		from erpnext.devices import builtin_flows
 		from erpnext.devices.doctype.workplace_script.workplace_script import (
 			_resolve_default_snapshot,
 		)
 		from erpnext.devices.script_references import load_refs
 
-		doc = frappe.get_cached_doc("Workplace Script", script.name)
-		snap = _resolve_default_snapshot(doc)
-		ns = {
-			"frappe": frappe,
-			"json": json,
-			"scripts": _scanner_scripts(),
-			"refs": load_refs("Workplace Script", script.name),
-			"script_name": script.name,
-		}
-		exec(snap.get("script", "") or "", ns)
-
-		handler = ns.get("on_measurement")
-		if handler:
-			result = handler(event)
+		builtin = builtin_flows.named(script.name)
+		if builtin:
+			result = builtin_flows.run(builtin, "on_measurement", event)
 		else:
-			logger.error(f"Workplace Script '{script.name}' defines no on_measurement(e)")
-			error = "no_handler"
+			doc = frappe.get_cached_doc("Workplace Script", script.name)
+			snap = _resolve_default_snapshot(doc)
+			ns = {
+				"frappe": frappe,
+				"json": json,
+				"scripts": _scanner_scripts(),
+				"refs": load_refs("Workplace Script", script.name),
+				"script_name": script.name,
+			}
+			exec(snap.get("script", "") or "", ns)
+
+			handler = ns.get("on_measurement")
+			if handler:
+				result = handler(event)
+			else:
+				logger.error(f"Workplace Script '{script.name}' defines no on_measurement(e)")
+				error = "no_handler"
 	except Exception as e:
 		# A bare `frappe.PermissionError` stringifies to "", which left the log unreadable.
 		error = str(e) or type(e).__name__

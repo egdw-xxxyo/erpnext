@@ -465,6 +465,11 @@ def script_for_workplace(workplace=None, include_default=1):
 			)
 			if script and script.is_active and not script.parent_script:
 				return script.name
+		from erpnext.devices import builtin_flows
+
+		builtin = builtin_flows.for_workplace(workplace)
+		if builtin:
+			return builtin["name"]
 
 	if not frappe.utils.cint(include_default):
 		return None

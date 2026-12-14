@@ -21,6 +21,7 @@
   "fg_warehouse",
   "reject_warehouse",
   "manufacture_at_packing",
+  "serial_at_stage",
   "workplace_section",
   "workplaces",
   "workplace_overview",
@@ -131,6 +132,13 @@
    "fieldname": "manufacture_at_packing",
    "fieldtype": "Check",
    "label": "Manufacture At Packing"
+  },
+  {
+   "default": "0",
+   "description": "Switch on for lines run by a Process Route: the unit carries its own number from the first stage and gets its serial only at the stage that puts it into stock. Off keeps the old flow, where every Work Order reserves its serials up front.",
+   "fieldname": "serial_at_stage",
+   "fieldtype": "Check",
+   "label": "Serial At Completion Stage"
   },
   {
    "fieldname": "workplace_section",
@@ -332,7 +340,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-16 12:00:00.000000",
+ "modified": "2026-11-18 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Production Line",

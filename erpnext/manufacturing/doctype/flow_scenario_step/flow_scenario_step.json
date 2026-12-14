@@ -1,0 +1,89 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "istable": 1,
+ "fields": [
+  {
+   "fieldname": "action",
+   "fieldtype": "Select",
+   "label": "Action",
+   "options": "Scan\nField\nOTDR\nNew Unit",
+   "default": "Scan",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "post",
+   "fieldtype": "Link",
+   "label": "Workplace",
+   "options": "Workplace",
+   "in_list_view": 1,
+   "columns": 2,
+   "mandatory_depends_on": "eval:doc.action!='New Unit'"
+  },
+  {
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "label": "Code",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Barcode, command or unit; {unit} is the last unit of the run",
+   "depends_on": "eval:doc.action=='Scan'||doc.action=='OTDR'"
+  },
+  {
+   "fieldname": "field_key",
+   "fieldtype": "Data",
+   "label": "Field",
+   "in_list_view": 1,
+   "columns": 1,
+   "depends_on": "eval:doc.action=='Field'",
+   "mandatory_depends_on": "eval:doc.action=='Field'"
+  },
+  {
+   "fieldname": "value",
+   "fieldtype": "Data",
+   "label": "Value",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Field value, OTDR loss in dB, or what a new unit is marked as",
+   "depends_on": "eval:doc.action!='Scan'"
+  },
+  {
+   "fieldname": "distance",
+   "fieldtype": "Float",
+   "label": "Distance, km",
+   "depends_on": "eval:doc.action=='OTDR'"
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Data",
+   "label": "Note",
+   "in_list_view": 1,
+   "columns": 2
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Flow Scenario Step",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "field_order": [
+  "action",
+  "post",
+  "code",
+  "field_key",
+  "value",
+  "distance",
+  "note"
+ ]
+}

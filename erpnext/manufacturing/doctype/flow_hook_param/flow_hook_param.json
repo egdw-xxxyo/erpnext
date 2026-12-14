@@ -1,0 +1,83 @@
+{
+ "actions": [],
+ "creation": "2026-12-09 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "istable": 1,
+ "field_order": [
+  "fieldname",
+  "label",
+  "fieldtype",
+  "options",
+  "reqd",
+  "link_filters",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "fieldname",
+   "fieldtype": "Data",
+   "label": "Key",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "label": "Label",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "fieldtype",
+   "fieldtype": "Select",
+   "label": "Type",
+   "options": "Link\nData\nInt\nFloat\nCheck\nSelect",
+   "default": "Data",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "options",
+   "fieldtype": "Data",
+   "label": "Options",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Link: the DocType. Select: values, one per line"
+  },
+  {
+   "fieldname": "reqd",
+   "fieldtype": "Check",
+   "label": "Mandatory",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "link_filters",
+   "fieldtype": "Code",
+   "label": "Link Filters",
+   "options": "JSON",
+   "description": "Link only: filters the value must match, e.g. {\"reference_doctype\": [\"in\", [\"Serial No\"]]}"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-09 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Flow Hook Param",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

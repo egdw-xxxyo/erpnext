@@ -1,0 +1,54 @@
+{
+ "actions": [],
+ "creation": "2026-12-08 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "istable": 1,
+ "field_order": [
+  "branch_name",
+  "tracks",
+  "merge_operation"
+ ],
+ "fields": [
+  {
+   "fieldname": "branch_name",
+   "fieldtype": "Data",
+   "label": "Route Branch",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "tracks",
+   "fieldtype": "Select",
+   "label": "What Moves",
+   "options": "Unit\nBlank\nBatch",
+   "default": "Unit",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Unit: a part with its own number, scanned in at the joining stage. Blank: a numbered part whose number becomes the number of the product. Batch: material received and inspected on its own workplaces"
+  },
+  {
+   "fieldname": "merge_operation",
+   "fieldtype": "Link",
+   "label": "Joins at Operation",
+   "options": "Operation",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 3
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Process Route Branch",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

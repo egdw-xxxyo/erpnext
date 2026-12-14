@@ -1,0 +1,1440 @@
+const ROUTE_METHOD = "erpnext.manufacturing.flow.routes";
+const MAIN = "";
+const TRACKS = ["Unit", "Blank", "Batch"];
+const EVENTS = ["Component", "Start", "Before Pass", "After Pass", "Measured", "Repair", "Break"];
+const JOIN_GAP = 14;
+const JOIN_ENTRY = 16;
+const MIN_ZOOM = 0.2;
+const MAX_ZOOM = 2;
+
+const re_esc = (value) =>
+	frappe.utils.escape_html(value === null || value === undefined ? "" : String(value));
+const re_num = (value) => format_number(flt(value, 3), null, flt(value, 3) % 1 ? 1 : 0);
+const re_name = (doctype, name) => __(name, null, doctype);
+
+const route_action = (frm, method) =>
+	frappe
+		.call({ method: `${ROUTE_METHOD}.${method}`, args: { route: frm.doc.name }, freeze: true })
+		.then(({ message }) =>
+			message === frm.doc.name ? frm.reload_doc() : frappe.set_route("Form", "Process Route", message)
+		);
+
+const sorted = (rows) => [...(rows || [])].sort((a, b) => a.idx - b.idx);
+const all_stages = (frm) => sorted(frm.doc.stages);
+const stages_of = (frm, branch) => all_stages(frm).filter((s) => (s.branch || MAIN) === branch);
+const branches = (frm) => sorted(frm.doc.branches);
+const branch_row = (frm, name) => branches(frm).find((b) => b.branch_name === name);
+const HOOK_ORDER = ["Start", "Component", "Measured", "Break", "Repair", "Before Pass", "After Pass"];
+const hooks_of = (frm, operation) =>
+	sorted(frm.doc.stage_hooks)
+		.filter((h) => h.operation === operation)
+		.sort((a, b) => HOOK_ORDER.indexOf(a.event) - HOOK_ORDER.indexOf(b.event) || a.idx - b.idx);
+const PARTS_SHOWN = 3;
+const branch_at = (frm, operation) => {
+	const stage = all_stages(frm).find((s) => s.operation === operation);
+	return stage ? stage.branch || MAIN : null;
+};
+const joining = (frm, target) => branches(frm).filter((b) => branch_at(frm, b.merge_operation) === target);
+const stock_operation = (frm) =>
+	(frm.doc.stage_hooks || []).find((h) => h.action === "enter_stock")?.operation || null;
+
+const TIER = "tier:";
+const is_tier = (name) => (name || "").startsWith(TIER);
+const all_tiers = (rows) => (rows || []).flatMap((t) => [t, ...all_tiers(t.children)]);
+const top_tiers = (frm) => {
+	const rows = context(frm).summary?.tiers || [];
+	const bom = by_norms(frm) && frm.__route_norms?.bom;
+	return bom ? rows.filter((t) => t.parent_boms.includes(bom)) : rows;
+};
+const tier_of = (frm, name) => all_tiers(top_tiers(frm)).find((t) => TIER + t.key === name);
+const stage_key = (target, operation) =>
+	is_tier(target) ? `${target.slice(TIER.length)}#${operation}` : operation;
+
+const sources = (frm, target) =>
+	joining(frm, target).map((b) => ({ name: b.branch_name, merge: b.merge_operation }));
+
+const target_keys = (frm, target) => stages_of(frm, target).map((s) => s.operation);
+
+const stage_order = (frm, operation) => all_stages(frm).findIndex((s) => s.operation === operation);
+
+const tier_links = (frm) => {
+	const walk = (tier, target) => [
+		{ name: TIER + tier.key, merge: stage_key(target, tier.operation) },
+		...(frm.__route_tree ? tier.children.flatMap((child) => walk(child, TIER + tier.key)) : []),
+	];
+	return top_tiers(frm).flatMap((tier) => walk(tier, MAIN));
+};
+
+const columns = (frm, target = MAIN, seen = []) => {
+	if (seen.includes(target)) return [];
+	const inner = sources(frm, target).map((src) => columns(frm, src.name, [...seen, target]));
+	const half = Math.ceil(inner.length / 2);
+	return [...inner.slice(0, half).flat(), target, ...inner.slice(half).flat()];
+};
+
+const visible_columns = (frm) => {
+	const placed = columns(frm);
+	const lost = branches(frm)
+		.map((b) => b.branch_name)
+		.filter((name) => !placed.includes(name));
+	return [...placed, ...lost];
+};
+
+const renumber = (rows) => rows.map((row, i) => Object.assign(row, { idx: i + 1 }));
+
+const changed = (frm) => {
+	["stages", "branches", "stage_hooks"].forEach((field) => frm.refresh_field(field));
+	frm.dirty();
+	render(frm);
+};
+
+const drop_rows = (frm, field, unwanted) => {
+	const rows = frm.doc[field] || [];
+	rows.filter(unwanted).forEach((row) => frappe.model.clear_doc(row.doctype, row.name));
+	frm.doc[field] = renumber(sorted(rows.filter((row) => !unwanted(row))));
+};
+
+const place_stages = (frm, names_by_branch) => {
+	const by_name = Object.fromEntries(all_stages(frm).map((s) => [s.name, s]));
+	const order = [...branches(frm).map((b) => b.branch_name), MAIN].flatMap((branch) =>
+		(names_by_branch[branch] || []).map((name) =>
+			Object.assign(by_name[name], { branch: branch || null })
+		)
+	);
+	frm.doc.stages = renumber(order);
+};
+
+const regroup = (frm) =>
+	place_stages(
+		frm,
+		Object.fromEntries(
+			[MAIN, ...branches(frm).map((b) => b.branch_name)].map((name) => [
+				name,
+				stages_of(frm, name).map((s) => s.name),
+			])
+		)
+	);
+
+const bom_names = (frm) =>
+	sorted(frm.doc.boms)
+		.map((row) => row.bom)
+		.filter(Boolean);
+
+const load_context = (frm) =>
+	Promise.all([
+		frappe.xcall("erpnext.manufacturing.flow.actions.available"),
+		frappe.xcall(`${ROUTE_METHOD}.operations`, { boms: bom_names(frm) }),
+		frm.is_new()
+			? Promise.resolve([])
+			: frappe.xcall(`${ROUTE_METHOD}.suggested_boms`, { route: frm.doc.name }),
+		frm.is_new()
+			? Promise.resolve(null)
+			: frappe.xcall("erpnext.manufacturing.flow.overview.summary", {
+					route: frm.doc.name,
+					work_order: frm.__route_order || null,
+					sales_order: frm.__route_sales_order || null,
+			  }),
+		frm.is_new()
+			? Promise.resolve([])
+			: frappe.xcall(`${ROUTE_METHOD}.bom_problems`, { route: frm.doc.name }),
+	]).then(([actions, operations, suggested, summary, problems]) => {
+		frm.__route = { actions, operations, suggested, summary, problems };
+		render(frm);
+	});
+
+const context = (frm) =>
+	frm.__route || { actions: {}, operations: [], suggested: [], summary: null, problems: [] };
+
+const problems_html = (frm) => {
+	const found = context(frm).problems.filter((row) => row.problems.length);
+	return found.length
+		? `<div class="alert alert-danger re-problems"><b>${__(
+				"The route does not fit the bills of materials"
+		  )}</b>${found
+				.map(
+					(row) =>
+						`<div class="mt-2">${re_esc(row.bom)} · ${re_esc(
+							row.item_name
+						)}<ul class="mb-0">${row.problems
+							.map((text) => `<li>${re_esc(text)}</li>`)
+							.join("")}</ul></div>`
+				)
+				.join("")}</div>`
+		: "";
+};
+const is_overview = (frm) => frm.__route_mode === "overview" && !!context(frm).summary;
+const suggested = (frm) => context(frm).suggested.filter((row) => !bom_names(frm).includes(row.name));
+
+const suggestion_label = (row) =>
+	[
+		`${re_esc(row.item_name || row.item)} (${re_esc(row.name)})`,
+		row.skipped.length ? __("skips: {0}", [re_esc(row.skipped.join(", "))]) : "",
+	]
+		.filter(Boolean)
+		.join(" — ");
+
+const add_suggested = (frm) => {
+	const dialog = new frappe.ui.Dialog({
+		title: __("Bills of materials that fit the route"),
+		fields: [
+			{
+				fieldname: "boms",
+				fieldtype: "MultiCheck",
+				columns: 1,
+				options: suggested(frm).map((row) => ({ value: row.name, label: suggestion_label(row) })),
+			},
+		],
+		primary_action_label: __("Add to Route"),
+		primary_action: () => {
+			const chosen = suggested(frm).filter((row) =>
+				(dialog.get_value("boms") || []).includes(row.name)
+			);
+			chosen.forEach((row) =>
+				frm.add_child("boms", { bom: row.name, item_code: row.item, item_name: row.item_name })
+			);
+			dialog.hide();
+			if (!chosen.length) return;
+			frm.refresh_field("boms");
+			frm.dirty();
+			render(frm);
+		},
+	});
+	dialog.show();
+};
+
+const fill_from_bom = (frm) =>
+	Promise.all(bom_names(frm).map((bom) => frappe.xcall(`${ROUTE_METHOD}.stages_from_bom`, { bom }))).then(
+		(lists) => {
+			const rows = lists
+				.flat()
+				.filter((row, i, all) => all.findIndex((other) => other.operation === row.operation) === i);
+			const known = all_stages(frm).map((s) => s.operation);
+			const missing = rows.filter((row) => !known.includes(row.operation));
+			if (!missing.length) {
+				frappe.show_alert({
+					message: __("Every operation of the BOM is already a stage"),
+					indicator: "blue",
+				});
+				return;
+			}
+			missing.forEach(({ stage_name, operation }) =>
+				frm.add_child("stages", { stage_name, operation, inspection_every: 1 })
+			);
+			const last = rows.find((row) => row.enters_stock) || rows[rows.length - 1];
+			if (!stock_operation(frm)) {
+				frm.add_child("stage_hooks", {
+					operation: last.operation,
+					event: "After Pass",
+					action: "enter_stock",
+				});
+			}
+			regroup(frm);
+			changed(frm);
+		}
+	);
+
+const free_operations = (frm, current) => {
+	const taken = all_stages(frm).map((s) => s.operation);
+	return context(frm).operations.filter((name) => name === current || !taken.includes(name));
+};
+
+const operation_field = (frm, branch, current) =>
+	branch && branch_row(frm, branch)?.tracks !== "Unit"
+		? { fieldname: "operation", fieldtype: "Link", options: "Operation", label: __("Operation"), reqd: 1 }
+		: {
+				fieldname: "operation",
+				fieldtype: "Select",
+				options: ["", ...free_operations(frm, current)],
+				label: __("Operation"),
+				description: __("Operations come from the bills of materials of the route"),
+				reqd: 1,
+		  };
+
+const stage_fields = (frm, branch, stage) => [
+	operation_field(frm, branch, stage?.operation),
+	{
+		fieldname: "stage_name",
+		fieldtype: "Data",
+		label: __("Stage"),
+		description: __("Empty: as the operation"),
+	},
+	{ fieldname: "needs_workstation", fieldtype: "Check", label: __("Scan the Machine") },
+	{ fieldtype: "Column Break" },
+	{ fieldname: "instructions", fieldtype: "Small Text", label: __("Instructions") },
+	{ fieldtype: "Section Break", label: __("Stage Inspection") },
+	{
+		fieldname: "inspection",
+		fieldtype: "Select",
+		label: __("How to Inspect"),
+		options: [
+			{ value: "", label: __("Not measured") },
+			{ value: "Manual", label: re_name("Process Route Stage", "Manual") },
+			{ value: "Device", label: re_name("Process Route Stage", "Device") },
+		],
+	},
+	{
+		fieldname: "inspection_template",
+		fieldtype: "Link",
+		options: "Quality Inspection Template",
+		label: __("Measurement"),
+		depends_on: "inspection",
+		mandatory_depends_on: "eval:doc.inspection === 'Manual'",
+	},
+	{ fieldtype: "Column Break" },
+	{
+		fieldname: "inspection_every",
+		fieldtype: "Int",
+		label: __("Inspect Every Nth Unit"),
+		default: 1,
+		depends_on: "inspection",
+		description: __("1: every unit. 3: the 3rd, 6th, 9th unit of the order, in the order they arrive"),
+	},
+];
+
+const rename_operation = (frm, from, to) => {
+	if (!from || from === to) return;
+	(frm.doc.stage_hooks || []).filter((h) => h.operation === from).forEach((h) => (h.operation = to));
+	(frm.doc.branches || [])
+		.filter((b) => b.merge_operation === from)
+		.forEach((b) => (b.merge_operation = to));
+};
+
+const edit_stage = (frm, branch, stage) => {
+	const dialog = new frappe.ui.Dialog({
+		title: stage ? stage.stage_name : __("Add Stage"),
+		size: "large",
+		fields: stage_fields(frm, branch, stage),
+		primary_action_label: __("Apply"),
+		primary_action: (values) => {
+			rename_operation(frm, stage?.operation, values.operation);
+			const target = stage || frm.add_child("stages", { branch: branch || null });
+			Object.assign(target, {
+				operation: values.operation,
+				stage_name: values.stage_name || values.operation,
+				needs_workstation: values.needs_workstation ? 1 : 0,
+				instructions: values.instructions || null,
+				inspection: values.inspection || "",
+				inspection_template: (values.inspection && values.inspection_template) || null,
+				inspection_every: cint(values.inspection_every) || 1,
+			});
+			dialog.hide();
+			regroup(frm);
+			changed(frm);
+		},
+		...(stage && {
+			secondary_action_label: __("Delete"),
+			secondary_action: () => {
+				dialog.hide();
+				delete_stage(frm, stage);
+			},
+		}),
+	});
+	if (stage) dialog.set_values({ ...stage, inspection: stage.inspection || "" });
+	dialog.show();
+};
+
+const delete_stage = (frm, stage) => {
+	const blocked = branches(frm).find((b) => b.merge_operation === stage.operation);
+	if (blocked) {
+		frappe.msgprint(
+			__("Branch {0} joins at this stage: change the branch first", [re_esc(blocked.branch_name)])
+		);
+		return;
+	}
+	drop_rows(frm, "stage_hooks", (h) => h.operation === stage.operation);
+	drop_rows(frm, "stages", (s) => s.name === stage.name);
+	changed(frm);
+};
+
+const edit_branch = (frm, row) => {
+	const targets = all_stages(frm).filter((s) => !row || (s.branch || MAIN) !== row.branch_name);
+	const dialog = new frappe.ui.Dialog({
+		title: row ? row.branch_name : __("Add Branch"),
+		fields: [
+			{ fieldname: "branch_name", fieldtype: "Data", label: __("Route Branch"), reqd: 1 },
+			{
+				fieldname: "tracks",
+				fieldtype: "Select",
+				label: __("What Moves"),
+				options: TRACKS.map((value) => ({ value, label: re_name("Process Route Branch", value) })),
+				default: "Unit",
+				description: __(
+					"Unit: a part with its own number, scanned in at the joining stage. Blank: a numbered part whose number becomes the number of the product. Batch: material received and inspected on its own workplaces"
+				),
+				reqd: 1,
+			},
+			{
+				fieldname: "merge_operation",
+				fieldtype: "Select",
+				label: __("Joins at Stage"),
+				options: targets.map((s) => ({ value: s.operation, label: s.stage_name })),
+				reqd: 1,
+			},
+		],
+		primary_action_label: __("Apply"),
+		primary_action: (values) => {
+			const old = row?.branch_name;
+			Object.assign(row || frm.add_child("branches"), values);
+			if (old && old !== values.branch_name) {
+				all_stages(frm)
+					.filter((s) => s.branch === old)
+					.forEach((s) => (s.branch = values.branch_name));
+			}
+			dialog.hide();
+			regroup(frm);
+			changed(frm);
+		},
+		...(row && {
+			secondary_action_label: __("Delete"),
+			secondary_action: () => {
+				dialog.hide();
+				delete_branch(frm, row);
+			},
+		}),
+	});
+	if (row) dialog.set_values(row);
+	dialog.show();
+};
+
+const delete_branch = (frm, row) =>
+	frappe.confirm(__("Delete branch {0} with its stages?", [re_esc(row.branch_name)]), () => {
+		const operations = stages_of(frm, row.branch_name).map((s) => s.operation);
+		drop_rows(frm, "stage_hooks", (h) => operations.includes(h.operation));
+		drop_rows(frm, "stages", (s) => s.branch === row.branch_name);
+		drop_rows(frm, "branches", (b) => b.name === row.name);
+		changed(frm);
+	});
+
+const tracks_at = (frm, operation) => {
+	const branch = all_stages(frm).find((s) => s.operation === operation)?.branch;
+	return branch ? branch_row(frm, branch)?.tracks : "Unit";
+};
+
+const edit_hook = (frm, operation, hook) => {
+	const tracks = tracks_at(frm, operation);
+	const actions = Object.fromEntries(
+		Object.entries(context(frm).actions).filter(([, a]) => a.tracks.includes(tracks))
+	);
+	const events_with = EVENTS.filter((event) =>
+		Object.values(actions).some((a) => a.events.includes(event))
+	);
+	const actions_on = (event) =>
+		Object.entries(actions)
+			.filter(([, a]) => a.events.includes(event))
+			.map(([value, a]) => ({ value, label: a.label }));
+	const given = hook_values(hook);
+	const param_fields = Object.entries(actions).flatMap(([name, a]) =>
+		a.params.map((p) => ({
+			fieldname: param_key(name, p.fieldname),
+			fieldtype: p.fieldtype,
+			label: p.label,
+			options: p.options,
+			description: p.description,
+			default: hook?.action === name ? given[p.fieldname] : undefined,
+			depends_on: `eval:doc.action === ${JSON.stringify(name)}`,
+			mandatory_depends_on: p.reqd ? `eval:doc.action === ${JSON.stringify(name)}` : undefined,
+			...(p.filters && { get_query: () => ({ filters: p.filters }) }),
+		}))
+	);
+	const first = hook?.event || "After Pass";
+	const dialog = new frappe.ui.Dialog({
+		title: __("Hook"),
+		fields: [
+			{
+				fieldname: "event",
+				fieldtype: "Select",
+				label: __("Event"),
+				options: events_with.map((value) => ({ value, label: re_name("Process Route", value) })),
+				default: first,
+				reqd: 1,
+				onchange: () => {
+					const options = actions_on(dialog.get_value("event"));
+					dialog.set_df_property("action", "options", options);
+					const current = dialog.get_value("action") || hook?.action;
+					const kept = options.find((option) => option.value === current) || options[0];
+					dialog.set_value("action", kept?.value);
+				},
+			},
+			{
+				fieldname: "action",
+				fieldtype: "Select",
+				label: __("Action"),
+				options: actions_on(first),
+				default: hook?.action || actions_on(first)[0]?.value,
+				reqd: 1,
+				onchange: () => show_about(),
+			},
+			{ fieldname: "about", fieldtype: "HTML" },
+			...param_fields,
+		],
+		primary_action_label: __("Apply"),
+		primary_action: (values) => {
+			const params = Object.fromEntries(
+				actions[values.action].params
+					.map((p) => [p.fieldname, values[param_key(values.action, p.fieldname)]])
+					.filter(([, value]) => value !== undefined && value !== null && value !== "")
+			);
+			Object.assign(hook || frm.add_child("stage_hooks", { operation }), {
+				event: values.event,
+				action: values.action,
+				params: Object.keys(params).length ? JSON.stringify(params) : null,
+			});
+			dialog.hide();
+			changed(frm);
+		},
+		...(hook && {
+			secondary_action_label: __("Delete"),
+			secondary_action: () => {
+				dialog.hide();
+				drop_rows(frm, "stage_hooks", (h) => h.name === hook.name);
+				changed(frm);
+			},
+		}),
+	});
+	const show_about = () => {
+		const name = dialog.get_value("action");
+		const action = actions[name];
+		dialog.fields_dict.about.$wrapper.html(
+			action
+				? `<div class="text-muted small">${frappe.markdown(action.description || "")}</div>
+					<a href="/desk/flow-hook/${encodeURIComponent(name)}" target="_blank">${__("Open hook")} →</a>`
+				: ""
+		);
+	};
+	dialog.show();
+	show_about();
+};
+
+const param_key = (action, fieldname) => `p__${action}__${fieldname}`;
+
+const hook_values = (hook) => {
+	try {
+		return hook?.params ? JSON.parse(hook.params) : {};
+	} catch {
+		return {};
+	}
+};
+
+const hook_html = (frm, h, number) => {
+	const label = context(frm).actions[h.action]?.label || h.action;
+	const given = hook_values(h);
+	const param = (context(frm).actions[h.action]?.params || [])
+		.filter(
+			(p) =>
+				given[p.fieldname] !== undefined && given[p.fieldname] !== "" && given[p.fieldname] !== null
+		)
+		.filter((p) => p.fieldtype !== "Check" || cint(given[p.fieldname]))
+		.map((p) => (p.fieldtype === "Check" ? p.label : given[p.fieldname]))
+		.join(", ");
+	return `<button class="re-hook" data-hook="${re_esc(
+		h.name
+	)}"><i class="re-hook-no">${number}</i><span>${re_esc(re_name("Process Route", h.event))}</span> ${re_esc(
+		label
+	)}${param ? `: ${re_esc(param)}` : ""}</button>`;
+};
+
+const folded = (frm, s, lines) => {
+	const open = (frm.__route_open || []).includes(s.operation);
+	const shown = open || lines.length <= PARTS_SHOWN + 1 ? lines : lines.slice(0, PARTS_SHOWN);
+	const toggle =
+		lines.length > PARTS_SHOWN + 1
+			? `<button class="re-more" data-operation="${re_esc(s.operation)}">${
+					open ? __("Collapse") : __("{0} more", [lines.length - PARTS_SHOWN])
+			  }</button>`
+			: "";
+	return `${shown.join("")}${toggle}`;
+};
+
+const norm_html = (row) =>
+	`<div class="re-line re-part" title="${re_esc(row.item_code)}"><span>${re_esc(
+		row.item_name
+	)}</span><b>${re_num(row.qty)} ${re_esc(row.uom || "")}</b></div>`;
+
+const norms_html = (frm, s) => {
+	const norms = frm.__route_norms;
+	if (!norms) return "";
+	const rows = norms.rows.filter((row) => row.operation === s.operation);
+	return rows.length
+		? `<div class="re-norms"><div class="re-norms-head">${__("Norm per unit")}</div>${folded(
+				frm,
+				s,
+				rows.map(norm_html)
+		  )}</div>`
+		: "";
+};
+
+const inspection_text = (s) =>
+	[
+		re_name("Process Route Stage", s.inspection),
+		s.inspection_template,
+		cint(s.inspection_every) > 1 ? __("every {0}th", [cint(s.inspection_every)]) : "",
+	]
+		.filter(Boolean)
+		.join(" · ");
+
+const settings_html = (frm, s) => {
+	return `
+		${s.needs_workstation ? `<div class="re-line"><i class="fa fa-cog"></i> ${__("Scan the Machine")}</div>` : ""}
+		${
+			s.inspection
+				? `<div class="re-line re-inspect"><i class="fa fa-tachometer"></i> ${re_esc(
+						inspection_text(s)
+				  )}</div>`
+				: ""
+		}
+		${norms_html(frm, s)}
+		${hooks_of(frm, s.operation)
+			.map((h, i) => hook_html(frm, h, i + 1))
+			.join("")}
+		${
+			Object.values(context(frm).actions).some((a) => a.tracks.includes(tracks_at(frm, s.operation)))
+				? `<button class="re-add-hook" data-operation="${re_esc(s.operation)}">+ ${__(
+						"Hook"
+				  )}</button>`
+				: ""
+		}`;
+};
+
+const part_html = (p) =>
+	p.needed
+		? `<div class="re-line re-part ${p.short ? "re-short" : ""}" title="${re_esc(
+				p.item_code
+		  )}"><span>${re_esc(p.item_name)}</span><b>${__("{0}, need {1}", [
+				re_num(p.stock),
+				re_num(p.needed),
+		  ])}</b></div>`
+		: "";
+
+const count_html = (label, value, style = "") =>
+	value ? `<span class="re-count ${style}"><b>${re_num(value)}</b> ${label}</span>` : "";
+
+const stage_parts = (frm, s) =>
+	context(frm).summary.parts.filter(
+		(p) => p.operation === s.operation || (!p.operation && s.operation === stock_operation(frm))
+	);
+
+const norm_lines = (frm, s) =>
+	(frm.__route_norms?.rows || []).filter((row) => row.operation === s.operation).map(norm_html);
+
+const norms_only_html = (frm, s, plain) => {
+	const lines = norm_lines(frm, s);
+	return lines.length || plain
+		? folded(frm, s, lines)
+		: `<div class="re-line">${__("This BOM consumes nothing here")}</div>`;
+};
+
+const overview_html = (frm, s) => {
+	const counts = context(frm).summary.stages.find((row) => row.operation === s.operation) || {};
+	return `
+		<div class="re-counts">
+			${count_html(__("waiting"), counts.waiting)}
+			${count_html(__("in work"), counts.working, "re-now")}
+			${count_html(__("machines"), counts.machines)}
+			${count_html(__("passed"), counts.passed, "re-ok")}
+			${count_html(__("in repair"), counts.repair, "re-bad")}
+			${count_html(__("scrapped"), counts.scrapped, "re-bad")}
+		</div>
+		${folded(frm, s, stage_parts(frm, s).map(part_html).filter(Boolean))}`;
+};
+
+const blank_html = (b) =>
+	b.needed
+		? `<div class="re-line re-part ${b.short ? "re-short" : ""}"><span>${re_esc(
+				b.item_name
+		  )}</span><b>${__("{0} of {1} marked", [
+				re_num(b.ready),
+				re_num(b.needed),
+		  ])}</b></div><div class="re-line text-muted">${__("{0} in stock", [re_num(b.stock)])}</div>`
+		: `<div class="re-line text-muted">${re_esc(b.item_name)}: ${__("not needed now")}</div>`;
+
+const batch_html = (b) =>
+	`${part_html(b)}${
+		b.to_inspect
+			? `<div class="re-line">${__("{0} waiting for inspection", [re_num(b.to_inspect)])}</div>`
+			: ""
+	}`;
+
+const branch_summary = (frm, name) => {
+	if (!is_overview(frm) || by_norms(frm) || !name) return "";
+	const row = context(frm).summary.branches.find((b) => b.branch_name === name);
+	if (!row) return "";
+	return `<div class="re-branch-sum">
+		${row.ready === null ? "" : count_html(__("ready to join"), row.ready, "re-ok") || __("none ready")}
+		${row.blanks.map(blank_html).join("")}
+		${row.batches.map(batch_html).join("")}
+	</div>`;
+};
+
+const card_html = (frm, s, number) => {
+	const plain = s.branch && branch_row(frm, s.branch)?.tracks !== "Unit";
+	const body = by_norms(frm)
+		? norms_only_html(frm, s, plain)
+		: is_overview(frm)
+		? plain
+			? ""
+			: overview_html(frm, s)
+		: settings_html(frm, s);
+	return `
+	<div class="re-card ${s.operation === stock_operation(frm) ? "re-stock" : ""}" data-name="${re_esc(
+		s.name
+	)}" data-operation="${re_esc(s.operation)}">
+		<div class="re-name"><span class="re-no">${number}</span> ${re_esc(s.stage_name)}</div>
+		${s.operation === stock_operation(frm) ? `<span class="re-flag">${__("Enters stock")}</span>` : ""}
+		${body}
+	</div>`;
+};
+
+const tier_counts_html = (s) =>
+	`<div class="re-counts">${count_html(__("waiting"), s.waiting)}${count_html(
+		__("in work"),
+		s.working,
+		"re-now"
+	)}${count_html(__("passed"), s.passed, "re-ok")}${count_html(
+		__("in repair"),
+		s.repair,
+		"re-bad"
+	)}${count_html(__("scrapped"), s.scrapped, "re-bad")}</div>`;
+
+const tier_card_html = (frm, name, tier, s, number) => {
+	const key = stage_key(name, s.operation);
+	const body = by_norms(frm)
+		? folded(
+				frm,
+				{ operation: key },
+				tier.norms.filter((row) => row.operation === s.operation).map(norm_html)
+		  )
+		: is_overview(frm)
+		? tier_counts_html(s)
+		: "";
+	return `<div class="re-card re-tier-card" data-operation="${re_esc(key)}">
+		<div class="re-name"><span class="re-no">${number}</span> ${re_esc(s.stage_name)}</div>
+		${body}
+	</div>`;
+};
+
+const tier_column_html = (frm, name) => {
+	const tier = tier_of(frm, name);
+	if (!tier) return "";
+	const hidden = frm.__route_tree ? 0 : all_tiers(tier.children).length;
+	return `
+	<div class="re-column re-tier" data-branch="${re_esc(name)}">
+		<div class="re-head">
+			<b>${re_esc(tier.item_name)}</b>
+			<a class="text-muted" href="/desk/process-route/${encodeURIComponent(tier.route)}">${re_esc(
+		tier.route_name
+	)} ↗</a>
+		</div>
+		${
+			is_overview(frm) && !by_norms(frm)
+				? `<div class="re-tier-sum">${__("Work orders: {0}", [tier.orders])} · ${__("{0} in stock", [
+						re_num(tier.stock),
+				  ])}</div>`
+				: ""
+		}
+		<div class="re-cards">${tier.stages.map((s, i) => tier_card_html(frm, name, tier, s, i + 1)).join("")}</div>
+		${
+			tier.other_branches
+				? `<div class="re-line">${__("Its route has {0} more branches", [tier.other_branches])}</div>`
+				: ""
+		}
+		${
+			hidden
+				? `<button class="btn btn-xs btn-default re-tree re-tier-more">${__("{0} more tiers", [
+						hidden,
+				  ])}</button>`
+				: ""
+		}
+	</div>`;
+};
+
+const subtree_html = (frm, tier) => `
+	<div class="re-subtree">
+		${
+			frm.__route_tree && tier.children.length
+				? `<div class="re-subrow">${tier.children
+						.map((child) => subtree_html(frm, child))
+						.join("")}</div>`
+				: ""
+		}
+		${tier_column_html(frm, TIER + tier.key)}
+	</div>`;
+
+const tiers_html = (frm) => {
+	const top = [...top_tiers(frm)].sort(
+		(a, b) => stage_order(frm, a.operation) - stage_order(frm, b.operation)
+	);
+	return top.length
+		? `<div class="re-tiers">${top.map((tier) => subtree_html(frm, tier)).join("")}</div>`
+		: "";
+};
+
+const column_html = (frm, name) => {
+	if (is_tier(name)) return tier_column_html(frm, name);
+	const row = branch_row(frm, name);
+	return `
+	<div class="re-column" data-branch="${re_esc(name)}">
+		<div class="re-head">
+			<b>${re_esc(name || frm.doc.route_name || __("Main Line"))}</b>
+			<span class="text-muted">${row ? re_esc(re_name("Process Route Branch", row.tracks)) : __("Main Line")}</span>
+		</div>
+		<div class="re-cards">${stages_of(frm, name)
+			.map((s, i) => card_html(frm, s, i + 1))
+			.join("")}</div>
+		${branch_summary(frm, name)}
+		${is_overview(frm) ? "" : `<button class="btn btn-xs btn-default re-add-stage">${__("Add Stage")}</button>`}
+	</div>`;
+};
+
+const orders_html = (frm) => {
+	const { orders, open_orders, done_total } = context(frm).summary;
+	const open = orders.length
+		? `<b>${__("Open Work Orders", null, "Process Route")} (${
+				orders.length < open_orders ? `${orders.length} / ${open_orders}` : open_orders
+		  })</b><div class="re-orders-table"></div>`
+		: `<div class="re-empty">${__("No open work orders on this route")}</div>`;
+	const done = done_total
+		? `<details class="re-done" ${frm.__route_done ? "open" : ""}><summary>${__(
+				"Completed Work Orders",
+				null,
+				"Process Route"
+		  )} (${done_total})</summary>${
+				done_total > context(frm).summary.done_orders.length
+					? `<div class="text-muted small">${__("Latest {0} shown", [
+							context(frm).summary.done_orders.length,
+					  ])}</div>`
+					: ""
+		  }<div class="re-done-table"></div></details>`
+		: "";
+	return `<div class="re-orders">${open}${done}</div>`;
+};
+
+const orders_table = (frm, parent, rows, storage_key) => {
+	if (!parent.length || !rows.length) return;
+	const number = (key, label) => ({
+		key,
+		label,
+		align: "right",
+		value: (o) => flt(o[key]),
+		html: (o) => (o[key] ? re_num(o[key]) : ""),
+	});
+	new erpnext.DataTable({
+		parent,
+		storage_key,
+		max_height: "420px",
+		rows,
+		columns: [
+			{
+				key: "name",
+				label: __("Work Order"),
+				pin: true,
+				html: (o) => `<a href="/desk/work-order/${encodeURIComponent(o.name)}">${re_esc(o.name)}</a>`,
+			},
+			{ key: "item_name", label: __("Item"), html: (o) => re_esc(o.item_name || o.item_code) },
+			{
+				key: "sales_order",
+				label: __("Sales Order"),
+				html: (o) =>
+					o.sales_order
+						? `<a href="/desk/sales-order/${encodeURIComponent(o.sales_order)}">${re_esc(
+								o.sales_order
+						  )}</a>${o.customer ? ` · ${re_esc(o.customer)}` : ""}`
+						: "",
+			},
+			{
+				key: "produced_qty",
+				label: __("Done"),
+				align: "right",
+				value: (o) => flt(o.produced_qty),
+				html: (o) => __("{0} of {1}", [re_num(o.produced_qty), re_num(o.qty)]),
+			},
+			number("working", __("in work")),
+			number("repair", __("in repair")),
+			number("scrapped", __("scrapped")),
+			{ key: "status_label", label: __("Status"), html: (o) => re_esc(o.status_label) },
+		],
+	});
+};
+
+const render_orders = (frm, $wrapper) => {
+	const { orders, done_orders } = context(frm).summary;
+	orders_table(frm, $wrapper.find(".re-orders-table"), orders, "process-route-orders");
+	const $done = $wrapper.find(".re-done");
+	const fill = () => {
+		const parent = $done.find(".re-done-table");
+		if (!parent.children().length) orders_table(frm, parent, done_orders, "process-route-done-orders");
+	};
+	if ($done.prop("open")) fill();
+	$done.on("toggle", () => {
+		frm.__route_done = $done.prop("open");
+		if (frm.__route_done) fill();
+	});
+};
+
+const sales_orders_of = (options) =>
+	Object.values(Object.fromEntries(options.filter((o) => o.sales_order).map((o) => [o.sales_order, o])));
+
+const order_select_html = (frm) => {
+	const { order_options, work_order, sales_order } = context(frm).summary;
+	if (!order_options.length) return "";
+	const option = (value, label, selected) =>
+		`<option value="${re_esc(value)}" ${selected ? "selected" : ""}>${re_esc(label)}</option>`;
+	const by_customer = sales_orders_of(order_options);
+	return `<select class="form-control input-xs re-order">
+		${option("", __("All open work orders"), false)}
+		${
+			by_customer.length
+				? `<optgroup label="${re_esc(__("Sales Order"))}">${by_customer
+						.map((o) =>
+							option(
+								`so:${o.sales_order}`,
+								[o.sales_order, o.customer].filter(Boolean).join(" · "),
+								o.sales_order === sales_order
+							)
+						)
+						.join("")}</optgroup>`
+				: ""
+		}
+		<optgroup label="${re_esc(__("Work Order"))}">${order_options
+		.map((o) =>
+			option(
+				`wo:${o.name}`,
+				[o.name, o.item_name, __("{0} of {1}", [re_num(o.produced_qty), re_num(o.qty)])].join(" · "),
+				o.name === work_order
+			)
+		)
+		.join("")}</optgroup>
+	</select>`;
+};
+
+const chosen_note = (summary) =>
+	summary.work_order
+		? __("Numbers are for the chosen work order")
+		: summary.sales_order
+		? __("Numbers are for the chosen sales order")
+		: __("Numbers are for running work orders");
+
+const by_norms = (frm) => is_overview(frm) && frm.__route_view === "norms";
+
+const view_html = (frm) => {
+	const button = (view, label) =>
+		`<button class="btn btn-xs ${
+			(frm.__route_view || "orders") === view ? "btn-primary" : "btn-default"
+		} re-view" data-view="${view}">${label}</button>`;
+	return norm_boms(frm).length
+		? `<div class="btn-group">${button("orders", __("By Work Orders"))}${button(
+				"norms",
+				__("By Norms")
+		  )}</div>`
+		: "";
+};
+
+const switch_view = (frm, view) => {
+	frm.__route_view = view;
+	const bom = frm.__route_norms?.bom || norm_boms(frm)[0];
+	return view === "norms" && !frm.__route_norms ? show_norms(frm, bom) : render(frm);
+};
+
+const norm_boms = (frm) => context(frm).summary?.boms || bom_names(frm);
+
+const bom_select_html = (frm) =>
+	norm_boms(frm).length
+		? `<select class="form-control input-xs re-bom">
+			${by_norms(frm) ? "" : `<option value="">${__("Norms: hidden")}</option>`}
+			${norm_boms(frm)
+				.map(
+					(bom) =>
+						`<option value="${re_esc(bom)}" ${
+							frm.__route_norms?.bom === bom ? "selected" : ""
+						}>${__("Norms: {0}", [re_esc(bom)])}</option>`
+				)
+				.join("")}
+		</select>`
+		: "";
+
+const show_norms = (frm, bom) =>
+	(bom
+		? frappe.xcall("erpnext.manufacturing.flow.overview.norms", { route: frm.doc.name, bom })
+		: Promise.resolve(null)
+	).then((rows) => {
+		frm.__route_norms = rows ? { bom, rows } : null;
+		render(frm);
+	});
+
+const toolbar_html = (frm) => {
+	const overview = is_overview(frm);
+	const tab = (mode, label, active) =>
+		`<button class="btn btn-sm ${
+			active ? "btn-primary" : "btn-default"
+		} re-mode" data-mode="${mode}">${label}</button>`;
+	return `<div class="re-toolbar">
+		<div class="btn-group">
+			${context(frm).summary ? tab("overview", __("Overview"), overview) : ""}
+			${tab("settings", __("Process Settings"), !overview)}
+		</div>
+		${
+			overview
+				? `${view_html(frm)}${
+						by_norms(frm) ? bom_select_html(frm) : order_select_html(frm)
+				  }<span class="text-muted small">${
+						by_norms(frm) ? __("Norm per unit") : chosen_note(context(frm).summary)
+				  }</span>`
+				: `${
+						frm.is_new() ? "" : bom_select_html(frm)
+				  }<button class="btn btn-sm btn-default re-add-branch">${__("Add Branch")}</button>
+				${
+					bom_names(frm).length
+						? `<button class="btn btn-sm btn-default re-fill">${__(
+								"Take Stages from BOM"
+						  )}</button>`
+						: ""
+				}`
+		}
+		${
+			(context(frm).summary?.tiers || []).length
+				? `<button class="btn btn-sm btn-default re-tree"><i class="fa fa-sitemap"></i> ${
+						frm.__route_tree ? __("Close the Tree") : __("Whole Tree")
+				  }</button>${zoom_html(frm)}`
+				: ""
+		}
+		${
+			suggested(frm).length
+				? `<button class="btn btn-sm btn-default re-suggest"><i class="fa fa-lightbulb-o"></i> ${__(
+						"Bills that also fit: {0}",
+						[suggested(frm).length]
+				  )}</button>`
+				: ""
+		}
+	</div>`;
+};
+
+const zoom_of = (root) => parseFloat(root.style.zoom || 1) || 1;
+const box_in = (el, root) => {
+	const r = el.getBoundingClientRect();
+	const o = root.getBoundingClientRect();
+	const z = zoom_of(root);
+	return {
+		left: (r.left - o.left) / z,
+		right: (r.right - o.left) / z,
+		top: (r.top - o.top) / z,
+		bottom: (r.bottom - o.top) / z,
+		width: r.width / z,
+		height: r.height / z,
+	};
+};
+const top_in = (el, root) => box_in(el, root).top;
+const bottom_in = (el, root) => box_in(el, root).bottom;
+
+const column_el = (root, name) =>
+	[...root.querySelectorAll(".re-column")].find((el) => el.dataset.branch === name);
+const card_el = (root, operation) =>
+	[...root.querySelectorAll(".re-card")].find((el) => el.dataset.operation === operation);
+
+const lower_targets = (frm, root, target, seen = []) => {
+	if (seen.includes(target)) return;
+	const inner = sources(frm, target).filter((src) => column_el(root, src.name));
+	inner.forEach((src) => lower_targets(frm, root, src.name, [...seen, target]));
+	target_keys(frm, target).forEach((key, i) => {
+		const feeding = inner.filter((src) => src.merge === key);
+		const card = card_el(root, key);
+		if (!feeding.length || !card) return;
+		const moved = i ? card : column_el(root, target);
+		const gap =
+			Math.max(...feeding.map((src) => bottom_in(column_el(root, src.name), root))) +
+			JOIN_GAP -
+			top_in(card, root) -
+			JOIN_ENTRY;
+		if (gap > 0) moved.style.marginTop = `${gap}px`;
+	});
+};
+
+const join_path = (root, from, to) => {
+	const a = box_in(from, root);
+	const b = box_in(to, root);
+	const x = a.left + a.width / 2;
+	const y = a.bottom;
+	const left = a.left < b.left;
+	const end = left ? b.left - 6 : b.right + 6;
+	const mid = b.top + Math.min(JOIN_ENTRY, b.height / 2);
+	return `<path d="M ${x} ${y} V ${mid - 10} Q ${x} ${mid} ${
+		x + (left ? 10 : -10)
+	} ${mid} H ${end}" marker-end="url(#re-arrow)"/>`;
+};
+
+const tier_path = (root, from, to, lane) => {
+	const a = box_in(from, root);
+	const b = box_in(to, root);
+	const column = box_in(to.closest(".re-column"), root);
+	const x = a.left + a.width / 2;
+	const left = x < column.left + column.width / 2;
+	const side = left ? column.left - 10 - lane * 6 : column.right + 10 + lane * 6;
+	const turn = column.top - 14 - lane * 6;
+	const end = left ? b.left - 6 : b.right + 6;
+	const mid = b.top + Math.min(JOIN_ENTRY, b.height / 2);
+	return `<path d="M ${x} ${a.bottom} V ${turn} H ${side} V ${mid} H ${end}" marker-end="url(#re-arrow)"/>`;
+};
+
+const tier_paths = (frm, root) => {
+	const links = tier_links(frm)
+		.map((link) => [column_el(root, link.name), card_el(root, link.merge)])
+		.filter(([from, to]) => from && to)
+		.map(([from, to]) => {
+			const column = to.closest(".re-column");
+			const a = from.getBoundingClientRect();
+			const c = column.getBoundingClientRect();
+			return {
+				from,
+				to,
+				lane_key: `${column.dataset.branch}|${a.left + a.width / 2 < c.left + c.width / 2}`,
+			};
+		});
+	return links.map((link, i) =>
+		tier_path(
+			root,
+			link.from,
+			link.to,
+			links.slice(0, i).filter((other) => other.lane_key === link.lane_key).length
+		)
+	);
+};
+
+const draw_joins = (frm, root) => {
+	root.querySelectorAll(".re-joins").forEach((el) => el.remove());
+	const paths = [
+		...visible_columns(frm)
+			.flatMap((target) =>
+				sources(frm, target).map((src) => [column_el(root, src.name), card_el(root, src.merge)])
+			)
+			.filter(([from, to]) => from && to)
+			.map(([from, to]) => join_path(root, from, to)),
+		...tier_paths(frm, root),
+	];
+	if (!paths.length) return;
+	root.insertAdjacentHTML(
+		"beforeend",
+		`<svg class="re-joins" width="${root.scrollWidth}" height="${
+			root.scrollHeight
+		}"><defs><marker id="re-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>${paths.join(
+			""
+		)}</svg>`
+	);
+};
+
+const fit_zoom = (root) => {
+	root.style.zoom = "";
+	const scroll = root.closest(".re-scroll");
+	return Math.max(
+		MIN_ZOOM,
+		Math.min(1, scroll.clientWidth / root.scrollWidth, scroll.clientHeight / root.scrollHeight)
+	);
+};
+
+const apply_zoom = (frm, root) => {
+	if (!frm.__route_tree) {
+		root.style.zoom = "";
+		return;
+	}
+	frm.__route_zoom = frm.__route_zoom === "fit" ? fit_zoom(root) : frm.__route_zoom || 1;
+	root.style.zoom = frm.__route_zoom;
+	root.closest(".route-editor")
+		.querySelector(".re-zoom-value")
+		?.replaceChildren(`${Math.round(frm.__route_zoom * 100)}%`);
+};
+
+const lay_out = (frm, root) => {
+	if (!root || !root.offsetParent) return;
+	root.querySelectorAll(".re-card, .re-column").forEach((el) => (el.style.marginTop = ""));
+	apply_zoom(frm, root);
+	lower_targets(frm, root, MAIN);
+	draw_joins(frm, root);
+};
+
+const dropped = (frm, root) => {
+	place_stages(
+		frm,
+		Object.fromEntries(
+			[...root.querySelectorAll(".re-column:not(.re-tier)")].map((column) => [
+				column.dataset.branch,
+				[...column.querySelectorAll(".re-card")].map((card) => card.dataset.name),
+			])
+		)
+	);
+	changed(frm);
+};
+
+const bind_settings = (frm, $root) => {
+	const stage_at = (el) =>
+		all_stages(frm).find((s) => s.name === $(el).closest(".re-card").attr("data-name"));
+	const branch_of = (el) => $(el).closest(".re-column").attr("data-branch");
+	$root.find(".re-column:not(.re-tier) .re-card").on("click", (e) => {
+		if ($(e.target).closest(".re-hook, .re-add-hook, .re-more").length) return;
+		edit_stage(frm, branch_of(e.currentTarget), stage_at(e.currentTarget));
+	});
+	$root.find(".re-hook").on("click", (e) => {
+		const hook = frm.doc.stage_hooks.find((h) => h.name === $(e.currentTarget).attr("data-hook"));
+		edit_hook(frm, hook.operation, hook);
+	});
+	$root.find(".re-add-hook").on("click", (e) => edit_hook(frm, $(e.currentTarget).attr("data-operation")));
+	$root.find(".re-add-stage").on("click", (e) => edit_stage(frm, branch_of(e.currentTarget)));
+	$root.find(".re-column:not(.re-tier) .re-head").on("click", (e) => {
+		const row = branch_row(frm, branch_of(e.currentTarget));
+		if (row) edit_branch(frm, row);
+	});
+	window.Sortable &&
+		$root.find(".re-column:not(.re-tier) .re-cards").each((_i, el) => {
+			new window.Sortable(el, {
+				group: "stages",
+				draggable: ".re-card",
+				animation: 150,
+				onEnd: () => dropped(frm, $root[0]),
+			});
+		});
+};
+
+const toggle_tree = (frm, open) => {
+	frm.__route_tree = open;
+	frm.__route_zoom = open ? "fit" : 1;
+	render(frm);
+};
+
+const clamp_zoom = (zoom) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
+
+const set_zoom = (frm, zoom) => {
+	frm.__route_zoom = zoom === "fit" ? "fit" : clamp_zoom(Math.round(zoom * 20) / 20);
+	render(frm);
+};
+
+const wheel_zoom = (frm, root, e) => {
+	e.preventDefault();
+	const scroll = root.closest(".re-scroll");
+	const before = parseFloat(frm.__route_zoom) || 1;
+	const after = clamp_zoom(before * Math.exp(-e.deltaY * 0.0015));
+	const box = scroll.getBoundingClientRect();
+	const x = e.clientX - box.left;
+	const y = e.clientY - box.top;
+	const ratio = after / before;
+	frm.__route_zoom = after;
+	lay_out(frm, root);
+	scroll.scrollLeft = (scroll.scrollLeft + x) * ratio - x;
+	scroll.scrollTop = (scroll.scrollTop + y) * ratio - y;
+};
+
+const bind_pan = (scroll) => {
+	scroll.addEventListener("mousedown", (down) => {
+		if (down.button !== 0 || $(down.target).closest("a, button, select, input, textarea").length) return;
+		down.preventDefault();
+		const start = { x: down.clientX, y: down.clientY, left: scroll.scrollLeft, top: scroll.scrollTop };
+		const state = { moved: false };
+		const move = (e) => {
+			const dx = e.clientX - start.x;
+			const dy = e.clientY - start.y;
+			state.moved = state.moved || Math.abs(dx) + Math.abs(dy) > 4;
+			scroll.scrollLeft = start.left - dx;
+			scroll.scrollTop = start.top - dy;
+			scroll.classList.toggle("re-panning", state.moved);
+		};
+		const swallow = (e) => {
+			e.stopPropagation();
+			e.preventDefault();
+		};
+		const up = () => {
+			document.removeEventListener("mousemove", move);
+			document.removeEventListener("mouseup", up);
+			scroll.classList.remove("re-panning");
+			if (!state.moved) return;
+			scroll.addEventListener("click", swallow, { capture: true, once: true });
+			setTimeout(() => scroll.removeEventListener("click", swallow, { capture: true }), 0);
+		};
+		document.addEventListener("mousemove", move);
+		document.addEventListener("mouseup", up);
+	});
+};
+
+const zoom_html = (frm) =>
+	frm.__route_tree
+		? `<div class="btn-group re-zoom">
+			<button class="btn btn-sm btn-default" data-zoom="-">−</button>
+			<button class="btn btn-sm btn-default re-zoom-value" data-zoom="1">100%</button>
+			<button class="btn btn-sm btn-default" data-zoom="+">+</button>
+			<button class="btn btn-sm btn-default" data-zoom="fit">${__("Fit to Screen")}</button>
+		</div>`
+		: "";
+
+const with_orders = (frm) => is_overview(frm) && !by_norms(frm) && !frm.__route_tree;
+
+const render = (frm) => {
+	const field = frm.get_field("editor");
+	if (!field) return;
+	frm.__route_mode = frm.__route_mode || (frm.doc.status === "Active" ? "overview" : "settings");
+	inject_styles();
+	const overview = is_overview(frm);
+	field.$wrapper.html(`
+		<div class="route-editor ${overview ? "re-overview" : "re-settings"} ${frm.__route_tree ? "re-full" : ""}">
+			${problems_html(frm)}
+			${toolbar_html(frm)}
+			<div class="re-scroll"><div class="re-canvas">${tiers_html(frm)}<div class="re-own">${visible_columns(frm)
+		.map((name) => column_html(frm, name))
+		.join("")}</div></div></div>
+			${with_orders(frm) ? orders_html(frm) : ""}
+		</div>`);
+	const $root = field.$wrapper.find(".re-canvas");
+	if (with_orders(frm)) render_orders(frm, field.$wrapper);
+	field.$wrapper.find(".re-mode").on("click", (e) => {
+		frm.__route_mode = $(e.currentTarget).attr("data-mode");
+		return is_overview(frm) ? switch_view(frm, frm.__route_view || "orders") : render(frm);
+	});
+	field.$wrapper.find(".re-add-branch").on("click", () => edit_branch(frm));
+	field.$wrapper.find(".re-order").on("change", (e) => {
+		const [kind, name] = ($(e.currentTarget).val() || "").split(/:(.*)/s);
+		frm.__route_order = kind === "wo" ? name : null;
+		frm.__route_sales_order = kind === "so" ? name : null;
+		load_context(frm);
+	});
+	field.$wrapper.find(".re-bom").on("change", (e) => show_norms(frm, $(e.currentTarget).val()));
+	field.$wrapper
+		.find(".re-view")
+		.on("click", (e) => switch_view(frm, $(e.currentTarget).attr("data-view")));
+	field.$wrapper.find(".re-more").on("click", (e) => {
+		e.stopPropagation();
+		const operation = $(e.currentTarget).attr("data-operation");
+		const open = frm.__route_open || [];
+		frm.__route_open = open.includes(operation)
+			? open.filter((o) => o !== operation)
+			: [...open, operation];
+		render(frm);
+	});
+	field.$wrapper.find(".re-suggest").on("click", () => add_suggested(frm));
+	field.$wrapper.find(".re-tree").on("click", () => toggle_tree(frm, !frm.__route_tree));
+	field.$wrapper.find(".re-zoom [data-zoom]").on("click", (e) => {
+		const step = $(e.currentTarget).attr("data-zoom");
+		const now = parseFloat(frm.__route_zoom) || 1;
+		set_zoom(frm, step === "fit" ? "fit" : step === "+" ? now + 0.1 : step === "-" ? now - 0.1 : 1);
+	});
+	$(document)
+		.off("keydown.route-tree")
+		.on("keydown.route-tree", (e) => e.key === "Escape" && frm.__route_tree && toggle_tree(frm, false));
+	field.$wrapper.find(".re-fill").on("click", () => fill_from_bom(frm));
+	if (!overview) bind_settings(frm, $root);
+	if (frm.__route_tree) {
+		const scroll = $root[0].closest(".re-scroll");
+		scroll.addEventListener("wheel", (e) => wheel_zoom(frm, $root[0], e), { passive: false });
+		bind_pan(scroll);
+	}
+	requestAnimationFrame(() => lay_out(frm, $root[0]));
+};
+
+const inject_styles = () => {
+	if (document.getElementById("route-editor-styles")) return;
+	$(`<style id="route-editor-styles">
+		.route-editor .re-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+		.route-editor .re-scroll { overflow-x: auto; padding-bottom: 8px; }
+		.route-editor .re-canvas { position: relative; display: flex; flex-direction: column; align-items: center; gap: 40px; width: max-content; min-width: 100%; }
+		.route-editor .re-own { display: flex; gap: 28px; align-items: flex-start; justify-content: center; }
+		.route-editor .re-tiers { display: flex; gap: 36px; align-items: flex-end; justify-content: center; }
+		.route-editor .re-subtree { display: flex; flex-direction: column; align-items: center; gap: 40px; }
+		.route-editor .re-subrow { display: flex; gap: 24px; align-items: flex-end; justify-content: center; }
+		.route-editor .re-column { flex: 0 0 264px; border-radius: 12px; padding: 10px; background: var(--subtle-fg); }
+		.route-editor .re-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; padding: 2px 2px 8px; }
+		.route-editor .re-head .text-muted { font-size: 12px; }
+		.route-editor .re-cards { display: flex; flex-direction: column; gap: 8px; min-height: 24px; }
+		.route-editor .re-card { border: 1px solid var(--border-color); border-radius: 10px; padding: 9px 11px; background: var(--card-bg); }
+		.route-editor.re-settings .re-card, .route-editor.re-settings .re-column:not([data-branch=""]) .re-head { cursor: pointer; }
+		.route-editor.re-settings .re-card:hover { border-color: var(--primary); }
+		.route-editor .re-stock { border: 2px solid var(--green-500); }
+		.route-editor .re-flag { display: inline-block; font-size: 11px; color: var(--text-on-green); background: var(--bg-green); border-radius: 8px; padding: 1px 8px; margin-top: 4px; }
+		.route-editor .re-name { font-weight: 600; }
+		.route-editor .re-no { display: inline-block; min-width: 20px; color: var(--text-muted); font-weight: 500; }
+		.route-editor .re-line { font-size: 12px; margin-top: 4px; color: var(--text-muted); }
+		.route-editor .re-inspect { color: var(--text-on-blue); }
+		.route-editor .re-part { display: flex; justify-content: space-between; gap: 8px; }
+		.route-editor .re-part b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+		.route-editor .re-short, .route-editor .re-short b { color: var(--text-on-red); }
+		.route-editor .re-hook { display: block; width: 100%; text-align: left; border: 0; border-radius: 6px; background: var(--bg-purple); color: var(--text-on-purple); font-size: 12px; padding: 3px 8px; margin-top: 4px; }
+		.route-editor .re-hook span { opacity: 0.75; }
+		.route-editor .re-hook span::after { content: " →"; }
+		.route-editor .re-add-hook { border: 0; background: none; color: var(--text-muted); font-size: 12px; padding: 4px 0 0; }
+		.route-editor .re-add-stage { margin-top: 8px; }
+		.route-editor .re-counts { display: flex; flex-wrap: wrap; gap: 4px; }
+		.route-editor .re-count { display: inline-block; font-size: 12px; border-radius: 8px; padding: 1px 8px; margin-top: 4px; background: var(--bg-gray); color: var(--text-on-gray); }
+		.route-editor .re-now { background: var(--bg-blue); color: var(--text-on-blue); }
+		.route-editor .re-ok { background: var(--bg-green); color: var(--text-on-green); }
+		.route-editor .re-bad { background: var(--bg-orange); color: var(--text-on-orange); }
+		.route-editor .re-branch-sum { padding: 6px 4px 0; font-size: 12px; }
+		.route-editor .re-joins { position: absolute; inset: 0; pointer-events: none; }
+		.route-editor .re-tier { background: transparent; border: 1px dashed var(--gray-400); }
+		.route-editor .re-tier .re-head a { font-size: 12px; white-space: nowrap; }
+		.route-editor .re-tier-sum { font-size: 12px; color: var(--text-muted); padding: 0 2px 6px; }
+		.route-editor .re-tier-more { margin-top: 8px; }
+		.route-editor.re-full { position: fixed; inset: 0; z-index: 1050; background: var(--bg-color); overflow: hidden; padding: 16px 24px; display: flex; flex-direction: column; }
+		.route-editor.re-full .re-scroll { flex: 1; min-height: 0; overflow: auto; cursor: grab; user-select: none; }
+		.route-editor.re-full .re-scroll.re-panning { cursor: grabbing; }
+		.route-editor .re-joins path { fill: none; stroke: var(--gray-500); stroke-width: 2; }
+		.route-editor .re-joins marker path { fill: var(--gray-500); stroke: none; }
+		.route-editor .re-orders { margin-top: 20px; }
+		.route-editor .re-done { margin-top: 16px; }
+		.route-editor .re-done summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+		.route-editor .re-order, .route-editor .re-bom { width: auto; max-width: 360px; }
+		.route-editor .re-more { border: 0; background: none; color: var(--text-muted); font-size: 12px; padding: 2px 0 0; text-decoration: underline dotted; }
+		.route-editor .re-norms { border-top: 1px dashed var(--border-color); margin-top: 6px; padding-top: 2px; }
+		.route-editor .re-norms-head { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 4px; }
+		.route-editor .re-hook-no { font-style: normal; font-weight: 600; margin-right: 6px; opacity: 0.75; }
+		.route-editor .re-empty { color: var(--text-muted); padding: 12px 0; }
+	</style>`).appendTo("head");
+};
+
+frappe.ui.form.on("Process Route", {
+	refresh(frm) {
+		if (frappe.route_options?.work_order || frappe.route_options?.sales_order) {
+			frm.__route_order = frappe.route_options.work_order || null;
+			frm.__route_sales_order = frappe.route_options.sales_order || null;
+			frm.__route_mode = "overview";
+			frm.__route_view = "orders";
+			frappe.route_options = null;
+		}
+		render(frm);
+		load_context(frm);
+		frm.set_query("bom", "boms", () => ({
+			filters: {
+				docstatus: 1,
+				is_active: 1,
+				with_operations: 1,
+				...(frm.doc.company && { company: frm.doc.company }),
+			},
+		}));
+		if (frm.is_new()) return;
+		if (frm.doc.status !== "Active") {
+			frm.add_custom_button(__("Activate"), () => {
+				route_action(frm, "activate");
+			});
+		}
+		if (frm.doc.status === "Active") {
+			frm.add_custom_button(__("Archive"), () => {
+				route_action(frm, "archive");
+			});
+		}
+		frm.add_custom_button(__("New Version"), () => {
+			route_action(frm, "new_version");
+		});
+	},
+	onload(frm) {
+		frm.__route_mode = null;
+		frm.__route = null;
+		frm.__route_order = null;
+		frm.__route_sales_order = null;
+		frm.__route_norms = null;
+		frm.__route_view = null;
+		frm.__route_tree = false;
+		frm.__route_open = [];
+	},
+});
+
+frappe.ui.form.on("Process Route BOM", {
+	bom(frm) {
+		load_context(frm).then(() => {
+			const empty = !all_stages(frm).some((s) => s.operation);
+			if (!bom_names(frm).length || !empty) return;
+			drop_rows(frm, "stages", (s) => !s.operation);
+			fill_from_bom(frm);
+		});
+	},
+	boms_remove: load_context,
+});
