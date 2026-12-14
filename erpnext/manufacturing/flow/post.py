@@ -95,7 +95,7 @@ def context():
 
 
 @frappe.whitelist()
-def work_orders(workplace):
+def work_orders(workplace: str):
 	employee = _employee()
 	_check_workplace(workplace, employee.name)
 	orders = frappe.get_all(
@@ -149,7 +149,7 @@ def _workstation(code):
 
 
 @frappe.whitelist()
-def workstations(workplace):
+def workstations(workplace: str):
 	_check_workplace(workplace, _employee().name)
 	return frappe.get_all("Workstation", filters={"disabled": 0}, pluck="name", order_by="name")
 
@@ -281,7 +281,7 @@ def _with_notes(unit, workplace):
 
 
 @frappe.whitelist()
-def lookup(code, workplace=None):
+def lookup(code: str, workplace: str | None = None):
 	unit = resolve_unit(code)
 	if workplace:
 		_check_workplace(workplace, _employee().name)
@@ -291,7 +291,13 @@ def lookup(code, workplace=None):
 
 
 @frappe.whitelist()
-def begin(code, workplace, work_order=None, workstation=None, components=None):
+def begin(
+	code: str,
+	workplace: str,
+	work_order: str | None = None,
+	workstation: str | None = None,
+	components: str | list | None = None,
+):
 	unit_name = resolve_unit(code)
 	employee = _guard(unit_name, workplace)
 	engine.open_shift(employee.name, workplace)
@@ -311,26 +317,28 @@ def begin(code, workplace, work_order=None, workstation=None, components=None):
 
 
 @frappe.whitelist()
-def new_unit(work_order, workplace, workstation=None, components=None):
+def new_unit(
+	work_order: str, workplace: str, workstation: str | None = None, components: str | list | None = None
+):
 	_check_workplace(workplace, _employee().name)
 	unit = frappe.get_doc({"doctype": "Production Unit", "status": "Free"}).insert(ignore_permissions=True)
 	return begin(unit.name, workplace, work_order, workstation, components)
 
 
 @frappe.whitelist()
-def bind(unit, code, workplace, qty=None):
+def bind(unit: str, code: str, workplace: str, qty: str | float | None = None):
 	_guard(unit, workplace)
 	return card(flow_components.bind(unit, code, flt(qty) or None).name, workplace)
 
 
 @frappe.whitelist()
-def unbind(unit, component_row, workplace):
+def unbind(unit: str, component_row: str, workplace: str):
 	_guard(unit, workplace)
 	return card(flow_components.unbind(unit, component_row).name, workplace)
 
 
 @frappe.whitelist()
-def take_out(unit, part, workplace):
+def take_out(unit: str, part: str, workplace: str):
 	_guard(unit, workplace)
 	return card(flow_components.take_out(unit, part).name, workplace)
 
@@ -342,7 +350,7 @@ def _parsed(value, default):
 
 
 @frappe.whitelist()
-def measure_stage(unit, workplace, values, files=None):
+def measure_stage(unit: str, workplace: str, values: str | dict, files: str | list | None = None):
 	employee = _guard(unit, workplace)
 	measure.record_result(
 		unit,
@@ -364,7 +372,7 @@ def finish(unit: str, workplace: str, result: str, length: str | float | None = 
 
 
 @frappe.whitelist()
-def cancel(unit, workplace):
+def cancel(unit: str, workplace: str):
 	_guard(unit, workplace)
 	return card(engine.cancel_stage(unit).name, workplace)
 
@@ -387,7 +395,7 @@ def end_shift():
 
 
 @frappe.whitelist()
-def recent(workplace):
+def recent(workplace: str):
 	_check_workplace(workplace, _employee().name)
 	rows = frappe.get_all(
 		"Production Unit Stage",

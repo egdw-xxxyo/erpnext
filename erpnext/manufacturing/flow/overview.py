@@ -146,16 +146,14 @@ def _stock(item_code, company):
 		for warehouse in (line.wip_warehouse, line.reject_warehouse)
 	}
 	return sum(
-		map(
-			flt,
-			frappe.get_all(
-				"Bin",
-				filters={
-					"item_code": item_code,
-					"warehouse": ("in", [w for w in warehouses if w not in excluded] or [""]),
-				},
-				pluck="actual_qty",
-			),
+		flt(value)
+		for value in frappe.get_all(
+			"Bin",
+			filters={
+				"item_code": item_code,
+				"warehouse": ("in", [w for w in warehouses if w not in excluded] or [""]),
+			},
+			pluck="actual_qty",
 		)
 	)
 
@@ -383,7 +381,9 @@ def _unit_stages(route, order, units):
 	names = {row.operation: row.stage_name for row in routes.route_doc(route).stages}
 	mine = [unit for unit in units if unit.work_order == order.name and not unit.branch]
 	due = [names.get(_due(unit)) for unit in mine if unit.status in IDLE_STATUSES]
-	return [{"stage_name": name, "count": due.count(name)} for name in dict.fromkeys(filter(None, due))]
+	return [
+		{"stage_name": name, "count": due.count(name)} for name in dict.fromkeys(part for part in due if part)
+	]
 
 
 def _linked(orders, parents, by_sales):

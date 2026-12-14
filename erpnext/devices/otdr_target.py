@@ -103,7 +103,7 @@ def session_scripts():
 
 
 @frappe.whitelist(methods=["GET"])
-def otdr_target(workplace=None):
+def otdr_target(workplace: str | None = None):
 	from erpnext.devices.otdr_measurement_api import _assert_workplace_allowed, _session_employee
 
 	if not workplace:

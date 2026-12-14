@@ -90,12 +90,12 @@ def _launch_fiber_km(workplace):
 
 @frappe.whitelist(methods=["POST"])
 def submit_measurement(
-	workplace=None,
-	serial_no=None,
-	filename=None,
-	remote_path=None,
-	auto_print=None,
-	label_printer=None,
+	workplace: str | None = None,
+	serial_no: str | None = None,
+	filename: str | None = None,
+	remote_path: str | None = None,
+	auto_print: str | int | None = None,
+	label_printer: str | None = None,
 	**kwargs,
 ):
 	"""Accept raw SOR bytes (multipart `file`), grade them, answer pass/fail.
@@ -325,7 +325,7 @@ def _printers(workplace):
 
 
 @frappe.whitelist(methods=["GET"])
-def get_workplaces(line_type=None, production_line=None, **kwargs):
+def get_workplaces(line_type: str | None = None, production_line: str | None = None, **kwargs):
 	"""Workplaces the caller may measure at, each with its printers.
 
 	This is what fills the app's workplace picker, replacing the device-scoped item

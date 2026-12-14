@@ -97,7 +97,7 @@ def _otdr(run, step):
 	return {
 		"result": {
 			"success": found.get("success") is not False and found.get("verdict") != "Fail",
-			"message": " ".join(filter(None, [found.get("verdict"), found.get("reason")])),
+			"message": " ".join(part for part in [found.get("verdict"), found.get("reason")] if part),
 			"error": found.get("error"),
 		},
 		"session": _read_session(_scanner_row(scanner)),
@@ -258,7 +258,7 @@ def _run_step(run, step):
 def _steps(rows):
 	return [
 		frappe._dict({**row, "idx": cint(row.get("idx")) or position, "action": row.get("action") or SCAN})
-		for position, row in enumerate(map(frappe._dict, rows), start=1)
+		for position, row in enumerate((frappe._dict(value) for value in rows), start=1)
 	]
 
 
@@ -278,7 +278,7 @@ def simulate(steps, employee=None):
 	run = frappe._dict(employee=_employee(employee), scanners={}, post=None, unit=None)
 	with _sandbox():
 		results = [_run_step(run, step) for step in steps]
-	list(map(_forget_scanner, run.scanners.values()))
+	[_forget_scanner(value) for value in run.scanners.values()]
 	return results
 
 
@@ -290,12 +290,12 @@ def _forget_scanner(name):
 
 
 @frappe.whitelist(methods=["POST"])
-def run_steps(steps, employee=None):
+def run_steps(steps: str | list, employee: str | None = None):
 	return simulate(frappe.parse_json(steps) or [], employee)
 
 
 @frappe.whitelist(methods=["POST"])
-def run_scenario(scenario):
+def run_scenario(scenario: str):
 	doc = frappe.get_doc("Flow Scenario", scenario)
 	doc.check_permission("read")
 	return simulate([row.as_dict() for row in doc.steps], doc.employee)
@@ -353,14 +353,18 @@ def _codes(row):
 
 	held = reduce(
 		lambda acc, r: {**acc, r.batch_no: acc.get(r.batch_no, 0) + flt(r.qty)},
-		(r for r in map(frappe._dict, get_batch_qty(item_code=row.item_code) or []) if flt(r.qty) > 0),
+		(
+			r
+			for r in (frappe._dict(value) for value in get_batch_qty(item_code=row.item_code) or [])
+			if flt(r.qty) > 0
+		),
 		{},
 	)
 	return [name for name, _qty in sorted(held.items(), key=lambda pair: -pair[1])][:8]
 
 
 @frappe.whitelist()
-def palette(route):
+def palette(route: str):
 	frappe.has_permission("Process Route", "read", throw=True)
 	from erpnext.manufacturing.flow import post_flow, routes
 	from erpnext.manufacturing.flow import scanner as flow_scanner

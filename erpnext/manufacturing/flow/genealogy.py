@@ -40,7 +40,7 @@ def _unit_head(name):
 
 def unit_marks(head):
 	return [
-		": ".join(filter(None, [_("Was under repair"), head.get("repair_note")]))
+		": ".join(part for part in [_("Was under repair"), head.get("repair_note")] if part)
 		if head.get("was_repaired")
 		else "",
 		_("Rewound from {0}").format(head.get("rewound_from")) if head.get("rewound_from") else "",
@@ -55,7 +55,7 @@ def component_marks(row):
 
 
 def marks(*groups):
-	return "; ".join(filter(None, (mark for group in groups for mark in group)))
+	return "; ".join(part for part in (mark for group in groups for mark in group) if part)
 
 
 def _components(unit_name):
@@ -184,12 +184,12 @@ def resolve(code):
 
 
 @frappe.whitelist()
-def unit_tree(unit):
+def unit_tree(unit: str):
 	frappe.has_permission("Production Unit", "read", unit, throw=True)
 	return tree(unit)
 
 
 @frappe.whitelist()
-def used_in(serial_no=None, batch_no=None):
+def used_in(serial_no: str | None = None, batch_no: str | None = None):
 	frappe.has_permission("Production Unit", "read", throw=True)
 	return where_used(serial_no=serial_no or None, batch_no=batch_no or None)

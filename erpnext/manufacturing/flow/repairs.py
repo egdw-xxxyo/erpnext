@@ -31,7 +31,7 @@ def _close(unit, note, decision, **values):
 	note = note.strip()
 	row = _repair_row(unit)
 	if row:
-		row.reason = "; ".join(filter(None, [row.reason, note]))
+		row.reason = "; ".join(part for part in [row.reason, note] if part)
 	unit.update({"repair_note": note, "was_repaired": 1, **values})
 	unit.save(ignore_permissions=True)
 	unit.add_comment("Info", f"{decision}: {frappe.utils.escape_html(note)}")

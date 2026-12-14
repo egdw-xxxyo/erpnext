@@ -76,7 +76,7 @@ def receiving(e):
 	_keep(e, receipt=done.receipt, supplier=done.supplier, item_code=item_code)
 	counted = _("Reel {0} added, {1} in {2}").format(done.reel, done.rows, done.receipt)
 	resumed = _("Draft {0} continued").format(done.receipt) if done.resumed else ""
-	added = "\n".join(filter(None, [resumed, counted]))
+	added = "\n".join(part for part in [resumed, counted] if part)
 	return {
 		**_reply(
 			f"{added}\n{labels.print_reel_label(done.reel, e.workplace and e.workplace.name, context.get('printer'))}"

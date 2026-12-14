@@ -42,14 +42,13 @@ def _mark(e):
 	changed = _("was {0}").format(previous) if previous else ""
 	return _reply(
 		"\n".join(
-			filter(
-				None,
-				[
-					f"{e.doc.name} → {item_code}",
-					changed,
-					_("Marked and free: {0}").format(marking.marked_count(item_code)),
-				],
-			)
+			part
+			for part in [
+				f"{e.doc.name} → {item_code}",
+				changed,
+				_("Marked and free: {0}").format(marking.marked_count(item_code)),
+			]
+			if part
 		),
 		e.doc.name,
 	)

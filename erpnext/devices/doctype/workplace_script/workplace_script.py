@@ -439,7 +439,7 @@ def run_state(script_name, e, scripts=None, handler="on_scan"):
 
 
 @frappe.whitelist()
-def script_for_workplace(workplace=None, include_default=1):
+def script_for_workplace(workplace: str | None = None, include_default: int | str = 1):
 	"""Name of the active root script that runs at `workplace`.
 
 	An inactive workplace runs nothing, not even the default.

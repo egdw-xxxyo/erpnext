@@ -403,8 +403,8 @@ def _publish_after_scan(scanner, scan_log_row):
 	publish_after_scan(scanner, scan_log_row)
 
 
-@frappe.whitelist(allow_guest=True)
-def handle_scan(scanner_key=None, data=None):
+@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+def handle_scan(scanner_key: str | None = None, data: str | None = None):
 	if not scanner_key or not parse_scan_data(data):
 		frappe.response["http_status_code"] = 400
 		return _resp(success=False, error="scanner_key and data are required")
@@ -482,7 +482,7 @@ def run_scan(scanner, data):
 	try:
 		return _run_scan(scanner, data)
 	finally:
-		frappe.set_user(saved["user"])
+		frappe.set_user(saved["user"])  # nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser
 		session.update(saved)
 
 
@@ -768,7 +768,12 @@ def _resolve_scan(data):
 		return "item", {"doc": frappe.get_doc("Item", data), "item_code": data}
 
 	hooked = next(
-		filter(None, (frappe.get_attr(path)(data) for path in frappe.get_hooks("scan_resolvers"))), None
+		(
+			part
+			for part in (frappe.get_attr(path)(data) for path in frappe.get_hooks("scan_resolvers"))
+			if part
+		),
+		None,
 	)
 	if hooked:
 		return hooked

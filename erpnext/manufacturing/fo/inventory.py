@@ -212,7 +212,7 @@ def _scan_piece(e, context, barcode):
 	_keep(e, {**context, PIECE: piece, KM: None})
 	return {
 		**_reply(
-			"\n".join(filter(None, [_("Piece {0}").format(piece), printed])),
+			"\n".join(part for part in [_("Piece {0}").format(piece), printed] if part),
 			_("Measure it with the reflectometer or enter the length"),
 		),
 		"target_doctype": "Batch",

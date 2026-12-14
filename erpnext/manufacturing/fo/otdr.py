@@ -108,7 +108,7 @@ def _wound_since(unit, fiber):
 		*(c.added_on for c in fiber if c.added_on),
 		*(row.started_on for row in unit.stages if row.stage_no in stages and row.result != "Cancelled"),
 	]
-	return max(map(get_datetime, moments), default=None)
+	return max((get_datetime(value) for value in moments), default=None)
 
 
 def fiber_length(unit):

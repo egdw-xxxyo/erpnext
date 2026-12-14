@@ -24,4 +24,4 @@ RESOLVERS = (_unit, _workstation, _batch)
 
 
 def resolve(data):
-	return next(filter(None, (resolver(data) for resolver in RESOLVERS)), None)
+	return next((part for part in (resolver(data) for resolver in RESOLVERS) if part), None)

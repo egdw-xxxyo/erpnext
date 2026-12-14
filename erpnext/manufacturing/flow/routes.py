@@ -200,7 +200,7 @@ def activate(route: str):
 
 
 @frappe.whitelist()
-def archive(route):
+def archive(route: str):
 	return _set_status(_writable(route).name, "Archived")
 
 
@@ -212,7 +212,7 @@ def _set_status(route, status):
 
 
 @frappe.whitelist()
-def new_version(route):
+def new_version(route: str):
 	source = _writable(route)
 	copy = frappe.copy_doc(source)
 	copy.update({"status": "Draft", "previous_version": source.name})
@@ -221,7 +221,7 @@ def new_version(route):
 
 
 @frappe.whitelist()
-def stages_from_bom(bom):
+def stages_from_bom(bom: str):
 	frappe.has_permission("BOM", "read", bom, throw=True)
 	return [
 		{"stage_name": row.operation, "operation": row.operation, "enters_stock": row.enters_stock or 0}

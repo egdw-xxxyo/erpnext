@@ -101,7 +101,6 @@ doctype_js = {
 	"User": "public/js/custom/user_company_access_button.js",
 	"Address": "public/js/address.js",
 	"Work Order": "public/js/custom/work_order_progress.js",
-	"Sales Order": "public/js/custom/sales_order_production.js",
 	"Job Card": "public/js/custom/job_card.js",
 	"BOM": [
 		"public/js/custom/bom_capacity.js",
@@ -174,6 +173,7 @@ doctype_js = {
 		"public/js/custom/sales_order_wizard.js",
 		"public/js/custom/sales_order_form.js",
 		"public/js/custom/procurement_form.js",
+		"public/js/custom/sales_order_production.js",
 	],
 	"Delivery Note": [
 		"public/js/responsible_employee.js",

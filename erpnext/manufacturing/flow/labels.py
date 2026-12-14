@@ -28,7 +28,11 @@ def print_labels(label_template, printer, names):
 @frappe.whitelist()
 def roll_defaults():
 	return dict(
-		zip(("label_template", "printer"), map(frappe.defaults.get_user_default, ROLL_DEFAULTS), strict=True)
+		zip(
+			("label_template", "printer"),
+			(frappe.defaults.get_user_default(value) for value in ROLL_DEFAULTS),
+			strict=True,
+		)
 	)
 
 

@@ -25,7 +25,12 @@ def _trace(loss_db, distance_km):
 
 
 @frappe.whitelist(methods=["POST"])
-def simulate_measurement(scanner=None, serial_no=None, loss_db=None, distance_km=None):
+def simulate_measurement(
+	scanner: str | None = None,
+	serial_no: str | None = None,
+	loss_db: str | float | None = None,
+	distance_km: str | float | None = None,
+):
 	if not enabled():
 		frappe.throw(_("OTDR simulator is disabled on this site"), frappe.PermissionError)
 	row = _assert_scanner_mine(scanner)

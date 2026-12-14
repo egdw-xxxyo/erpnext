@@ -990,7 +990,9 @@ def reprint_scan_label(scanner=None, print_job=None):
 
 
 @frappe.whitelist(methods=["GET"])
-def search_context_options(scanner=None, key=None, query=None, limit=20):
+def search_context_options(
+	scanner: str | None = None, key: str | None = None, query: str | None = None, limit: int = 20
+):
 	"""Options for an app-editable Link or Select context field.
 
 	The doctype comes from the declaration, never from the caller — otherwise this would be
@@ -1037,7 +1039,9 @@ def search_context_options(scanner=None, key=None, query=None, limit=20):
 
 
 @frappe.whitelist(methods=["POST"])
-def set_context_field(scanner=None, key=None, value=None):
+def set_context_field(
+	scanner: str | None = None, key: str | None = None, value: str | int | float | None = None
+):
 	"""Write one declared context key from the app.
 
 	Switching the primary entity is the point of this endpoint, and switching means the rest

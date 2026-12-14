@@ -140,20 +140,19 @@ def _start_reply(unit, workstation):
 	row = engine.open_row(unit)
 	return _reply(
 		"\n".join(
-			filter(
-				None,
-				[
-					row.stage_name,
-					_("Started: {0}").format(unit.name),
-					_("Machine: {0}").format(workstation) if workstation else "",
-					_busy(workstation, unit.name),
-					_("Inspection required") if row.inspection_required else "",
-					_("Unit was under repair") if unit.was_repaired else "",
-					_("Contains components returned from reject")
-					if any(c.from_rejected for c in unit.components)
-					else "",
-				],
-			)
+			part
+			for part in [
+				row.stage_name,
+				_("Started: {0}").format(unit.name),
+				_("Machine: {0}").format(workstation) if workstation else "",
+				_busy(workstation, unit.name),
+				_("Inspection required") if row.inspection_required else "",
+				_("Unit was under repair") if unit.was_repaired else "",
+				_("Contains components returned from reject")
+				if any(c.from_rejected for c in unit.components)
+				else "",
+			]
+			if part
 		),
 		_still_needed(unit.name),
 		unit.name,
@@ -176,7 +175,7 @@ def _already_done(e, unit):
 		return None
 	_go(e, IDLE, last=unit.name)
 	return _reply(
-		"\n".join(filter(None, [_("Done: {0}").format(row.stage_name), _next_text(unit)])),
+		"\n".join(part for part in [_("Done: {0}").format(row.stage_name), _next_text(unit)] if part),
 		_("Scan a unit, or Cancel to reopen the stage"),
 		unit.name,
 	)
@@ -222,21 +221,20 @@ def _loading(e, unit_name, codes):
 	)
 	return _reply(
 		"\n".join(
-			filter(
-				None,
-				[
-					*intro,
-					*(
-						_("Loaded {0} {1}").format(
-							c["item_code"], c.get("serial_no") or c.get("batch_no") or f"× {c['qty']:g}"
-						)
-						for c in _just_loaded(plan["components"], codes)
-					),
-					_("Contains components returned from reject")
-					if any(c.get("from_rejected") for c in plan["components"])
-					else "",
-				],
-			)
+			part
+			for part in [
+				*intro,
+				*(
+					_("Loaded {0} {1}").format(
+						c["item_code"], c.get("serial_no") or c.get("batch_no") or f"× {c['qty']:g}"
+					)
+					for c in _just_loaded(plan["components"], codes)
+				),
+				_("Contains components returned from reject")
+				if any(c.get("from_rejected") for c in plan["components"])
+				else "",
+			]
+			if part
 		),
 		_("Load before the machine: {0}").format(_missing_text(plan["short"]))
 		if plan["short"]
@@ -292,14 +290,13 @@ def _finish(e, unit, result, length=None):
 	_go(e, IDLE, last=unit)
 	return _reply(
 		"\n".join(
-			filter(
-				None,
-				[
-					f"{unit}: {_(done.status, context='Production Unit')}",
-					_next_text(done) if done.status != "Under Repair" else "",
-					*engine.notes(done),
-				],
-			)
+			part
+			for part in [
+				f"{unit}: {_(done.status, context='Production Unit')}",
+				_next_text(done) if done.status != "Under Repair" else "",
+				*engine.notes(done),
+			]
+			if part
 		),
 		_("Scan a unit"),
 		unit,
@@ -403,7 +400,11 @@ def on_measurement(e):
 	from erpnext.manufacturing.flow.measure import record_device_result
 
 	handled = next(
-		filter(None, (frappe.get_attr(path)(e) for path in frappe.get_hooks("flow_measurement_handlers"))),
+		(
+			part
+			for part in (frappe.get_attr(path)(e) for path in frappe.get_hooks("flow_measurement_handlers"))
+			if part
+		),
 		None,
 	)
 	if handled:

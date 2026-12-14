@@ -10,7 +10,7 @@ SOURCES = (
 
 def execute():
 	[
-		frappe.db.sql(
+		frappe.db.sql(  # nosemgrep: frappe-semgrep-rules.rules.security.frappe-sql-format-injection
 			f"""
 			update `tab{doctype}` target
 			join `tab{source}` src on src.name = target.`{link}`

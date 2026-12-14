@@ -88,7 +88,9 @@ def marked_count(item_code):
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def markable_query(doctype, txt, searchfield, start, page_len, filters):
+def markable_query(
+	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | str | None
+):
 	return frappe.get_list(
 		"Item",
 		filters={"name": ("in", markable_items() or [""])},

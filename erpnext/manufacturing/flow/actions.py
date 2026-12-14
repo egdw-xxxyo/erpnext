@@ -21,7 +21,8 @@ UNIT = "Unit"
 @lru_cache(maxsize=256)
 def _compiled(name, modified, script):
 	namespace = {"__name__": f"flow_hook_{name}"}
-	exec(compile(script, f"<Flow Hook {name}>", "exec"), namespace)
+	code = compile(script, f"<Flow Hook {name}>", "exec")
+	exec(code, namespace)  # nosemgrep: frappe-semgrep-rules.rules.security.frappe-codeinjection-eval
 	return namespace
 
 

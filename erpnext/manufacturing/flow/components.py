@@ -27,13 +27,11 @@ def _serial(code, unit):
 
 def held_qty(batch_no, warehouse):
 	return sum(
-		map(
-			flt,
-			frappe.get_all(
-				"Production Unit Component",
-				filters={"batch_no": batch_no, "warehouse": warehouse, "reserved": 1},
-				pluck="qty",
-			),
+		flt(value)
+		for value in frappe.get_all(
+			"Production Unit Component",
+			filters={"batch_no": batch_no, "warehouse": warehouse, "reserved": 1},
+			pluck="qty",
 		)
 	)
 
@@ -118,7 +116,7 @@ RESOLVERS = (_rewound, _serial, _batch, _item)
 
 def resolve(code, unit):
 	code = (code or "").strip()
-	found = next(filter(None, (resolver(code, unit) for resolver in RESOLVERS)), None)
+	found = next((part for part in (resolver(code, unit) for resolver in RESOLVERS) if part), None)
 	if not found:
 		frappe.throw(_("{0} is not a serial number, batch or item").format(code))
 	return found
