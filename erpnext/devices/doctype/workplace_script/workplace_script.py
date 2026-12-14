@@ -76,7 +76,13 @@ def _serialize_state(s):
 
 
 def _serialize_transition(t):
-	return {"from_state": t.from_state, "event": t.event, "to_state": t.to_state}
+	return {
+		"from_state": t.from_state,
+		"event": t.event,
+		"to_state": t.to_state,
+		"button_label": t.get("button_label"),
+		"confirm": t.get("confirm"),
+	}
 
 
 def _capture_working_copy(doc):

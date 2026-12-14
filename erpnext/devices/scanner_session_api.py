@@ -22,6 +22,7 @@ survives when that entity is switched.
 """
 
 import json
+import re
 import time
 
 import frappe
@@ -60,6 +61,7 @@ SCAN_LOG_FIELDS = [
 	"target_doctype",
 	"target_document",
 	"result_message",
+	"prompt",
 	"error_message",
 	"resolve_ms",
 	"script_ms",
@@ -568,9 +570,10 @@ def _state_commands(script_name, state):
 		commands.append(
 			{
 				"command": barcode,
-				"label": decl["label"],
+				"label": row.get("button_label") or decl["label"],
 				"description": decl.get("description"),
 				"to_state": row.get("to_state"),
+				"confirm": row.get("confirm"),
 			}
 		)
 	return commands
@@ -745,10 +748,43 @@ def _read_session(scanner_row, probe_printer=False):
 		)
 		if active_script
 		else [],
-		"commands": _state_commands(active_script, frame.get("state")),
+		"commands": _with_confirm_text(
+			_state_commands(active_script, frame.get("state")), frame.get("context") or {}
+		),
 		"expires_in": max(int(timeout - (time.time() - updated_at)), 0) if updated_at else None,
 		"context_fields": fields,
 	}
+
+
+class _Blank(dict):
+	def __missing__(self, key):
+		return ""
+
+
+OPTIONAL_PART = re.compile(r"\[([^\[\]]*)\]")
+PLACEHOLDER = re.compile(r"\{(\w+)\}")
+
+
+def _optional_part(match, values):
+	part = match.group(1)
+	return part if all(values.get(key) for key in PLACEHOLDER.findall(part)) else ""
+
+
+def _confirm_text(text, values):
+	try:
+		return OPTIONAL_PART.sub(lambda match: _optional_part(match, values), text).format_map(values)
+	except (ValueError, IndexError, AttributeError):
+		return text
+
+
+def _with_confirm_text(commands, context):
+	values = _Blank({key: "" if value in (None, 0) else value for key, value in context.items()})
+	return [
+		{**command, "confirm": _confirm_text(command["confirm"], values)}
+		if command.get("confirm")
+		else command
+		for command in commands
+	]
 
 
 # ---------------------------------------------------------------------------
@@ -991,7 +1027,11 @@ def reprint_scan_label(scanner=None, print_job=None):
 
 @frappe.whitelist(methods=["GET"])
 def search_context_options(
-	scanner: str | None = None, key: str | None = None, query: str | None = None, limit: int = 20
+	scanner: str | None = None,
+	key: str | None = None,
+	query: str | None = None,
+	limit: int = 20,
+	start: int = 0,
 ):
 	"""Options for an app-editable Link or Select context field.
 
@@ -1010,7 +1050,8 @@ def search_context_options(
 		if query:
 			needle = query.lower()
 			options = [o for o in options if needle in o.lower()]
-		return [{"value": o, "label": o} for o in options]
+		start = max(cint(start), 0)
+		return [{"value": o, "label": o} for o in options[start : start + (min(cint(limit) or 20, 50))]]
 
 	if decl.get("fieldtype") != "Link":
 		frappe.throw(_("Context field {0} has no options to pick from").format(key))
@@ -1018,6 +1059,7 @@ def search_context_options(
 	doctype = _link_doctype(decl)
 	filters = _resolve_link_filters(doctype, _apply_context(_link_filters(decl), frame.get("context") or {}))
 	limit = min(cint(limit) or 20, 50)
+	start = max(cint(start), 0)
 
 	# A declaration may restrict the picker by name — one packing template for this bench —
 	# and the operator's search must narrow that list, never replace the restriction.
@@ -1030,11 +1072,12 @@ def search_context_options(
 		filters=filters,
 		pluck="name",
 		order_by=decl.get("link_order_by") or "modified desc",
+		limit_start=start if not (query and declared_name_filter) else 0,
 		limit_page_length=limit if not (query and declared_name_filter) else 0,
 	)
 	if query and declared_name_filter:
 		needle = query.lower()
-		names = [name for name in names if needle in name.lower()][:limit]
+		names = [name for name in names if needle in name.lower()][start : start + limit]
 	return [{"value": name, "label": _link_label(doctype, name)} for name in names]
 
 
