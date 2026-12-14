@@ -1399,10 +1399,22 @@ def create_production_unit_fields():
 			},
 			{
 				"dt": "Batch",
+				"fieldname": "reel_km",
+				"fieldtype": "Float",
+				"label": "Довжина, км",
+				"insert_after": "qc_status",
+				"precision": "3",
+				"read_only": 1,
+				"no_copy": 1,
+				"in_list_view": 1,
+				"description": "Довжина бобіни з приймання або інвентаризації — видно ще до проведення",
+			},
+			{
+				"dt": "Batch",
 				"fieldname": "returned_from_reject",
 				"fieldtype": "Check",
 				"label": "Повернута з браку",
-				"insert_after": "qc_status",
+				"insert_after": "reel_km",
 				"read_only": 1,
 			},
 			{

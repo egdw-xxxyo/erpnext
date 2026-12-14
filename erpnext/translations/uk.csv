@@ -19768,3 +19768,38 @@ Serial Nos / Batches,Серійні номери / Партії
 Activate Serial / Batch No for Item,Увімкнути серійні номери / партії для номенклатури
 Label Templates,Шаблони етикеток
 Set the valuation rate of {0} or receive it by a purchase order,Вкажіть собівартість у номенклатурі {0} або приймайте за замовленням постачальнику
+Scan the piece or press «Reel without barcode» first,Спочатку відскануйте шматок або натисніть «Бобіна без штрихкоду»
+(no number yet),(ще без номера)
+"Measure it with the reflectometer or enter the length, then «Finish stage»","Виміряйте рефлектометром або введіть довжину, потім «Завершити етап»"
+{0}: {1} km. Choose the decision and press «Finish stage»,{0}: {1} км. Оберіть рішення і натисніть «Завершити етап»
+Choose the fiber item first,Спочатку оберіть волокно
+Finish or cancel reel {0} first,Спочатку завершіть або скасуйте бобіну {0}
+Finish reel {0} first: measure it or enter the length,Спочатку завершіть бобіну {0}: виміряйте її або введіть довжину
+Measure the reel or enter its length,Виміряйте бобіну або введіть її довжину
+Open the session on this workplace first,Спочатку відкрийте сесію на цьому робочому місці
+{0}: {1} km.,{0}: {1} км.
+Choose the decision and press «Finish stage»,Оберіть рішення і натисніть «Завершити етап»
+Check it and press «Finish stage»,Перевірте і натисніть «Завершити етап»
+Scan the reel or press «Reel without barcode» first,Спочатку відскануйте бобіну або натисніть «Бобіна без штрихкоду»
+{0} is a template: choose a specific fiber item,{0} — це шаблон: оберіть конкретну номенклатуру волокна
+Choose the fiber warehouse: a piece not for disposal goes there,Оберіть склад волокна: шматок «Не в утиль» іде туди
+"Measure it, press «Apply measurement» or enter the length, then «Finish stage»","Виміряйте, натисніть «Підставити замір» або введіть довжину, потім «Завершити етап»"
+No new reflectometer measurement since {0} was opened,Немає нового заміру рефлектометра після відкриття {0}
+"{0} km at {1}, not applied","{0} км о {1}, не підставлено"
+The measurement was not saved,Замір не збережено
+Press «Apply measurement» on the post,Натисніть «Підставити замір» на посту
+"Open the reel on the post, then press «Apply measurement»","Відкрийте бобіну на посту, потім натисніть «Підставити замір»"
+Measurement saved: {0} km.,Замір збережено: {0} км.
+Press «Finish stage»,Натисніть «Завершити етап»
+Next Step,Наступний крок
+Button Label,Назва кнопки
+Command button name at this step; empty: the command's own name,Назва кнопки команди на цьому кроці; порожньо — назва самої команди
+Ask before running the command; {key} takes the session value,Запитати перед виконанням команди; {key} підставляє значення з сесії
+"Measure it, press «Apply measurement» or enter the length, then «Save reel»","Виміряйте, натисніть «Підставити замір» або введіть довжину, потім «Зберегти бобіну»"
+"Measure it, press «Apply measurement» or enter the length, then «Save piece»","Виміряйте, натисніть «Підставити замір» або введіть довжину, потім «Зберегти шматок»"
+Scan the reel or press «New reel without barcode» first,Спочатку відскануйте бобіну або натисніть «Нова бобіна без штрихкоду»
+Scan the piece or press «New piece without barcode» first,Спочатку відскануйте шматок або натисніть «Новий шматок без штрихкоду»
+Check it and press «Save reel»,Перевірте і натисніть «Зберегти бобіну»
+Choose the decision and press «Save piece»,Оберіть рішення і натисніть «Зберегти шматок»
+Open a reel or a piece first,Спочатку відкрийте бобіну або шматок
+"Ask before running the command; {key} takes the session value, a [part] is left out when its values are empty","Запитати перед виконанням команди; {key} підставляє значення з сесії, [частина] пропускається, якщо її значення порожні"

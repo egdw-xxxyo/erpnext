@@ -8,6 +8,7 @@ class ScannerScanLogEntry(Document):
 		from frappe.types import DF
 
 		error_message: DF.SmallText | None
+		prompt: DF.SmallText | None
 		raw_data: DF.Data | None
 		resolved_action: DF.Data | None
 		result_message: DF.SmallText | None

@@ -5,12 +5,13 @@ from frappe.utils import cint, flt
 
 from erpnext.manufacturing.flow import batch_attributes, batch_qc
 from erpnext.manufacturing.flow.engine import atomic
-from erpnext.manufacturing.fo import labels, reels
+from erpnext.manufacturing.fo import labels, piece_session, reels
 from erpnext.manufacturing.fo.reel_scanner import NO_BARCODE, SUBMIT
 from erpnext.manufacturing.fo.scanner import CANCEL, DONE, _command, _reply
 
 SCRIPT = "Інвентаризація FO"
 STATE = "inventory"
+PIECE_OPEN = "piece_open"
 PIECE = "piece"
 KM = "km"
 ENTRY = "receipt_entry"
@@ -31,7 +32,7 @@ def _context(e):
 
 
 def _keep(e, context):
-	e.state.set(STATE, context)
+	e.state.set(PIECE_OPEN if piece_session.is_open(context, PIECE) else STATE, context)
 
 
 def _require(context, *keys):
@@ -43,6 +44,14 @@ def _require(context, *keys):
 	missing = [labels_of.get(key, key) for key in keys if not context.get(key)]
 	if missing:
 		frappe.throw(_("Fill in first: {0}").format(", ".join(missing)))
+
+
+def _fiber_warehouse(context):
+	return context.get("warehouse") or frappe.db.get_value(
+		"Item Default",
+		{"parent": context.get("item_code"), "company": _company(context)},
+		"default_warehouse",
+	)
 
 
 def _company(context):
@@ -57,8 +66,7 @@ def _in_draft(batch_no):
 	)
 
 
-def _new_piece(barcode, context):
-	code = (barcode or "").strip() or reels.new_reel_number()
+def _check_new(code):
 	if frappe.db.exists("Batch", code):
 		counted = _in_draft(code)
 		frappe.throw(
@@ -66,14 +74,20 @@ def _new_piece(barcode, context):
 			if counted
 			else _("Reel {0} is already received").format(code)
 		)
+	return code
+
+
+def _new_piece(context, km):
+	code = _check_new(context.get(PIECE) or reels.new_reel_number())
 	frappe.get_doc(
 		{
 			"doctype": "Batch",
 			"batch_id": code,
 			"item": context.get("item_code"),
 			"qc_status": batch_qc.NEEDS,
+			"reel_km": km,
 			"batch_attributes": batch_attributes.as_rows(
-				{reels.THICKNESS_ATTRIBUTE: context.get("thickness")}
+				{reels.THICKNESS_ATTRIBUTE: reels.fiber_thickness(context.get("item_code"))}
 			),
 		}
 	).insert(ignore_permissions=True)
@@ -110,16 +124,18 @@ def _qty_precision():
 
 
 @atomic
-def commit_piece(context, km):
-	_require(context, "item_code", "warehouse", "reject_warehouse")
-	piece = context.get(PIECE)
-	if not piece:
-		frappe.throw(_("Scan the piece or print its label first"))
+def commit_piece(context, km, workplace=None):
+	_require(context, "item_code", "reject_warehouse")
+	if not piece_session.is_open(context, PIECE):
+		frappe.throw(_("Scan the piece or press «New piece without barcode» first"))
 	km = flt(km, _qty_precision())
 	if km <= 0:
 		frappe.throw(_("Piece length must be positive"))
 	keep = cint(context.get("keep"))
+	if keep and not context.get("warehouse"):
+		frappe.throw(_("Choose the fiber warehouse: a piece not for disposal goes there"))
 	reason = None if keep else _check_reason(context)
+	piece = _new_piece(context, km)
 	warehouse = context.get("warehouse") if keep else context.get("reject_warehouse")
 	draft = _draft(context)
 	draft.append(
@@ -139,33 +155,33 @@ def commit_piece(context, km):
 		piece,
 		{
 			"qc_status": batch_qc.PASSED if keep else batch_qc.FAILED,
-			"rejected_from": None if keep else context.get("warehouse"),
+			"rejected_from": None if keep else _fiber_warehouse(context),
 			"disposal_reason": reason,
 			"disposal_comment": None if keep else (context.get("comment") or None),
 			"reference_doctype": "Stock Entry",
 			"reference_name": draft.name,
 		},
 	)
+	piece_session.link_measurement(context, piece)
+	printed = "" if context.get(PIECE) else labels.print_reel_label(piece, workplace, context.get("printer"))
 	verdict = _("not for disposal") if keep else _("to disposal: {0}").format(reason)
 	return (
 		{
-			**context,
-			PIECE: None,
-			KM: None,
+			**piece_session.cleared(context, PIECE),
 			"keep": 0,
 			"comment": None,
 			ENTRY: draft.name,
 			COUNTED: len(draft.items),
 		},
-		_("{0}: {1} km, {2}").format(piece, km, verdict),
+		"\n".join(part for part in [_("{0}: {1} km, {2}").format(piece, km, verdict), printed] if part),
 	)
 
 
 def _drop_piece(context):
 	piece = context.get(PIECE)
-	if piece and not _in_draft(piece):
+	if piece and frappe.db.exists("Batch", piece) and not _in_draft(piece):
 		frappe.delete_doc("Batch", piece, ignore_permissions=True, force=True)
-	return {**context, PIECE: None, KM: None}
+	return piece_session.cleared(context, PIECE)
 
 
 def _submit(context):
@@ -205,23 +221,23 @@ def _workplace(e):
 
 def _scan_piece(e, context, barcode):
 	_require(context, "item_code")
-	if context.get(PIECE):
-		frappe.throw(_("Finish piece {0} first: measure it or enter the length").format(context.get(PIECE)))
-	piece = _new_piece(barcode, context)
-	printed = labels.print_reel_label(piece, _workplace(e), context.get("printer")) if barcode is None else ""
-	_keep(e, {**context, PIECE: piece, KM: None})
-	return {
-		**_reply(
-			"\n".join(part for part in [_("Piece {0}").format(piece), printed] if part),
-			_("Measure it with the reflectometer or enter the length"),
-		),
-		"target_doctype": "Batch",
-		"target_document": piece,
-	}
+	if piece_session.is_open(context, PIECE):
+		frappe.throw(
+			_("Finish piece {0} first: measure it or enter the length").format(
+				piece_session.title(context, PIECE)
+			)
+		)
+	code = _check_new(barcode.strip()) if (barcode or "").strip() else None
+	opened = piece_session.opened(context, PIECE, code)
+	_keep(e, opened)
+	return _reply(
+		_("Piece {0}").format(piece_session.title(opened, PIECE)),
+		_("Measure it, press «Apply measurement» or enter the length, then «Save piece»"),
+	)
 
 
 def _done(e, context):
-	next_context, message = commit_piece(context, context.get(KM))
+	next_context, message = commit_piece(context, context.get(KM), _workplace(e))
 	_keep(e, next_context)
 	return _reply(message, _("Scan the next piece"))
 
@@ -243,6 +259,10 @@ def on_scan(e):
 		return _done(e, context)
 	if command == NO_BARCODE:
 		return _scan_piece(e, context, None)
+	if command == piece_session.APPLY:
+		applied, message = piece_session.apply_measurement(e, context, PIECE)
+		_keep(e, applied)
+		return _reply(message, _("Choose the decision and press «Save piece»"))
 	if command:
 		frappe.throw(_("Scan a piece"))
 	if e.scan_type == "batch":
@@ -251,25 +271,4 @@ def on_scan(e):
 
 
 def on_measurement(e):
-	from erpnext.devices import otdr_target
-
-	payload = e.get("payload") or {}
-	workplace = _workplace(e)
-	scanner = otdr_target.session_scanner(workplace, e.get("employee"))
-	if not scanner:
-		return {"status": "skipped", "reason": _("Open the inventory session on this workplace first")}
-	frame = otdr_target.session_frame(scanner)
-	context = dict(frame.get("context") or {})
-	piece = context.get(PIECE)
-	if not piece:
-		return {"status": "skipped", "reason": _("Scan the piece or print its label first")}
-	km = flt(payload.get("distance_km"), 3)
-	next_context, message = commit_piece(context, km)
-	otdr_target.save_frame(scanner, {**frame, "state": STATE, "context": next_context})
-	return {
-		"status": "ok",
-		"serial_no": piece,
-		"item_code": context.get("item_code"),
-		"verdict": "Pass" if cint(context.get("keep")) else "Fail",
-		"reason": message,
-	}
+	return piece_session.measured(e)
