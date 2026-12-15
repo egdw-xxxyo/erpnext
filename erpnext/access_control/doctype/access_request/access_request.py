@@ -1139,7 +1139,12 @@ def revoke(name: str, note: str | None = None):
 
 def _expire(name: str):
 	doc = frappe.get_doc("Access Request", name)
-	if doc.status != "Approved" or not rules.can_expire(doc.resolution, _grant_log(doc)):
+	if (
+		doc.status != "Approved"
+		or not doc.valid_till
+		or get_datetime(doc.valid_till) > now_datetime()
+		or not rules.can_expire(doc.resolution, _grant_log(doc))
+	):
 		return
 	_close_grant(doc, "Expired", None, _("Temporary access ended", lang=get_user_lang(doc.user)))
 
@@ -1147,7 +1152,13 @@ def _expire(name: str):
 def expire_access():
 	due = frappe.get_all(
 		"Access Request",
-		filters={"status": "Approved", "valid_till": ["<=", now_datetime()]},
+		# "is set" is required: frappe wraps "<=" on a nullable Datetime in IFNULL(..., '0001-01-01'),
+		# so without it every permanent grant (valid_till empty) would be closed as expired.
+		filters=[
+			["status", "=", "Approved"],
+			["valid_till", "is", "set"],
+			["valid_till", "<=", now_datetime()],
+		],
 		pluck="name",
 	)
 	for name in due:

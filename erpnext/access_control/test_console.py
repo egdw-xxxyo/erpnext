@@ -10,7 +10,13 @@ from erpnext.access_control.console import (
 	preview_change,
 	who_can,
 )
-from erpnext.access_control.doctype.access_request.access_request import _expire, approve, reject, revoke
+from erpnext.access_control.doctype.access_request.access_request import (
+	_expire,
+	approve,
+	expire_access,
+	reject,
+	revoke,
+)
 from erpnext.access_control.impersonation import get_users
 
 USER = "access-console-test@example.com"
@@ -80,6 +86,21 @@ class TestConsoleChanges(unittest.TestCase):
 			frappe.db.get_value("Access Request", result["name"], ["status", "title"]),
 			("Expired", "kept title"),
 		)
+
+	def test_permanent_grant_does_not_expire(self):
+		result = change_access(USER, "grant", "permanent", roles=["Sales User"])
+		self.assertIsNone(frappe.db.get_value("Access Request", result["name"], "valid_till"))
+		expire_access()
+		_expire(result["name"])
+		self.assertIn("Sales User", roles_of(USER))
+		self.assertEqual(frappe.db.get_value("Access Request", result["name"], "status"), "Approved")
+
+	def test_grant_is_not_expired_before_its_time(self):
+		till = add_to_date(now_datetime(), hours=1)
+		result = change_access(USER, "grant", "audit", roles=["Sales User"], valid_till=str(till))
+		_expire(result["name"])
+		self.assertIn("Sales User", roles_of(USER))
+		self.assertEqual(frappe.db.get_value("Access Request", result["name"], "status"), "Approved")
 
 	def test_temporary_access_must_end_in_the_future(self):
 		with self.assertRaises(frappe.ValidationError):
