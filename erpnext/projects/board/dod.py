@@ -24,9 +24,13 @@ def validate_task(doc, method=None):
 
 
 def _map_legacy_status(doc):
-	"""Stock Timesheet still sets the pre-v16 status "Working", which this Task no longer has."""
-	if doc.status == "Working":
-		doc.status = "In Progress"
+	"""Stock Timesheet still sets the pre-v16 status "Working", which this Task no longer has.
+
+	Logging time on a finished task does not reopen it."""
+	if doc.status != "Working":
+		return
+	before = doc.get_doc_before_save()
+	doc.status = before.status if before and before.status in CLOSED else "In Progress"
 
 
 def on_task_update(doc, method=None):
