@@ -831,3 +831,59 @@ body.pb-dragging * {
 	height: 0;
 	pointer-events: none;
 }
+
+.pb-tree-ov .pb-outline {
+	border-color: transparent;
+	background: none;
+	transition: border-color 0.12s, background 0.12s;
+}
+
+.pb-outline.pb-hl,
+.pb-tree-ov .pb-outline.pb-hl {
+	border-color: var(--blue-400, #6aa6f8);
+	background: rgba(45, 125, 240, 0.06);
+}
+
+.pb-deps path.pb-hl {
+	stroke: var(--blue-500, #2d7df0);
+	stroke-width: 2;
+}
+
+.pb-deps path.pb-hl[marker-end] {
+	marker-end: url(#pb-arrow-hl);
+}
+
+.pb-assignees .control-input,
+.pb-assignees .table-multiselect {
+	width: 100%;
+	max-width: none;
+}
+
+.pb-assignees .table-multiselect {
+	min-height: 80px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 6px;
+	padding: 6px;
+}
+
+.pb-assignees .tb-selected-value {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+	margin: 0;
+}
+
+.pb-assignees .tb-selected-value .btn-remove {
+	display: inline-flex;
+}
+
+.pb-assignees .awesomplete {
+	flex: 1 1 160px;
+}
+
+#pb-arrow-hl path {
+	fill: var(--blue-500, #2d7df0);
+}

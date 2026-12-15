@@ -590,6 +590,40 @@ class ProjectBoard {
 		return "var(--text-muted)";
 	}
 
+	assignee_field() {
+		const labels = (this.user_labels ||= {});
+		Object.entries(this.data.users || {}).forEach(([u, v]) => (labels[u] ||= v.full_name || u));
+		return {
+			fieldname: "assignees",
+			label: __("Assigned To"),
+			fieldtype: "MultiSelectPills",
+			get_data: async (txt) => {
+				const like = `%${txt || ""}%`;
+				const rows = await frappe.db.get_list("User", {
+					fields: ["name", "full_name"],
+					filters: { enabled: 1, user_type: "System User" },
+					or_filters: [
+						["full_name", "like", like],
+						["name", "like", like],
+					],
+					limit: 20,
+				});
+				return rows.map((r) => {
+					labels[r.name] = r.full_name || r.name;
+					return { value: r.name, label: r.full_name || r.name, description: r.name };
+				});
+			},
+		};
+	}
+
+	name_pills(fields_dict) {
+		const control = fields_dict.assignees;
+		if (!control) return;
+		control.get_label = (value) => (this.user_labels || {})[value] || value;
+		control.$wrapper.addClass("pb-assignees");
+		control.set_formatted_input(control.get_value() || []);
+	}
+
 	user_name(user) {
 		return (this.data.users[user] && this.data.users[user].full_name) || user || "";
 	}
@@ -625,16 +659,18 @@ class ProjectBoard {
 			const x0 = this.x(g.span_s) - pad;
 			const x1 = this.x(g.span_e + PB_DAY) + pad + 30;
 			const top = idx[name] * PB_ROW + 1;
-			outlines += `<div class="pb-outline" style="left:${x0}px;width:${x1 - x0}px;top:${top}px;height:${
-				(last + 1) * PB_ROW - inset - top
-			}px"></div>`;
+			outlines += `<div class="pb-outline" data-group="${pb_esc(name)}" style="left:${x0}px;width:${
+				x1 - x0
+			}px;top:${top}px;height:${(last + 1) * PB_ROW - inset - top}px"></div>`;
 			const gx = this.x(g.span_s);
 			const trunk = x0 + 5;
 			const gy = idx[name] * PB_ROW + 22;
 			visible_kids.forEach((k) => {
 				const c = this.nodes[k];
 				if (!shown(c) || followers.has(k)) return;
-				tree += `<path class="pb-link-tree" d="M${gx},${gy} H${trunk} V${mid_y(k)} H${
+				tree += `<path class="pb-link-tree" data-a="${pb_esc(name)}" data-b="${pb_esc(
+					k
+				)}" d="M${gx},${gy} H${trunk} V${mid_y(k)} H${
 					this.x(c.span_s) - 2
 				}" marker-end="url(#pb-arrow-tree)"/>`;
 			});
@@ -650,7 +686,9 @@ class ProjectBoard {
 			const left = 2 + g.depth * 16;
 			const right = 2 + g.depth * 6;
 			const top = idx[name] * PB_ROW + 1;
-			tree_boxes += `<div class="pb-outline" style="left:${left}px;right:${right}px;top:${top}px;height:${
+			tree_boxes += `<div class="pb-outline" data-group="${pb_esc(
+				name
+			)}" style="left:${left}px;right:${right}px;top:${top}px;height:${
 				(last + 1) * PB_ROW - inset - top
 			}px"></div>`;
 		});
@@ -664,25 +702,47 @@ class ProjectBoard {
 			const y1 = mid_y(a.name);
 			const x2 = this.x(b.span_s);
 			const y2 = mid_y(b.name);
+			const ends = `data-a="${pb_esc(a.name)}" data-b="${pb_esc(b.name)}"`;
 			if (x2 - x1 >= 16) {
-				fs += `<path class="pb-link-fs" d="M${x1},${y1} H${x1 + 8} V${y2} H${
+				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} H${x1 + 8} V${y2} H${
 					x2 - 2
 				}" marker-end="url(#pb-arrow)"/>`;
 			} else {
 				const yb = y1 + (y2 > y1 ? PB_ROW / 2 : -PB_ROW / 2);
-				fs += `<path class="pb-link-fs" d="M${x1},${y1} H${x1 + 8} V${yb} H${x2 - 10} V${y2} H${
-					x2 - 2
-				}" marker-end="url(#pb-arrow)"/>`;
+				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} H${x1 + 8} V${yb} H${
+					x2 - 10
+				} V${y2} H${x2 - 2}" marker-end="url(#pb-arrow)"/>`;
 			}
 		});
 		this.$grid.find(".pb-outlines").html(outlines);
+		this.hovered = null;
 		$svg.attr({ width: this.days * this.ppd, height: this.visible.length * PB_ROW }).html(`
 			<defs>
 				<marker id="pb-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7"
 					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
 				<marker id="pb-arrow-tree" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6"
 					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
+				<marker id="pb-arrow-hl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7"
+					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
 			</defs>${tree}${fs}`);
+	}
+
+	highlight(name) {
+		if (this.hovered === name) return;
+		this.hovered = name;
+		this.$grid.find(".pb-hl").removeClass("pb-hl");
+		if (!name || !this.nodes[name]) return;
+		const chain = new Set();
+		for (let cur = name; cur && this.nodes[cur]; cur = this.nodes[cur].parent_task) chain.add(cur);
+		this.$grid.find(".pb-outline[data-group]").each((_i, el) => {
+			if (chain.has(el.getAttribute("data-group"))) el.classList.add("pb-hl");
+		});
+		this.$grid.find(".pb-deps path[data-a]").each((_i, el) => {
+			const a = el.getAttribute("data-a");
+			const b = el.getAttribute("data-b");
+			const tree = el.classList.contains("pb-link-tree");
+			if (a === name || b === name || (tree && chain.has(b))) el.classList.add("pb-hl");
+		});
 	}
 
 	render_selection() {
@@ -808,6 +868,12 @@ class ProjectBoard {
 				this.select(name, false);
 			}
 		});
+		this.$grid.on("mouseenter", ".pb-row[data-name]", (e) => {
+			if (!document.body.classList.contains("pb-panning")) {
+				this.highlight($(e.currentTarget).attr("data-name"));
+			}
+		});
+		this.$grid.on("mouseleave", () => this.highlight(null));
 		this.$grid.on("mousedown", ".pb-bar", (e) => this.start_drag(e, $(e.currentTarget)));
 		this.$scroll.on("mousedown", (e) => this.start_pan(e));
 		this.$grid.on("dblclick", ".pb-row[data-name] .pb-time", (e) => {
@@ -1035,13 +1101,7 @@ class ProjectBoard {
 				},
 				{ fieldname: "exp_end_date", label: __("Expected End Date"), fieldtype: "Date" },
 				{ fieldtype: "Section Break" },
-				{
-					fieldname: "assignees",
-					label: __("Assigned To"),
-					fieldtype: "MultiSelectPills",
-					get_data: (txt) =>
-						frappe.db.get_link_options("User", txt, { enabled: 1, user_type: "System User" }),
-				},
+				this.assignee_field(),
 				{ fieldname: "description", label: __("Description"), fieldtype: "Small Text" },
 				{
 					fieldname: "after_previous",
@@ -1077,6 +1137,7 @@ class ProjectBoard {
 				}
 			},
 		});
+		this.name_pills(d.fields_dict);
 		d.show();
 	}
 
@@ -1481,17 +1542,12 @@ class ProjectBoard {
 					get_query: () => ({ filters: { project: this.project, name: ["!=", t.name] } }),
 				},
 				{ fieldtype: "Section Break" },
-				{
-					fieldname: "assignees",
-					label: __("Assigned To"),
-					fieldtype: "MultiSelectPills",
-					get_data: (txt) =>
-						frappe.db.get_link_options("User", txt, { enabled: 1, user_type: "System User" }),
-				},
+				this.assignee_field(),
 				{ fieldname: "description", label: __("Description"), fieldtype: "Text Editor" },
 			],
 		});
 		fg.make();
+		this.name_pills(fg.fields_dict);
 		fg.set_values({
 			subject: detail.subject,
 			status: detail.status,
@@ -1538,7 +1594,7 @@ class ProjectBoard {
 			if (!this.is_done(t)) {
 				const paused = t.custom_is_paused;
 				$(`<button class="btn btn-default btn-sm"><i class="fa fa-${paused ? "play" : "pause"}"></i>
-					${paused ? __("Resume") : __("Pause")}</button>`)
+					${paused ? __("Resume", null, "Task pause") : __("Pause")}</button>`)
 					.appendTo($actions)
 					.on("click", () => (paused ? this.resume(t.name) : this.pause_dialog(t.name)));
 			}
@@ -1724,7 +1780,9 @@ class ProjectBoard {
 			<div class="pb-pause-table"></div>`);
 		if (detail.can_write && !this.is_done(t)) {
 			$(`<button class="btn btn-sm ${paused ? "btn-primary" : "btn-default"}">
-				<i class="fa fa-${paused ? "play" : "pause"}"></i> ${paused ? __("Resume") : __("Pause")}</button>`)
+				<i class="fa fa-${paused ? "play" : "pause"}"></i> ${
+				paused ? __("Resume", null, "Task pause") : __("Pause")
+			}</button>`)
 				.appendTo($body.find(".pb-dr-actions"))
 				.on("click", () => (paused ? this.resume(t.name) : this.pause_dialog(t.name)));
 		}
