@@ -224,6 +224,7 @@ override_doctype_class = {
 }
 
 extend_doctype_class = {
+	"Task": ["erpnext.projects.board.task_class.BoardTask"],
 	"Issue": ["erpnext.support.request_intake.SupportRequestIntake"],
 	"Assignment Rule": ["erpnext.support.repair_assignment.RepairAssignmentRule"],
 	"Purchase Invoice": ["erpnext.buying.recurring_purchase.RecurringPurchaseInvoice"],

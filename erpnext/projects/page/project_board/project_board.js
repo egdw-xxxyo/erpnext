@@ -249,9 +249,13 @@ class ProjectBoard {
 		const walk = (name, depth) => {
 			const t = this.nodes[name];
 			t.depth = depth;
-			let s = t.exp_start_date ? pb_utc(t.exp_start_date) : null;
-			let e = t.exp_end_date ? pb_utc(t.exp_end_date) : s;
-			if (s === null && e !== null) s = e;
+			// plan_*: the task's own estimate, never stretched. span_*: estimate plus whatever
+			// subtasks or the actual finish run past it; the difference is the yellow overrun.
+			let ps = t.exp_start_date ? pb_utc(t.exp_start_date) : null;
+			let pe = t.exp_end_date ? pb_utc(t.exp_end_date) : ps;
+			if (ps === null && pe !== null) ps = pe;
+			let s = ps;
+			let e = pe;
 			t.branch_spent = flt(t.spent);
 			(this.kids[name] || []).forEach((kid) => {
 				walk(kid, depth + 1);
@@ -261,14 +265,25 @@ class ProjectBoard {
 				s = s === null ? c.span_s : Math.min(s, c.span_s);
 				e = e === null ? c.span_e : Math.max(e, c.span_e);
 			});
+			if (ps === null) {
+				ps = s;
+				pe = e;
+			}
+			if (pe !== null) {
+				const actual =
+					t.status === "Completed" && t.completed_on
+						? pb_utc(t.completed_on)
+						: this.is_done(t)
+						? null
+						: this.today;
+				if (actual !== null && actual > e) e = actual;
+			}
+			t.plan_s = ps;
+			t.plan_e = pe;
 			t.span_s = s;
 			t.span_e = e;
-			const due = t.custom_deadline || t.exp_end_date;
-			t.deadline = due ? pb_utc(due) : null;
-			t.overrun =
-				t.deadline !== null && e !== null && e > t.deadline
-					? Math.round((e - t.deadline) / PB_DAY)
-					: 0;
+			t.deadline = pe;
+			t.overrun = pe !== null && e > pe ? Math.round((e - pe) / PB_DAY) : 0;
 			if (s !== null) lo = Math.min(lo, s);
 			if (e !== null) hi = Math.max(hi, e);
 		};
@@ -486,7 +501,7 @@ class ProjectBoard {
 		if (t.custom_is_paused)
 			badges.push(`<i class="fa fa-pause-circle pb-ic-paused pb-why" data-act="why"
 				title="${__("Paused")}"></i>`);
-		if (t.overrun) {
+		if (t.overrun && !this.is_overdue(t)) {
 			badges.push(
 				`<i class="fa fa-clock-o pb-ic-overrun pb-why" data-act="why"
 					title="${pb_esc(this.overrun_text(t))}"></i>`
@@ -534,16 +549,16 @@ class ProjectBoard {
 	}
 
 	bar_html(t, group) {
-		if (t.span_s === null) return "";
-		const left = this.x(t.span_s);
-		const width = Math.max(((t.span_e - t.span_s) / PB_DAY + 1) * this.ppd, 3);
+		if (t.plan_s === null) return "";
+		const left = this.x(t.plan_s);
+		const width = Math.max(((t.plan_e - t.plan_s) / PB_DAY + 1) * this.ppd, 3);
 		const pct = t.custom_dod_total
 			? (t.custom_dod_done / t.custom_dod_total) * 100
 			: t.status === "Completed"
 			? 100
 			: flt(t.progress);
-		const dates = `${frappe.datetime.str_to_user(pb_iso(t.span_s))} → ${frappe.datetime.str_to_user(
-			pb_iso(t.span_e)
+		const dates = `${frappe.datetime.str_to_user(pb_iso(t.plan_s))} → ${frappe.datetime.str_to_user(
+			pb_iso(t.plan_e)
 		)}`;
 		const title = [t.subject, dates, t.overrun ? this.overrun_text(t) : ""].filter(Boolean).join("\n");
 		let overrun = "";
@@ -559,7 +574,7 @@ class ProjectBoard {
 					style="left:${left}px;width:${width}px" title="${pb_esc(title)}">
 				</div>
 				${overrun}
-				<span class="pb-group-pct" style="left:${left + width + 6}px">${Math.round(pct)}%</span>`;
+				<span class="pb-group-pct" style="left:${this.x(t.span_e + PB_DAY) + 6}px">${Math.round(pct)}%</span>`;
 		}
 		return `
 			<div class="pb-bar pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
@@ -572,9 +587,9 @@ class ProjectBoard {
 			${
 				width > 70
 					? ""
-					: `<span class="pb-bar-out" data-act="info" style="left:${left + width + 6}px">${pb_esc(
-							t.subject
-					  )}</span>`
+					: `<span class="pb-bar-out" data-act="info" style="left:${
+							this.x(t.span_e + PB_DAY) + 6
+					  }px">${pb_esc(t.subject)}</span>`
 			}`;
 	}
 
@@ -595,9 +610,9 @@ class ProjectBoard {
 		if (t.overrun) {
 			out.push({
 				icon: "fa-clock-o pb-ic-overrun",
-				title: __("Past the deadline"),
+				title: __("Longer than estimated"),
 				text: __(
-					"Deadline is {0}, but the task or its subtasks are planned until {1}: {2} d later. Shown in yellow on the timeline.",
+					"The estimate ends on {0}, but the subtasks or the actual work run until {1}: {2} d longer. The extra time is yellow on the timeline.",
 					[frappe.datetime.str_to_user(pb_iso(t.deadline)), date(pb_iso(t.span_e)), t.overrun]
 				),
 			});
@@ -650,7 +665,7 @@ class ProjectBoard {
 	}
 
 	overrun_text(t) {
-		return __("Planned {0} d past the deadline {1}", [
+		return __("Takes {0} d longer than estimated (estimate ends {1})", [
 			t.overrun,
 			frappe.datetime.str_to_user(pb_iso(t.deadline)),
 		]);
@@ -925,10 +940,8 @@ class ProjectBoard {
 			else if (act === "add") this.task_dialog({ parent_task: name });
 			else if (act === "chat") this.open(name, "chat");
 			else if (act === "why") this.show_warnings(name);
-			else if (act === "info") {
-				this.select(name, false);
-				this.open(name);
-			} else if (act === "expand-all") this.set_all_collapsed(false);
+			else if (act === "info") this.toggle_open(name);
+			else if (act === "expand-all") this.set_all_collapsed(false);
 			else if (act === "collapse-all") this.set_all_collapsed(true);
 		});
 		this.$grid.on("click", ".pb-row[data-name] .pb-tree", (e) => {
@@ -1079,8 +1092,8 @@ class ProjectBoard {
 		const $tip = $(`<div class="pb-drag-tip"></div>`).appendTo($bar.parent());
 		const fmt = (ms) => frappe.datetime.str_to_user(pb_iso(ms));
 		const show_tip = () => {
-			let s = t.span_s;
-			let en = t.span_e;
+			let s = t.plan_s;
+			let en = t.plan_e;
 			if (mode === "move") {
 				s += dd * PB_DAY;
 				en += dd * PB_DAY;
@@ -1112,7 +1125,7 @@ class ProjectBoard {
 			$tip.remove();
 			if (!dd) {
 				this.select(name, false);
-				if (on_label) this.open(name);
+				if (on_label) this.toggle_open(name);
 				return;
 			}
 			if (group) {
@@ -1124,8 +1137,8 @@ class ProjectBoard {
 					.finally(() => this.load());
 				return;
 			}
-			let s = t.span_s;
-			let en = t.span_e;
+			let s = t.plan_s;
+			let en = t.plan_e;
 			if (mode === "move") {
 				s += dd * PB_DAY;
 				en += dd * PB_DAY;
@@ -1521,6 +1534,15 @@ class ProjectBoard {
 			<div class="pb-dr-chat"></div>
 		`);
 		this.$drawer.on("click", ".pb-dr-close", () => this.close_drawer());
+		// Pickers, dropdowns and dialogs opened from the drawer live outside it in the DOM.
+		const keep = ".modal, .datepicker, .awesomplete, .dropdown-menu, .popover, .ql-tooltip, .pb-drawer";
+		$(document).on("mousedown.pbdrawer", (e) => {
+			if (!this.current || !this.$drawer.hasClass("pb-drawer-open")) return;
+			if (!document.body.contains(e.target) || $("body").hasClass("modal-open")) return;
+			// A task name toggles the drawer itself: it opens another task or closes this one.
+			if ($(e.target).closest(`${keep}, [data-act="info"], .pb-bar-label`).length) return;
+			this.close_drawer();
+		});
 		this.$drawer.on("click", ".pb-dr-tab", (e) => {
 			this.drawer_tab = $(e.currentTarget).attr("data-tab");
 			this.render_drawer();
@@ -1533,6 +1555,15 @@ class ProjectBoard {
 				this.open(name);
 			} else frappe.set_route("Form", "Task", name);
 		});
+	}
+
+	toggle_open(name) {
+		if (this.current === name && this.$drawer.hasClass("pb-drawer-open")) {
+			this.close_drawer();
+			return;
+		}
+		this.select(name, false);
+		this.open(name);
 	}
 
 	close_drawer() {
@@ -1605,7 +1636,6 @@ class ProjectBoard {
 				{ fieldtype: "Column Break" },
 				{ fieldname: "exp_start_date", label: __("Expected Start Date"), fieldtype: "Date" },
 				{ fieldname: "exp_end_date", label: __("Expected End Date"), fieldtype: "Date" },
-				{ fieldname: "custom_deadline", label: __("Deadline"), fieldtype: "Date" },
 				{
 					fieldname: "custom_after_task",
 					label: __("Starts After"),
@@ -1627,7 +1657,6 @@ class ProjectBoard {
 			priority: detail.priority,
 			exp_start_date: detail.exp_start_date,
 			exp_end_date: detail.exp_end_date,
-			custom_deadline: detail.custom_deadline,
 			custom_after_task: detail.custom_after_task,
 			assignees: detail.assignees,
 			description: detail.description,
@@ -1648,7 +1677,6 @@ class ProjectBoard {
 							priority: values.priority,
 							exp_start_date: values.exp_start_date || null,
 							exp_end_date: values.exp_end_date || null,
-							custom_deadline: values.custom_deadline || null,
 							custom_after_task: values.custom_after_task || null,
 							description: values.description,
 						},

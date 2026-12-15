@@ -8,7 +8,6 @@ from frappe.desk.form import assign_to
 from frappe.utils import add_days, cint, getdate
 
 from erpnext.projects.board import pauses, spend, timing
-from erpnext.projects.board.dod import extend_ancestors
 
 TASK_FIELDS = [
 	"name",
@@ -40,7 +39,6 @@ EDITABLE = (
 	"exp_start_date",
 	"exp_end_date",
 	"description",
-	"custom_deadline",
 	"custom_after_task",
 )
 
@@ -211,7 +209,6 @@ def create_task(
 			"custom_after_task": previous,
 		}
 	)
-	extend_ancestors(parent_task, doc.exp_end_date)
 	doc.insert()
 	_set_assignees(doc.name, assignees)
 	return doc.name
@@ -224,8 +221,6 @@ def update_task(task: str, values: str | dict, assignees: str | list | None = No
 	doc = frappe.get_doc("Task", task)
 	doc.check_permission("write")
 	doc.update({key: values[key] for key in EDITABLE if key in values})
-	if doc.exp_end_date:
-		extend_ancestors(doc.parent_task, doc.exp_end_date)
 	doc.save()
 	if assignees is not None:
 		_set_assignees(task, assignees)
@@ -243,7 +238,6 @@ def reschedule(
 		return _shift_subtree(doc, shift_days)
 	if not exp_start_date or not exp_end_date:
 		frappe.throw(_("Start and end dates are required"))
-	extend_ancestors(doc.parent_task, exp_end_date)
 	doc.exp_start_date = exp_start_date
 	doc.exp_end_date = exp_end_date
 	doc.save()
@@ -316,9 +310,6 @@ def _shift_subtree(doc, days):
 		fields=["name", "lft", "exp_start_date", "exp_end_date"],
 		order_by="lft desc" if days < 0 else "lft asc",
 	)
-	ends = [n.exp_end_date for n in nodes if n.exp_end_date]
-	if days > 0 and ends:
-		extend_ancestors(doc.parent_task, add_days(max(ends), days))
 	moved = 0
 	for node in nodes:
 		if not node.exp_start_date and not node.exp_end_date:
@@ -329,9 +320,6 @@ def _shift_subtree(doc, days):
 			task.exp_start_date = add_days(task.exp_start_date, days)
 		if task.exp_end_date:
 			task.exp_end_date = add_days(task.exp_end_date, days)
-		if task.get("custom_deadline"):
-			task.custom_deadline = add_days(task.custom_deadline, days)
-		task.flags.keep_deadline = True
 		task.flags.ignore_recursion_check = True
 		task.save()
 		moved += 1

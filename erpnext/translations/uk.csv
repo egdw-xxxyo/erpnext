@@ -19948,9 +19948,10 @@ Measurement pending,Не заміряно
 "Needs measurement, km","Потребують заміру, км"
 Resume,Відновити,Task pause
 "Expected end date {0} has passed {1} d ago, but the task is still {2}. Complete it or move its end date.","Очікувана дата завершення {0} минула {1} дн. тому, а задача досі має статус «{2}». Завершіть її або перенесіть дату завершення."
-Past the deadline,Пізніше дедлайну
-"Deadline is {0}, but the task or its subtasks are planned until {1}: {2} d later. Shown in yellow on the timeline.","Дедлайн {0}, але задачу чи її підзадачі заплановано до {1}: на {2} дн. пізніше. На шкалі позначено жовтим."
 "Since {0}: {1}. {2}","З {0}: {1}. {2}"
 The task is paused,Задачу поставлено на паузу
 Open task,Відкрити задачу
 No warnings,Попереджень немає
+"Takes {0} d longer than estimated (estimate ends {1})","Триває на {0} дн. довше за оцінку (оцінка до {1})"
+Longer than estimated,Довше за оцінку
+"The estimate ends on {0}, but the subtasks or the actual work run until {1}: {2} d longer. The extra time is yellow on the timeline.","Оцінка закінчується {0}, але підзадачі чи фактична робота тривають до {1}: на {2} дн. довше. Додатковий час позначено жовтим на шкалі."
