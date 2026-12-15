@@ -557,7 +557,6 @@ class ProjectBoard {
 				<span class="pb-group-label" data-act="info" style="left:${left}px">${pb_esc(t.subject)}</span>
 				<div class="pb-bar pb-bar-group pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
 					style="left:${left}px;width:${width}px" title="${pb_esc(title)}">
-					<span class="pb-bar-fill" style="width:${pct}%"></span>
 				</div>
 				${overrun}
 				<span class="pb-group-pct" style="left:${left + width + 6}px">${Math.round(pct)}%</span>`;

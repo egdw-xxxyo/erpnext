@@ -518,10 +518,6 @@ body.pb-panning * {
 	user-select: none;
 }
 
-.pb-bar-group .pb-bar-fill {
-	background: var(--gray-800, #333);
-}
-
 .pb-bar-group .pb-bar-label {
 	display: none;
 }
