@@ -952,6 +952,7 @@ class ProjectBoard {
 				this.select(name, true);
 			} else {
 				this.select(name, false);
+				this.scroll_to_task(name);
 			}
 		});
 		this.$grid.on("mouseenter", ".pb-row[data-name]", (e) => {
@@ -1555,6 +1556,18 @@ class ProjectBoard {
 				this.open(name);
 			} else frappe.set_route("Form", "Task", name);
 		});
+	}
+
+	scroll_to_task(name) {
+		const t = this.nodes[name];
+		if (!t || t.span_s === null) return;
+		const view = this.$scroll.width() - this.LEFT;
+		const from = this.x(t.span_s);
+		const to = this.x(t.span_e + PB_DAY);
+		const left = this.$scroll.scrollLeft();
+		if (from >= left + 40 && to <= left + view - 40) return;
+		const target = to - from < view - 80 ? from - (view - (to - from)) / 2 : from - 40;
+		this.$scroll.stop().animate({ scrollLeft: Math.max(target, 0) }, 250);
 	}
 
 	toggle_open(name) {
