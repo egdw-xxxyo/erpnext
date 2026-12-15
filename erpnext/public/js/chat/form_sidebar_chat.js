@@ -326,4 +326,8 @@ class FormSidebarChat {
 	$(document).on("form-refresh", (e, frm) => {
 		if (frm) setup(frm);
 	});
+
+	// The Project Board embeds the same chat for the task it shows: `frm` is { doctype, docname }.
+	FS.FormSidebarChat = FormSidebarChat;
+	FS.inject_styles = inject_styles;
 })();

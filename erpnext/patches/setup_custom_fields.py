@@ -133,6 +133,7 @@ def execute():
 	open_colleague_employee_links()
 	make_user_images_public()
 	remove_retired_pages()
+	create_project_board_fields()
 	frappe.db.commit()
 	print(
 		"Setup complete: PR workflow, custom fields on Item, PR Item, Quality Inspection, Work Order, Sales Order attachments"
@@ -5980,3 +5981,93 @@ def create_production_tabs():
 			)
 		]
 	)
+
+
+def create_project_board_fields():
+	"""Definition of Done and pause log on Task, task link on Stock Entry (Project Board)."""
+	fields = [
+		{
+			"dt": "Task",
+			"fieldname": "custom_dod_section",
+			"fieldtype": "Section Break",
+			"label": "Definition of Done",
+			"insert_after": "depends_on_tasks",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_dod",
+			"fieldtype": "Table",
+			"options": "Task DoD Item",
+			"label": "Definition of Done",
+			"insert_after": "custom_dod_section",
+			"description": "The task is completed when every item is done. A Task item creates a subtask.",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_dod_done",
+			"fieldtype": "Int",
+			"label": "DoD Items Done",
+			"read_only": 1,
+			"no_copy": 1,
+			"insert_after": "custom_dod",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_dod_total",
+			"fieldtype": "Int",
+			"label": "DoD Items",
+			"read_only": 1,
+			"no_copy": 1,
+			"insert_after": "custom_dod_done",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_pause_section",
+			"fieldtype": "Section Break",
+			"label": "Pauses",
+			"collapsible": 1,
+			"insert_after": "custom_dod_total",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_is_paused",
+			"fieldtype": "Check",
+			"label": "Paused",
+			"read_only": 1,
+			"no_copy": 1,
+			"in_standard_filter": 1,
+			"insert_after": "custom_pause_section",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_pauses",
+			"fieldtype": "Table",
+			"options": "Task Pause",
+			"label": "Pause Log",
+			"read_only": 1,
+			"no_copy": 1,
+			"insert_after": "custom_is_paused",
+		},
+		{
+			"dt": "Stock Entry",
+			"fieldname": "custom_task",
+			"fieldtype": "Link",
+			"options": "Task",
+			"label": "Task",
+			"in_standard_filter": 1,
+			"insert_after": "project",
+		},
+	]
+	_create_custom_fields(fields)
+
+	for reason in (
+		"Очікуємо комплектуючі",
+		"Очікуємо рішення",
+		"Очікуємо оплату",
+		"Немає ресурсу",
+		"Інше",
+	):
+		if not frappe.db.exists("Task Pause Reason", reason):
+			frappe.get_doc({"doctype": "Task Pause Reason", "reason_name": reason, "is_active": 1}).insert(
+				ignore_permissions=True
+			)

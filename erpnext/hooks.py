@@ -102,6 +102,8 @@ doctype_js = {
 	"Address": "public/js/address.js",
 	"Work Order": "public/js/custom/work_order_progress.js",
 	"Job Card": "public/js/custom/job_card.js",
+	"Project": "public/js/custom/project_board_link.js",
+	"Task": "public/js/custom/project_board_link.js",
 	"BOM": [
 		"public/js/custom/bom_capacity.js",
 		"public/js/custom/bom_firmware.js",
@@ -1010,8 +1012,18 @@ doc_events = {
 		"on_trash": "erpnext.buying.procurement_automation.sync_current_assignees",
 	},
 	"Task": {
-		"on_update": "erpnext.projects.task_payments.sync_task_hierarchy_summary",
-		"after_delete": "erpnext.projects.task_payments.sync_task_hierarchy_summary",
+		# Definition of Done drives completion; pauses close when the task is finished
+		"validate": "erpnext.projects.board.dod.validate_task",
+		"on_update": [
+			"erpnext.projects.task_payments.sync_task_hierarchy_summary",
+			"erpnext.projects.board.dod.on_task_update",
+			"erpnext.projects.page.project_board.project_board.publish_update",
+		],
+		"on_trash": "erpnext.projects.board.dod.on_task_trash",
+		"after_delete": [
+			"erpnext.projects.task_payments.sync_task_hierarchy_summary",
+			"erpnext.projects.page.project_board.project_board.publish_update",
+		],
 	},
 	"Purchase Receipt": {
 		"on_trash": "erpnext.stock.doctype.package.package.unlink_packages_from_purchase_receipt",

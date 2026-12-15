@@ -1,0 +1,1646 @@
+frappe.pages["project-board"].on_page_load = function (wrapper) {
+	const page = frappe.ui.make_app_page({
+		parent: wrapper,
+		title: __("Project Board"),
+		single_column: true,
+	});
+	wrapper.project_board = new ProjectBoard(page);
+};
+
+frappe.pages["project-board"].on_page_show = function (wrapper) {
+	wrapper.project_board?.show();
+};
+
+const PB_API = "erpnext.projects.page.project_board.project_board";
+const PB_DAY = 864e5;
+const PB_ROW = 34;
+const PB_SCALES = { "2W": 40, "3M": 14, "1Y": 3 };
+const PB_STATUSES = ["New", "In Progress", "Awaiting Info", "Blocked", "In Review", "Completed", "Cancelled"];
+const PB_CLOSED = ["Completed", "Cancelled"];
+
+const pb_esc = (v) => frappe.utils.escape_html(v === null || v === undefined ? "" : String(v));
+const pb_utc = (s) => Date.parse(String(s).slice(0, 10) + "T00:00:00Z");
+const pb_iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+const pb_wall = (s) => Date.parse(String(s).replace(" ", "T").slice(0, 19) + "Z");
+const pb_now_wall = () => Date.now() - new Date().getTimezoneOffset() * 60000;
+const pb_days = (hours) => __("{0} d", [flt((hours || 0) / 24, 1)]);
+const pb_slug = (s) =>
+	String(s || "")
+		.toLowerCase()
+		.replace(/\s+/g, "-");
+
+class ProjectBoard {
+	constructor(page) {
+		this.page = page;
+		this.project = undefined;
+		this.data = null;
+		this.req = 0;
+		this.collapsed = new Set();
+		this.scale = this.stored("pb-scale") || "3M";
+		this.modes = { spend: false, time: false, branch: false };
+		this.filters = { q: "", status: "", assignee: "", hide_done: 0 };
+		this.sel = { a: null, b: null };
+		this.range = null;
+		this.current = null;
+		this.drawer_tab = "details";
+		this.make();
+	}
+
+	// --- setup ---------------------------------------------------------------------
+
+	make() {
+		const page = this.page;
+		this.f_project = page.add_field({
+			fieldname: "project",
+			label: __("Project"),
+			fieldtype: "Link",
+			options: "Project",
+			change: () => {
+				const value = this.f_project.get_value();
+				if (value && value !== this.project) frappe.set_route("project-board", value);
+			},
+		});
+		this.f_search = page.add_field({ fieldname: "q", label: __("Search"), fieldtype: "Data" });
+		this.f_search.$input.on(
+			"input",
+			frappe.utils.debounce(() => {
+				this.filters.q = (this.f_search.get_value() || "").trim().toLowerCase();
+				this.render();
+			}, 250)
+		);
+		this.f_status = page.add_field({
+			fieldname: "status",
+			label: __("Status"),
+			fieldtype: "Select",
+			options: [
+				{ value: "", label: __("All") },
+				{ value: "open", label: __("Open") },
+				{ value: "overdue", label: __("Overdue") },
+				{ value: "paused", label: __("Paused") },
+				{ value: "completed", label: __("Completed") },
+			],
+			change: () => {
+				this.filters.status = this.f_status.get_value();
+				this.render();
+			},
+		});
+		this.f_assignee = page.add_field({
+			fieldname: "assignee",
+			label: __("Assigned To"),
+			fieldtype: "Link",
+			options: "User",
+			change: () => {
+				this.filters.assignee = this.f_assignee.get_value();
+				this.render();
+			},
+		});
+		this.f_hide_done = page.add_field({
+			fieldname: "hide_done",
+			label: __("Hide done"),
+			fieldtype: "Check",
+			change: () => {
+				this.filters.hide_done = this.f_hide_done.get_value();
+				this.render();
+			},
+		});
+
+		page.set_primary_action(__("New Task"), () => this.task_dialog({}), "add");
+		page.add_inner_button(__("Bottlenecks"), () => this.bottlenecks());
+		page.add_inner_button(__("Refresh"), () => this.load());
+		page.add_menu_item(
+			__("Open Project"),
+			() => this.project && frappe.set_route("Form", "Project", this.project)
+		);
+
+		page.main.html(`
+			<div class="pb">
+				<div class="pb-summary"></div>
+				<div class="pb-alerts"></div>
+				<div class="pb-toolbar">
+					<div class="btn-group pb-zoom">
+						${["2W", "3M", "1Y", "Fit"]
+							.map(
+								(s) =>
+									`<button class="btn btn-xs btn-default" data-scale="${s}">${__(
+										s
+									)}</button>`
+							)
+							.join("")}
+					</div>
+					<button class="btn btn-xs btn-default pb-go-today"><i class="fa fa-crosshairs"></i> ${__("Today")}</button>
+					<label class="pb-toggle"><input type="checkbox" data-mode="spend"> ${__("Spend")}</label>
+					<label class="pb-toggle pb-branch-toggle"><input type="checkbox" data-mode="branch"> ${__(
+						"Include subtasks"
+					)}</label>
+					<label class="pb-toggle"><input type="checkbox" data-mode="time"> ${__("Work / pause time")}</label>
+					<span class="pb-hint">${__("Click a task to select it, Shift+click a second one to total the range")}</span>
+				</div>
+				<div class="pb-scroll"><div class="pb-grid"></div></div>
+				<div class="pb-foot"></div>
+			</div>
+		`);
+		this.$root = page.main.find(".pb");
+		this.$scroll = this.$root.find(".pb-scroll");
+		this.$grid = this.$root.find(".pb-grid");
+		this.$drawer = $(`<div class="pb-drawer"></div>`).appendTo(page.main);
+
+		this.$root.on("click", "[data-scale]", (e) => {
+			this.scale = $(e.currentTarget).attr("data-scale");
+			this.store("pb-scale", this.scale);
+			this.render();
+			this.scroll_today();
+		});
+		this.$root.on("click", ".pb-go-today", () => this.scroll_today());
+		this.$root.on("change", "[data-mode]", (e) => {
+			this.modes[$(e.currentTarget).attr("data-mode")] = e.currentTarget.checked;
+			this.render();
+		});
+		this.$root.on("click", ".pb-sum[data-key]", (e) => {
+			const set = this.sum_sets[$(e.currentTarget).attr("data-key")];
+			if (set) this.ledger_dialog(set.names, set.title);
+		});
+		this.bind_grid();
+
+		frappe.realtime.on("project_board_update", (d) => {
+			if (d && d.project === this.project) this.reload_soon();
+		});
+		this.reload_soon = frappe.utils.debounce(() => this.load(), 800);
+		setInterval(() => {
+			if (
+				document.visibilityState === "visible" &&
+				frappe.get_route()[0] === "project-board" &&
+				!this.dragging
+			)
+				this.load();
+		}, 60000);
+	}
+
+	show() {
+		const route = frappe.get_route();
+		const project = route[1] ? decodeURIComponent(route[1]) : null;
+		const task = frappe.utils.get_query_params().task;
+		if (project !== this.project) {
+			this.project = project;
+			this.sel = { a: null, b: null };
+			this.range = null;
+			this.close_drawer();
+			this.collapsed = new Set(JSON.parse(this.stored(`pb-collapsed:${project}`) || "[]"));
+			this.f_project.set_value(project || "");
+			this.load(true).then(() => task && this.open(task));
+		} else if (task) {
+			this.open(task);
+		}
+	}
+
+	stored(key) {
+		try {
+			return localStorage.getItem(key);
+		} catch (e) {
+			return null;
+		}
+	}
+
+	store(key, value) {
+		try {
+			localStorage.setItem(key, value);
+		} catch (e) {
+			// storage unavailable: the setting is simply not remembered
+		}
+	}
+
+	// --- data ----------------------------------------------------------------------
+
+	async load(first) {
+		if (!this.project) {
+			this.data = null;
+			this.$grid.html(`<div class="pb-empty">${__("Pick a project")}</div>`);
+			this.$root.find(".pb-summary, .pb-alerts, .pb-foot").empty();
+			return;
+		}
+		const token = ++this.req;
+		const data = await frappe.xcall(`${PB_API}.get_board`, { project: this.project });
+		if (token !== this.req) return;
+		this.data = data;
+		this.page.set_title(data.project.project_name || data.project.name);
+		this.index();
+		this.render();
+		if (first) this.scroll_today();
+		if (this.current && this.nodes[this.current]) this.refresh_drawer();
+	}
+
+	index() {
+		const d = this.data;
+		this.today = pb_utc(frappe.datetime.get_today());
+		this.nodes = {};
+		this.kids = {};
+		this.roots = [];
+		this.pauses_by = {};
+		d.tasks.forEach((t) => (this.nodes[t.name] = t));
+		d.tasks.forEach((t) => {
+			if (t.parent_task && this.nodes[t.parent_task]) (this.kids[t.parent_task] ||= []).push(t.name);
+			else this.roots.push(t.name);
+		});
+		d.pauses.forEach((p) => (this.pauses_by[p.parent] ||= []).push(p));
+		this.holidays = {};
+		d.holidays.forEach((h) => (this.holidays[h.date] = h));
+
+		let lo = this.today;
+		let hi = this.today;
+		const walk = (name, depth) => {
+			const t = this.nodes[name];
+			t.depth = depth;
+			let s = t.exp_start_date ? pb_utc(t.exp_start_date) : null;
+			let e = t.exp_end_date ? pb_utc(t.exp_end_date) : s;
+			if (s === null && e !== null) s = e;
+			t.branch_spent = flt(t.spent);
+			(this.kids[name] || []).forEach((kid) => {
+				walk(kid, depth + 1);
+				const c = this.nodes[kid];
+				t.branch_spent += c.branch_spent;
+				if (c.span_s === null) return;
+				s = s === null ? c.span_s : Math.min(s, c.span_s);
+				e = e === null ? c.span_e : Math.max(e, c.span_e);
+			});
+			t.span_s = s;
+			t.span_e = e;
+			if (s !== null) lo = Math.min(lo, s);
+			if (e !== null) hi = Math.max(hi, e);
+		};
+		this.roots.forEach((r) => walk(r, 0));
+		this.origin = lo - 7 * PB_DAY;
+		this.days = Math.round((hi - this.origin) / PB_DAY) + 45;
+	}
+
+	is_done(t) {
+		return PB_CLOSED.includes(t.status);
+	}
+
+	is_overdue(t) {
+		return !this.is_done(t) && t.exp_end_date && pb_utc(t.exp_end_date) < this.today;
+	}
+
+	is_past_done(t) {
+		return this.is_done(t) && (t.span_e === null || t.span_e < this.today);
+	}
+
+	subtree(name) {
+		const out = [];
+		const walk = (n) => {
+			out.push(n);
+			(this.kids[n] || []).forEach(walk);
+		};
+		walk(name);
+		return out;
+	}
+
+	matches(t) {
+		const f = this.filters;
+		if (f.q && !`${t.subject} ${t.name}`.toLowerCase().includes(f.q)) return false;
+		if (f.status === "open" && this.is_done(t)) return false;
+		if (f.status === "overdue" && !this.is_overdue(t)) return false;
+		if (f.status === "paused" && !t.custom_is_paused) return false;
+		if (f.status === "completed" && t.status !== "Completed") return false;
+		if (f.assignee && !(t.assignees || []).includes(f.assignee)) return false;
+		if (f.hide_done && this.is_done(t)) return false;
+		return true;
+	}
+
+	visible_rows() {
+		const f = this.filters;
+		const filtering = f.q || f.status || f.assignee || f.hide_done;
+		const keep = {};
+		const mark = (name) => {
+			let k = !filtering || this.matches(this.nodes[name]);
+			(this.kids[name] || []).forEach((kid) => {
+				if (mark(kid)) k = true;
+			});
+			keep[name] = k;
+			return k;
+		};
+		this.roots.forEach(mark);
+		const rows = [];
+		const walk = (name) => {
+			if (!keep[name]) return;
+			rows.push(this.nodes[name]);
+			if (this.collapsed.has(name) && !f.q) return;
+			(this.kids[name] || []).forEach(walk);
+		};
+		this.roots.forEach(walk);
+		return rows;
+	}
+
+	// --- rendering -----------------------------------------------------------------
+
+	left_width() {
+		return 440 + (this.modes.spend ? 120 : 0) + (this.modes.time ? 130 : 0);
+	}
+
+	x(ms) {
+		return ((ms - this.origin) / PB_DAY) * this.ppd;
+	}
+
+	render() {
+		if (!this.data) return;
+		this.$root.find(".pb-branch-toggle").toggle(this.modes.spend);
+		this.$root
+			.find("[data-scale]")
+			.removeClass("btn-primary")
+			.filter(`[data-scale="${this.scale}"]`)
+			.addClass("btn-primary");
+		const LEFT = (this.LEFT = this.left_width());
+		const view_w = Math.max(this.$scroll.width() - LEFT - 20, 200);
+		this.ppd = this.scale === "Fit" ? Math.max(view_w / this.days, 0.5) : PB_SCALES[this.scale];
+		const W = Math.ceil(this.days * this.ppd);
+		const rows = (this.visible = this.visible_rows());
+		this.row_index = {};
+		rows.forEach((t, i) => (this.row_index[t.name] = i));
+
+		this.$grid.css({ width: LEFT + W, "--pb-left": `${LEFT}px` }).html(`
+			${this.header_html(LEFT, W)}
+			<div class="pb-body" style="height:${Math.max(rows.length, 1) * PB_ROW}px">
+				<div class="pb-ov" style="left:${LEFT}px;width:${W}px">${this.overlay_html(rows.length)}</div>
+				${rows.map((t) => this.row_html(t, W)).join("")}
+				${rows.length ? "" : `<div class="pb-empty">${__("No tasks yet")}</div>`}
+			</div>
+		`);
+		this.render_selection();
+		this.render_summary();
+		this.render_footer();
+	}
+
+	header_html(LEFT, W) {
+		let months = "";
+		let days = "";
+		for (let i = 0; i < this.days; i++) {
+			const ms = this.origin + i * PB_DAY;
+			const d = new Date(ms);
+			const x = i * this.ppd;
+			if (i === 0 || d.getUTCDate() === 1) {
+				months += `<span class="pb-month" style="left:${x}px">${pb_esc(
+					moment.utc(ms).format("MMM YYYY")
+				)}</span>`;
+			}
+			const label =
+				this.ppd >= 16
+					? d.getUTCDate()
+					: this.ppd >= 5 && d.getUTCDay() === 1
+					? d.getUTCDate()
+					: null;
+			if (label !== null) {
+				const cls =
+					ms === this.today ? " pb-day-today" : this.holidays[pb_iso(ms)] ? " pb-day-off" : "";
+				days += `<span class="pb-day${cls}" style="left:${x}px;width:${Math.max(
+					this.ppd,
+					18
+				)}px">${label}</span>`;
+			}
+		}
+		const extra =
+			(this.modes.spend
+				? `<span class="pb-col">${
+						this.modes.branch ? __("Spent incl. subtasks") : __("Spent")
+				  }</span>`
+				: "") +
+			(this.modes.time ? `<span class="pb-col pb-col-time">${__("Work / pause")}</span>` : "");
+		return `
+			<div class="pb-row pb-hdr">
+				<div class="pb-tree pb-hdr-tree" style="width:${LEFT}px">
+					<span class="pb-hdr-title">${__("Task")}</span>
+					<button class="btn btn-xs btn-link" data-act="expand-all" title="${__("Expand all")}">
+						<i class="fa fa-plus-square-o"></i></button>
+					<button class="btn btn-xs btn-link" data-act="collapse-all" title="${__("Collapse all")}">
+						<i class="fa fa-minus-square-o"></i></button>
+					<span class="pb-cols">${extra}</span>
+				</div>
+				<div class="pb-time pb-hdr-time" style="width:${W}px">
+					<div class="pb-months">${months}</div>
+					<div class="pb-days">${days}</div>
+				</div>
+			</div>`;
+	}
+
+	overlay_html() {
+		let html = "";
+		const lo = pb_iso(this.origin);
+		Object.values(this.holidays).forEach((h) => {
+			if (h.date < lo) return;
+			const x = this.x(pb_utc(h.date));
+			html += `<div class="pb-hol${h.weekly_off ? " pb-hol-weekly" : ""}${h.half ? " pb-hol-half" : ""}"
+				style="left:${x}px;width:${this.ppd}px" title="${pb_esc(h.description || __("Holiday"))}"></div>`;
+		});
+		const now = new Date();
+		const frac = (now.getHours() * 60 + now.getMinutes()) / 1440;
+		html += `<div class="pb-now" style="left:${this.x(this.today) + frac * this.ppd}px"
+			title="${__("Now")}"></div>`;
+		html += `<svg class="pb-deps"></svg>`;
+		return html;
+	}
+
+	row_html(t, W) {
+		const kids = this.kids[t.name] || [];
+		const collapsed = this.collapsed.has(t.name);
+		const cls = [
+			"pb-row",
+			this.is_past_done(t) ? "pb-past-done" : "",
+			this.is_overdue(t) ? "pb-overdue" : "",
+			t.custom_is_paused ? "pb-is-paused" : "",
+		].join(" ");
+		const caret = kids.length
+			? `<span class="pb-caret" data-act="toggle" title="${
+					collapsed ? __("Show subtasks") : __("Hide subtasks")
+			  }">
+				<i class="fa fa-caret-${collapsed ? "right" : "down"}"></i></span>`
+			: `<span class="pb-caret"></span>`;
+		const users = this.data.users;
+		const people = (t.assignees || [])
+			.slice(0, 3)
+			.map((u) =>
+				erpnext.entity.avatar_html(
+					{ name: users[u]?.full_name || u, key: u, image: users[u]?.user_image },
+					20
+				)
+			)
+			.join("");
+		const badges = [];
+		if (t.custom_dod_total) {
+			const ok = t.custom_dod_done === t.custom_dod_total;
+			badges.push(`<span class="pb-badge${ok ? " pb-badge-ok" : ""}" title="${__(
+				"Definition of Done"
+			)}">
+				<i class="fa fa-check-square-o"></i> ${t.custom_dod_done}/${t.custom_dod_total}</span>`);
+		}
+		if (t.chat.unread) {
+			badges.push(`<span class="pb-badge pb-unread" data-act="chat" title="${__("Unread messages")}">
+				<i class="fa fa-comment"></i> ${t.chat.unread > 99 ? "99+" : t.chat.unread}</span>`);
+		} else if (t.chat.total) {
+			badges.push(`<span class="pb-badge pb-chat" data-act="chat" title="${__("Chat")}">
+				<i class="fa fa-comment-o"></i> ${t.chat.total}</span>`);
+		}
+		if (t.custom_is_paused)
+			badges.push(`<i class="fa fa-pause-circle pb-ic-paused" title="${__("Paused")}"></i>`);
+		if (this.is_overdue(t)) {
+			badges.push(`<i class="fa fa-exclamation-triangle pb-ic-overdue"
+				title="${__("Overdue: deadline {0}", [frappe.datetime.str_to_user(t.exp_end_date)])}"></i>`);
+		}
+		const cur = this.data.currency;
+		let cols = "";
+		if (this.modes.spend) {
+			const v = this.modes.branch ? t.branch_spent : t.spent;
+			cols += `<span class="pb-col">${v ? format_currency(v, cur, 0) : "—"}</span>`;
+		}
+		if (this.modes.time) {
+			const total = t.work_hours + t.pause_hours;
+			const share = total ? t.pause_hours / total : 0;
+			cols += `<span class="pb-col pb-col-time" title="${__("Pause share {0}%", [
+				Math.round(share * 100),
+			])}">
+				${pb_days(t.work_hours)} / <b style="color:${this.share_color(share)}">${pb_days(t.pause_hours)}</b></span>`;
+		}
+		const add = this.data.can_create
+			? `<button class="btn btn-xs pb-add" data-act="add" title="${__(
+					"Add subtask"
+			  )}"><i class="fa fa-plus"></i></button>`
+			: "";
+		return `
+			<div class="${cls}" data-name="${pb_esc(t.name)}">
+				<div class="pb-tree" style="width:${this.LEFT}px">
+					<span class="pb-indent" style="width:${t.depth * 16}px"></span>
+					${caret}
+					<span class="pb-dot pb-st-${pb_slug(t.status)}" title="${pb_esc(__(t.status))}"></span>
+					<span class="pb-subj" title="${pb_esc(t.subject)}">${pb_esc(t.subject)}</span>
+					<span class="pb-badges">${badges.join("")}</span>
+					<span class="pb-people">${people}</span>
+					${add}
+					<span class="pb-cols">${cols}</span>
+				</div>
+				<div class="pb-time" style="width:${W}px">${this.bar_html(t, kids.length > 0)}${this.pauses_html(t)}</div>
+			</div>`;
+	}
+
+	bar_html(t, group) {
+		if (t.span_s === null) return "";
+		const left = this.x(t.span_s);
+		const width = Math.max(((t.span_e - t.span_s) / PB_DAY + 1) * this.ppd, 3);
+		const pct = t.custom_dod_total
+			? (t.custom_dod_done / t.custom_dod_total) * 100
+			: t.status === "Completed"
+			? 100
+			: flt(t.progress);
+		const dates = `${frappe.datetime.str_to_user(pb_iso(t.span_s))} → ${frappe.datetime.str_to_user(
+			pb_iso(t.span_e)
+		)}`;
+		return `
+			<div class="pb-bar${group ? " pb-bar-group" : ""} pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
+				style="left:${left}px;width:${width}px" title="${pb_esc(t.subject)}\n${dates}">
+				<span class="pb-bar-fill" style="width:${pct}%"></span>
+				${width > 70 ? `<span class="pb-bar-label">${pb_esc(t.subject)}</span>` : ""}
+				${group ? "" : `<i class="pb-h pb-h-l"></i><i class="pb-h pb-h-r"></i>`}
+			</div>
+			${
+				width > 70
+					? ""
+					: `<span class="pb-bar-out" style="left:${left + width + 6}px">${pb_esc(
+							t.subject
+					  )}</span>`
+			}`;
+	}
+
+	pauses_html(t) {
+		const now = pb_now_wall();
+		return (this.pauses_by[t.name] || [])
+			.map((p) => {
+				const s = pb_wall(p.paused_on);
+				const e = p.resumed_on ? pb_wall(p.resumed_on) : now;
+				const title = [p.reason_type, p.comment, this.user_name(p.paused_by)]
+					.filter(Boolean)
+					.join(" — ");
+				return `<div class="pb-pause${p.resumed_on ? "" : " pb-pause-open"}"
+					style="left:${this.x(s)}px;width:${Math.max(((e - s) / PB_DAY) * this.ppd, 3)}px"
+					title="${pb_esc(__("Pause") + ": " + title)}"></div>`;
+			})
+			.join("");
+	}
+
+	share_color(share) {
+		if (share >= 0.5) return "var(--red-600, #d23f3f)";
+		if (share >= 0.25) return "var(--orange-600, #e86c13)";
+		return "var(--text-muted)";
+	}
+
+	user_name(user) {
+		return (this.data.users[user] && this.data.users[user].full_name) || user || "";
+	}
+
+	draw_deps() {
+		const $svg = this.$grid.find(".pb-deps");
+		if (!$svg.length) return;
+		let paths = "";
+		this.data.dependencies.forEach((d) => {
+			const a = this.nodes[d.source];
+			const b = this.nodes[d.target];
+			if (!a || !b || a.span_e === null || b.span_s === null) return;
+			if (this.row_index[a.name] === undefined || this.row_index[b.name] === undefined) return;
+			const x1 = this.x(a.span_e + PB_DAY);
+			const y1 = this.row_index[a.name] * PB_ROW + PB_ROW / 2;
+			const x2 = this.x(b.span_s);
+			const y2 = this.row_index[b.name] * PB_ROW + PB_ROW / 2;
+			const mid = x1 + 8;
+			paths += `<path d="M${x1},${y1} H${mid} V${y2} H${x2 - 2}" marker-end="url(#pb-arrow)"/>`;
+		});
+		$svg.attr({ width: this.days * this.ppd, height: this.visible.length * PB_ROW }).html(`
+			<defs><marker id="pb-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7"
+				orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker></defs>${paths}`);
+	}
+
+	render_selection() {
+		const $rows = this.$grid.find(".pb-row[data-name]");
+		$rows.removeClass("pb-sel-a pb-sel-b pb-in-range");
+		const mark = (name, cls) => name && $rows.filter(`[data-name="${CSS.escape(name)}"]`).addClass(cls);
+		(this.range || []).forEach((n) => mark(n, "pb-in-range"));
+		mark(this.sel.a, "pb-sel-a");
+		mark(this.sel.b, "pb-sel-b");
+		this.draw_deps();
+	}
+
+	render_summary() {
+		const d = this.data;
+		const all = d.tasks;
+		const cur = d.currency;
+		const spent = all.reduce((s, t) => s + flt(t.spent), 0);
+		const done = all.filter((t) => t.status === "Completed").length;
+		const overdue = all.filter((t) => this.is_overdue(t)).length;
+		const paused = all.filter((t) => t.custom_is_paused).length;
+		const time = d.project_time || { work_hours: 0, pause_hours: 0 };
+		const team = d.team.map((u) => ({ user: u, ...(d.users[u] || {}) }));
+		this.$root.find(".pb-summary").html(`
+			<div class="pb-stat"><span>${__("Spent")}</span><b>${format_currency(spent, cur, 0)}</b></div>
+			<div class="pb-stat"><span>${__("Days in work")}</span><b>${flt(time.work_hours / 24, 1)}</b></div>
+			<div class="pb-stat"><span>${__("Days on pause")}</span><b>${flt(time.pause_hours / 24, 1)}</b></div>
+			<div class="pb-stat"><span>${__("Done")}</span><b>${done} / ${all.length}</b></div>
+			<div class="pb-stat${overdue ? " pb-stat-bad" : ""}"><span>${__("Overdue")}</span><b>${overdue}</b></div>
+			<div class="pb-stat"><span>${__("Paused")}</span><b>${paused}</b></div>
+			<div class="pb-team"><span>${__("Working on the project")}</span>
+				${erpnext.entity.list(team, erpnext.entity.user, { size: 22 })}</div>
+		`);
+		const alerts = [];
+		if (!d.holiday_list) {
+			alerts.push(__("The company has no default holiday list: time counts calendar days."));
+		} else if (d.missing_holiday_years.length) {
+			alerts.push(
+				__("Holiday list {0} is not configured for {1}", [
+					d.holiday_list,
+					d.missing_holiday_years.join(", "),
+				])
+			);
+		}
+		this.$root
+			.find(".pb-alerts")
+			.html(
+				alerts
+					.map((a) => `<div class="pb-alert"><i class="fa fa-calendar"></i> ${pb_esc(a)}</div>`)
+					.join("")
+			);
+	}
+
+	render_footer() {
+		const cur = this.data.currency;
+		const money = (v) => format_currency(v, cur, 0);
+		const sum = (names) => names.reduce((s, n) => s + flt(this.nodes[n] && this.nodes[n].spent), 0);
+		const all = this.data.tasks.map((t) => t.name);
+		const visible = this.visible.map((t) => t.name);
+		this.sum_sets = {
+			visible: { names: visible, title: __("Visible tasks") },
+			project: { names: all, title: __("Project") },
+		};
+		const parts = [
+			`<span class="pb-sum" data-key="visible">${__("Visible")}: <b>${money(sum(visible))}</b></span>`,
+			`<span class="pb-sum" data-key="project">${__("Project")}: <b>${money(sum(all))}</b></span>`,
+		];
+		const a = this.sel.a && this.nodes[this.sel.a];
+		if (a) {
+			const names = this.subtree(a.name);
+			this.sum_sets.branch = { names, title: a.subject };
+			parts.push(`<span class="pb-sum" data-key="branch">${__("Branch {0}", [pb_esc(a.subject)])}:
+				<b>${money(sum(names))}</b> · ${__("work")} ${pb_days(a.work_hours)} · ${__("pause")}
+				${pb_days(a.pause_hours)}</span>`);
+			this.sum_sets.node = { names: [a.name], title: a.subject };
+			parts.push(
+				`<span class="pb-sum" data-key="node">${__("Task only")}: <b>${money(
+					flt(a.spent)
+				)}</b></span>`
+			);
+		}
+		if (this.range) {
+			const first = this.nodes[this.range[0]];
+			const last = this.nodes[this.range[this.range.length - 1]];
+			const title = `${first.subject} → ${last.subject}`;
+			this.sum_sets.range = { names: this.range, title };
+			parts.push(`<span class="pb-sum pb-sum-range" data-key="range">${__("Range {0}", [
+				pb_esc(title),
+			])}:
+				<b>${money(sum(this.range))}</b> · ${__("{0} tasks", [this.range.length])}</span>`);
+		}
+		this.$root.find(".pb-foot").html(parts.join(""));
+	}
+
+	scroll_today() {
+		if (!this.data) return;
+		const view = this.$scroll.width() - this.LEFT;
+		this.$scroll.scrollLeft(Math.max(this.x(this.today) - view / 3, 0));
+	}
+
+	// --- interaction ----------------------------------------------------------------
+
+	bind_grid() {
+		this.$grid.on("click", "[data-act]", (e) => {
+			e.stopPropagation();
+			const act = $(e.currentTarget).attr("data-act");
+			const name = $(e.currentTarget).closest(".pb-row").attr("data-name");
+			if (act === "toggle") this.toggle(name);
+			else if (act === "add") this.task_dialog({ parent_task: name });
+			else if (act === "chat") this.open(name, "chat");
+			else if (act === "expand-all") this.set_all_collapsed(false);
+			else if (act === "collapse-all") this.set_all_collapsed(true);
+		});
+		this.$grid.on("click", ".pb-row[data-name] .pb-tree", (e) => {
+			if ($(e.target).closest("a[href]").length) return;
+			const name = $(e.currentTarget).closest(".pb-row").attr("data-name");
+			if (e.shiftKey) {
+				e.preventDefault();
+				this.select(name, true);
+			} else {
+				this.select(name, false);
+				this.open(name);
+			}
+		});
+		this.$grid.on("mousedown", ".pb-bar", (e) => this.start_drag(e, $(e.currentTarget)));
+		this.$grid.on("dblclick", ".pb-row[data-name] .pb-time", (e) => {
+			if ($(e.target).closest(".pb-bar").length) return;
+			const name = $(e.currentTarget).closest(".pb-row").attr("data-name");
+			const t = this.nodes[name];
+			if (t.span_s !== null || (this.kids[name] || []).length) return;
+			const offset = e.pageX - $(e.currentTarget).offset().left;
+			const day = pb_iso(this.origin + Math.floor(offset / this.ppd) * PB_DAY);
+			this.save_dates(name, day, day);
+		});
+	}
+
+	toggle(name) {
+		if (this.collapsed.has(name)) this.collapsed.delete(name);
+		else this.collapsed.add(name);
+		this.store(`pb-collapsed:${this.project}`, JSON.stringify([...this.collapsed]));
+		this.render();
+	}
+
+	set_all_collapsed(state) {
+		this.collapsed = new Set(state ? Object.keys(this.kids) : []);
+		this.store(`pb-collapsed:${this.project}`, JSON.stringify([...this.collapsed]));
+		this.render();
+	}
+
+	select(name, shift) {
+		if (shift && this.sel.a && this.sel.a !== name) {
+			this.sel.b = name;
+			this.range = this.path(this.sel.a, name);
+			if (!this.range) {
+				frappe.show_alert({
+					message: __(
+						"These tasks are not connected: pick a subtask of the first task or a task that depends on it"
+					),
+					indicator: "orange",
+				});
+			}
+		} else {
+			this.sel = { a: name, b: null };
+			this.range = null;
+		}
+		this.render_selection();
+		this.render_footer();
+	}
+
+	path(a, b) {
+		const up = (from, to) => {
+			const chain = [from];
+			let cur = this.nodes[from].parent_task;
+			while (cur && this.nodes[cur]) {
+				if (cur === to) return [to, ...chain.reverse()];
+				chain.push(cur);
+				cur = this.nodes[cur].parent_task;
+			}
+			return null;
+		};
+		const bfs = (from, to) => {
+			const next = {};
+			this.data.dependencies.forEach((d) => (next[d.source] ||= []).push(d.target));
+			const prev = { [from]: null };
+			const queue = [from];
+			while (queue.length) {
+				const n = queue.shift();
+				if (n === to) {
+					const out = [];
+					for (let c = to; c !== null; c = prev[c]) out.unshift(c);
+					return out;
+				}
+				(next[n] || []).forEach((m) => {
+					if (!(m in prev)) {
+						prev[m] = n;
+						queue.push(m);
+					}
+				});
+			}
+			return null;
+		};
+		return up(b, a) || up(a, b) || bfs(a, b) || bfs(b, a);
+	}
+
+	start_drag(e, $bar) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		const name = $bar.attr("data-name");
+		const t = this.nodes[name];
+		const group = (this.kids[name] || []).length > 0;
+		const offset = e.pageX - $bar.offset().left;
+		const width = $bar.outerWidth();
+		let mode = "move";
+		if (!group && offset < 7) mode = "start";
+		else if (!group && offset > width - 7) mode = "end";
+		const names = group ? this.subtree(name) : [name];
+		const $bars = this.$grid
+			.find(".pb-bar")
+			.filter((_, el) => names.includes(el.getAttribute("data-name")));
+		const orig = $bars.toArray().map((el) => ({ el, left: el.offsetLeft, width: el.offsetWidth }));
+		const x0 = e.pageX;
+		let dd = 0;
+		this.dragging = true;
+		$("body").addClass("pb-dragging");
+		const ppd = this.ppd;
+
+		const move = (ev) => {
+			dd = Math.round((ev.pageX - x0) / ppd);
+			orig.forEach((o) => {
+				if (mode === "move") o.el.style.left = `${o.left + dd * ppd}px`;
+				else if (mode === "start") {
+					const d = Math.min(dd, Math.round(o.width / ppd) - 1);
+					o.el.style.left = `${o.left + d * ppd}px`;
+					o.el.style.width = `${o.width - d * ppd}px`;
+				} else o.el.style.width = `${Math.max(o.width + dd * ppd, ppd)}px`;
+			});
+			$bar.attr("data-shift", dd ? (dd > 0 ? `+${dd}` : dd) : "");
+		};
+		const up = () => {
+			$(document).off("mousemove.pbdrag mouseup.pbdrag");
+			$("body").removeClass("pb-dragging");
+			this.dragging = false;
+			$bar.attr("data-shift", "");
+			if (!dd) {
+				this.select(name, false);
+				this.open(name);
+				return;
+			}
+			if (group) {
+				frappe
+					.xcall(`${PB_API}.reschedule`, { task: name, shift_days: dd })
+					.then(() =>
+						frappe.show_alert({ message: __("Moved with all subtasks"), indicator: "green" })
+					)
+					.finally(() => this.load());
+				return;
+			}
+			let s = t.span_s;
+			let en = t.span_e;
+			if (mode === "move") {
+				s += dd * PB_DAY;
+				en += dd * PB_DAY;
+			} else if (mode === "start") s = Math.min(s + dd * PB_DAY, en);
+			else en = Math.max(en + dd * PB_DAY, s);
+			this.save_dates(name, pb_iso(s), pb_iso(en));
+		};
+		$(document).on("mousemove.pbdrag", move).on("mouseup.pbdrag", up);
+	}
+
+	save_dates(name, start, end) {
+		if (this.holidays[start] || this.holidays[end]) {
+			frappe.show_alert({
+				message: __("The task starts or ends on a non-working day"),
+				indicator: "orange",
+			});
+		}
+		frappe
+			.xcall(`${PB_API}.reschedule`, { task: name, exp_start_date: start, exp_end_date: end })
+			.finally(() => this.load());
+	}
+
+	// --- dialogs -------------------------------------------------------------------
+
+	task_dialog(defaults) {
+		if (!this.project) return;
+		const parent = defaults.parent_task && this.nodes[defaults.parent_task];
+		const d = new frappe.ui.Dialog({
+			title: parent ? __("New subtask of {0}", [parent.subject]) : __("New Task"),
+			fields: [
+				{ fieldname: "subject", label: __("Subject"), fieldtype: "Data", reqd: 1 },
+				{
+					fieldname: "parent_task",
+					label: __("Parent Task"),
+					fieldtype: "Link",
+					options: "Task",
+					default: defaults.parent_task,
+					get_query: () => ({ filters: { project: this.project } }),
+				},
+				{ fieldtype: "Column Break" },
+				{
+					fieldname: "exp_start_date",
+					label: __("Expected Start Date"),
+					fieldtype: "Date",
+					default: frappe.datetime.get_today(),
+				},
+				{ fieldname: "exp_end_date", label: __("Expected End Date"), fieldtype: "Date" },
+				{ fieldtype: "Section Break" },
+				{
+					fieldname: "assignees",
+					label: __("Assigned To"),
+					fieldtype: "MultiSelectPills",
+					get_data: (txt) =>
+						frappe.db.get_link_options("User", txt, { enabled: 1, user_type: "System User" }),
+				},
+				{ fieldname: "description", label: __("Description"), fieldtype: "Small Text" },
+			],
+			primary_action_label: __("Create"),
+			primary_action: async (values) => {
+				d.disable_primary_action();
+				try {
+					const name = await frappe.xcall(`${PB_API}.create_task`, {
+						project: this.project,
+						subject: values.subject,
+						parent_task: values.parent_task,
+						exp_start_date: values.exp_start_date,
+						exp_end_date: values.exp_end_date || values.exp_start_date,
+						assignees: values.assignees || [],
+						description: values.description,
+					});
+					d.hide();
+					if (values.parent_task) {
+						this.collapsed.delete(values.parent_task);
+						this.store(`pb-collapsed:${this.project}`, JSON.stringify([...this.collapsed]));
+					}
+					await this.load();
+					this.select(name, false);
+					this.open(name);
+				} finally {
+					d.enable_primary_action();
+				}
+			},
+		});
+		d.show();
+	}
+
+	pause_dialog(name) {
+		const t = this.nodes[name];
+		const open_kids = this.subtree(name).filter(
+			(n) => n !== name && !this.is_done(this.nodes[n]) && !this.nodes[n].custom_is_paused
+		).length;
+		const d = new frappe.ui.Dialog({
+			title: __("Pause: {0}", [t.subject]),
+			fields: [
+				{
+					fieldname: "reason_type",
+					label: __("Reason"),
+					fieldtype: "Link",
+					options: "Task Pause Reason",
+					get_query: () => ({ filters: { is_active: 1 } }),
+				},
+				{
+					fieldname: "comment",
+					label: __("Comment"),
+					fieldtype: "Small Text",
+					reqd: 1,
+					description: __("Why is the task paused? Posted to the task chat."),
+				},
+				...(open_kids
+					? [
+							{
+								fieldtype: "HTML",
+								options: `<div class="text-muted small">${__(
+									"{0} subtasks will be paused too",
+									[open_kids]
+								)}</div>`,
+							},
+					  ]
+					: []),
+			],
+			primary_action_label: __("Pause"),
+			primary_action: async (values) => {
+				await frappe.xcall(`${PB_API}.pause_task`, {
+					task: name,
+					reason_type: values.reason_type,
+					comment: values.comment,
+				});
+				d.hide();
+				this.load();
+			},
+		});
+		d.show();
+	}
+
+	async resume(name) {
+		await frappe.xcall(`${PB_API}.resume_task`, { task: name });
+		frappe.show_alert({ message: __("Task resumed"), indicator: "green" });
+		this.load();
+	}
+
+	async ledger_dialog(names, title) {
+		const d = new frappe.ui.Dialog({
+			title: __("Spending: {0}", [title]),
+			size: "extra-large",
+			fields: [{ fieldname: "table", fieldtype: "HTML" }],
+		});
+		d.show();
+		const $wrap = d.fields_dict.table.$wrapper.html(`<div class="text-muted">${__("Loading")}...</div>`);
+		const rows = await frappe.xcall(`${PB_API}.get_ledger`, { tasks: names });
+		this.ledger_table($wrap, rows, names.length > 1);
+	}
+
+	ledger_table($wrap, rows, with_task) {
+		const cur = this.data.currency;
+		const total = rows.reduce((s, r) => s + flt(r.amount), 0);
+		const columns = [
+			{
+				key: "date",
+				label: __("Date"),
+				pin: true,
+				html: (r) => pb_esc(r.date ? frappe.datetime.str_to_user(r.date) : ""),
+				footer: __("Total"),
+			},
+			{ key: "doctype", label: __("Type"), html: (r) => pb_esc(__(r.doctype)) },
+			{
+				key: "name",
+				label: __("Document"),
+				html: (r) =>
+					r.name
+						? `<a href="${pb_esc(frappe.utils.get_form_link(r.doctype, r.name))}">${pb_esc(
+								r.name
+						  )}</a>`
+						: `<span class="text-muted">${__("No access")}</span>`,
+			},
+			{ key: "title", label: __("Details"), html: (r) => pb_esc(r.title) },
+			{ key: "status", label: __("Status"), html: (r) => pb_esc(r.status ? __(r.status) : "") },
+		];
+		if (with_task) {
+			columns.push({
+				key: "task",
+				label: __("Task"),
+				html: (r) => pb_esc((this.nodes[r.task] && this.nodes[r.task].subject) || r.task),
+			});
+		}
+		columns.push({
+			key: "amount",
+			label: __("Amount"),
+			align: "right",
+			value: (r) => flt(r.amount),
+			html: (r) => format_currency(r.amount, cur),
+			footer: format_currency(total, cur),
+		});
+		if (!rows.length) {
+			$wrap.html(`<div class="text-muted">${__("Nothing spent yet")}</div>`);
+			return;
+		}
+		new erpnext.DataTable({
+			parent: $wrap,
+			storage_key: "project-board-ledger",
+			max_height: "60vh",
+			rows,
+			columns,
+		});
+	}
+
+	bottlenecks() {
+		if (!this.data) return;
+		const scope = this.sel.a ? this.subtree(this.sel.a) : this.data.tasks.map((t) => t.name);
+		const in_scope = new Set(scope);
+		const title = this.sel.a ? this.nodes[this.sel.a].subject : this.data.project.project_name;
+		const d = new frappe.ui.Dialog({
+			title: __("Bottlenecks: {0}", [title]),
+			size: "extra-large",
+			fields: [
+				{ fieldtype: "HTML", fieldname: "tasks" },
+				{ fieldtype: "HTML", fieldname: "reasons" },
+				{ fieldtype: "HTML", fieldname: "open" },
+			],
+		});
+		d.show();
+		const heading = (text) => `<h5 class="pb-h5">${pb_esc(text)}</h5><div class="pb-dt"></div>`;
+		const open_task = (name) => {
+			d.hide();
+			this.select(name, false);
+			this.open(name, "pauses");
+		};
+
+		const leaves = scope
+			.map((n) => this.nodes[n])
+			.filter((t) => !(this.kids[t.name] || []).length && t.pause_hours > 0)
+			.sort((a, b) => b.pause_hours - a.pause_hours);
+		const $t = d.fields_dict.tasks.$wrapper.html(heading(__("Tasks by pause time")));
+		if (leaves.length) {
+			new erpnext.DataTable({
+				parent: $t.find(".pb-dt"),
+				storage_key: "project-board-bottleneck-tasks",
+				max_height: "260px",
+				rows: leaves,
+				on_row_click: (r) => open_task(r.name),
+				columns: [
+					{ key: "subject", label: __("Task"), pin: true, html: (r) => pb_esc(r.subject) },
+					{ key: "status", label: __("Status"), html: (r) => pb_esc(__(r.status)) },
+					{
+						key: "pause_hours",
+						label: __("Pause"),
+						align: "right",
+						value: (r) => r.pause_hours,
+						html: (r) => pb_days(r.pause_hours),
+					},
+					{
+						key: "work_hours",
+						label: __("Work"),
+						align: "right",
+						value: (r) => r.work_hours,
+						html: (r) => pb_days(r.work_hours),
+					},
+					{
+						key: "share",
+						label: __("Pause share"),
+						align: "right",
+						value: (r) => r.pause_hours / (r.pause_hours + r.work_hours || 1),
+						html: (r) => {
+							const share = r.pause_hours / (r.pause_hours + r.work_hours || 1);
+							return `<b style="color:${this.share_color(share)}">${Math.round(
+								share * 100
+							)}%</b>`;
+						},
+					},
+				],
+			});
+		} else {
+			$t.find(".pb-dt").html(`<div class="text-muted">${__("No pauses")}</div>`);
+		}
+
+		const rows = this.data.pauses.filter((p) => in_scope.has(p.parent));
+		const by_reason = {};
+		rows.forEach((p) => {
+			const key = p.reason_type || __("No reason");
+			const r = (by_reason[key] ||= { reason: key, hours: 0, count: 0 });
+			r.hours += flt(p.hours);
+			r.count += 1;
+		});
+		const reasons = Object.values(by_reason).sort((a, b) => b.hours - a.hours);
+		const max = reasons.length ? reasons[0].hours || 1 : 1;
+		const $r = d.fields_dict.reasons.$wrapper.html(heading(__("Pause time by reason")));
+		if (reasons.length) {
+			new erpnext.DataTable({
+				parent: $r.find(".pb-dt"),
+				storage_key: "project-board-bottleneck-reasons",
+				max_height: "220px",
+				rows: reasons,
+				columns: [
+					{ key: "reason", label: __("Reason"), pin: true, html: (r) => pb_esc(r.reason) },
+					{
+						key: "hours",
+						label: __("Pause"),
+						value: (r) => r.hours,
+						html: (r) => `<span class="pb-meter"><span style="width:${
+							(r.hours / max) * 100
+						}%"></span></span>
+							${pb_days(r.hours)}`,
+					},
+					{
+						key: "count",
+						label: __("Pauses"),
+						align: "right",
+						value: (r) => r.count,
+						html: (r) => r.count,
+					},
+				],
+			});
+		} else {
+			$r.find(".pb-dt").html(`<div class="text-muted">${__("No pauses")}</div>`);
+		}
+
+		const open = rows.filter((p) => !p.resumed_on).sort((a, b) => (a.paused_on < b.paused_on ? -1 : 1));
+		const $o = d.fields_dict.open.$wrapper.html(heading(__("Paused right now")));
+		if (open.length) {
+			new erpnext.DataTable({
+				parent: $o.find(".pb-dt"),
+				storage_key: "project-board-bottleneck-open",
+				max_height: "260px",
+				rows: open,
+				on_row_click: (r) => open_task(r.parent),
+				columns: [
+					{
+						key: "parent",
+						label: __("Task"),
+						pin: true,
+						html: (r) => pb_esc(this.nodes[r.parent] ? this.nodes[r.parent].subject : r.parent),
+					},
+					{
+						key: "paused_on",
+						label: __("Since"),
+						html: (r) =>
+							`${pb_esc(frappe.datetime.str_to_user(r.paused_on))} · ${pb_days(r.hours)}`,
+					},
+					{ key: "reason_type", label: __("Reason"), html: (r) => pb_esc(r.reason_type) },
+					{ key: "comment", label: __("Comment"), html: (r) => pb_esc(r.comment) },
+					{
+						key: "paused_by",
+						label: __("Paused By"),
+						html: (r) => erpnext.entity.user(r.paused_by, { size: 18 }),
+					},
+				],
+			});
+		} else {
+			$o.find(".pb-dt").html(`<div class="text-muted">${__("Nothing is paused")}</div>`);
+		}
+	}
+
+	// --- drawer --------------------------------------------------------------------
+
+	async open(name, tab) {
+		if (!this.nodes || !this.nodes[name]) return;
+		this.current = name;
+		if (tab) this.drawer_tab = tab;
+		this.$drawer.addClass("pb-drawer-open");
+		if (!this.$drawer.children().length) this.make_drawer();
+		await this.refresh_drawer();
+	}
+
+	make_drawer() {
+		const tabs = [
+			["details", "fa fa-pencil", __("Details")],
+			["dod", "fa fa-check-square-o", __("Definition of Done")],
+			["spend", "fa fa-money", __("Spending")],
+			["pauses", "fa fa-pause", __("Pauses")],
+			["chat", "fa fa-comments", __("Chat")],
+		];
+		this.$drawer.html(`
+			<div class="pb-dr-head">
+				<div class="pb-dr-title"></div>
+				<a class="btn btn-xs btn-default pb-dr-form" title="${__(
+					"Open form"
+				)}"><i class="fa fa-external-link"></i></a>
+				<button class="btn btn-xs btn-default pb-dr-close" title="${__("Close")}"><i class="fa fa-times"></i></button>
+			</div>
+			<div class="pb-dr-tabs">
+				${tabs
+					.map(
+						([key, icon, label]) =>
+							`<div class="pb-dr-tab" data-tab="${key}" title="${pb_esc(
+								label
+							)}"><i class="${icon}"></i>
+								<span>${pb_esc(label)}</span><span class="pb-dr-badge"></span></div>`
+					)
+					.join("")}
+			</div>
+			<div class="pb-dr-body"></div>
+			<div class="pb-dr-chat"></div>
+		`);
+		this.$drawer.on("click", ".pb-dr-close", () => this.close_drawer());
+		this.$drawer.on("click", ".pb-dr-tab", (e) => {
+			this.drawer_tab = $(e.currentTarget).attr("data-tab");
+			this.render_drawer();
+		});
+		this.$drawer.on("click", "[data-open-task]", (e) => {
+			e.preventDefault();
+			const name = $(e.currentTarget).attr("data-open-task");
+			if (this.nodes[name]) {
+				this.select(name, false);
+				this.open(name);
+			} else frappe.set_route("Form", "Task", name);
+		});
+	}
+
+	close_drawer() {
+		this.current = null;
+		this.$drawer.removeClass("pb-drawer-open");
+		if (this.chat) this.chat.reset();
+		this.chat_ref = null;
+	}
+
+	async refresh_drawer() {
+		const name = this.current;
+		const detail = await frappe.xcall(`${PB_API}.get_task`, { task: name });
+		if (name !== this.current) return;
+		this.detail = detail;
+		this.render_drawer();
+	}
+
+	render_drawer() {
+		const t = this.nodes[this.current];
+		const detail = this.detail;
+		if (!t || !detail || detail.name !== t.name) return;
+		this.$drawer.find(".pb-dr-title").html(`
+			<span class="pb-dot pb-st-${pb_slug(t.status)}"></span>
+			<span class="pb-dr-subject">${pb_esc(t.subject)}</span>
+			<span class="text-muted small">${pb_esc(t.name)} · ${pb_esc(__(t.status))}</span>`);
+		this.$drawer.find(".pb-dr-form").attr("href", frappe.utils.get_form_link("Task", t.name));
+		this.$drawer
+			.find(".pb-dr-tab")
+			.removeClass("active")
+			.filter(`[data-tab="${this.drawer_tab}"]`)
+			.addClass("active");
+		this.$drawer
+			.find('.pb-dr-tab[data-tab="chat"] .pb-dr-badge')
+			.text(t.chat.unread ? (t.chat.unread > 99 ? "99+" : t.chat.unread) : "")
+			.toggle(!!t.chat.unread);
+		this.$drawer
+			.find('.pb-dr-tab[data-tab="dod"] .pb-dr-badge')
+			.text(t.custom_dod_total ? `${t.custom_dod_done}/${t.custom_dod_total}` : "")
+			.toggle(!!t.custom_dod_total);
+
+		const $body = this.$drawer.find(".pb-dr-body");
+		const $chat = this.$drawer.find(".pb-dr-chat");
+		const chat = this.drawer_tab === "chat";
+		$body.toggle(!chat);
+		$chat.toggle(chat);
+		if (chat) {
+			this.render_chat($chat);
+			return;
+		}
+		if (this.chat) this.chat.disengage();
+		$body.empty();
+		if (this.drawer_tab === "details") this.render_details($body, t, detail);
+		else if (this.drawer_tab === "dod") this.render_dod($body, t, detail);
+		else if (this.drawer_tab === "spend") this.render_spend($body, t);
+		else if (this.drawer_tab === "pauses") this.render_pauses($body, t, detail);
+	}
+
+	render_details($body, t, detail) {
+		const fg = new frappe.ui.FieldGroup({
+			parent: $body,
+			fields: [
+				{ fieldname: "subject", label: __("Subject"), fieldtype: "Data", reqd: 1 },
+				{ fieldname: "status", label: __("Status"), fieldtype: "Select", options: PB_STATUSES },
+				{
+					fieldname: "priority",
+					label: __("Priority"),
+					fieldtype: "Select",
+					options: ["Low", "Medium", "High", "Urgent"],
+				},
+				{ fieldtype: "Column Break" },
+				{ fieldname: "exp_start_date", label: __("Expected Start Date"), fieldtype: "Date" },
+				{ fieldname: "exp_end_date", label: __("Expected End Date"), fieldtype: "Date" },
+				{ fieldtype: "Section Break" },
+				{
+					fieldname: "assignees",
+					label: __("Assigned To"),
+					fieldtype: "MultiSelectPills",
+					get_data: (txt) =>
+						frappe.db.get_link_options("User", txt, { enabled: 1, user_type: "System User" }),
+				},
+				{ fieldname: "description", label: __("Description"), fieldtype: "Text Editor" },
+			],
+		});
+		fg.make();
+		fg.set_values({
+			subject: detail.subject,
+			status: detail.status,
+			priority: detail.priority,
+			exp_start_date: detail.exp_start_date,
+			exp_end_date: detail.exp_end_date,
+			assignees: detail.assignees,
+			description: detail.description,
+		});
+		const kids = (this.kids[t.name] || []).length;
+		const $actions = $(`<div class="pb-dr-actions"></div>`).appendTo($body);
+		if (detail.can_write) {
+			$(`<button class="btn btn-primary btn-sm">${__("Save")}</button>`)
+				.appendTo($actions)
+				.on("click", async () => {
+					const values = fg.get_values();
+					if (!values) return;
+					await frappe.xcall(`${PB_API}.update_task`, {
+						task: t.name,
+						values: {
+							subject: values.subject,
+							status: values.status,
+							priority: values.priority,
+							exp_start_date: values.exp_start_date || null,
+							exp_end_date: values.exp_end_date || null,
+							description: values.description,
+						},
+						assignees: values.assignees || [],
+					});
+					frappe.show_alert({ message: __("Saved"), indicator: "green" });
+					this.load();
+				});
+			$(
+				`<button class="btn btn-default btn-sm"><i class="fa fa-plus"></i> ${__(
+					"Add subtask"
+				)}</button>`
+			)
+				.appendTo($actions)
+				.on("click", () => this.task_dialog({ parent_task: t.name }));
+			if (!this.is_done(t)) {
+				const paused = t.custom_is_paused;
+				$(`<button class="btn btn-default btn-sm"><i class="fa fa-${paused ? "play" : "pause"}"></i>
+					${paused ? __("Resume") : __("Pause")}</button>`)
+					.appendTo($actions)
+					.on("click", () => (paused ? this.resume(t.name) : this.pause_dialog(t.name)));
+			}
+		} else {
+			fg.fields_list.forEach((field) => {
+				field.df.read_only = 1;
+				field.refresh();
+			});
+		}
+		$body.append(`<div class="pb-dr-facts">
+			<span>${__("Work")}: <b>${pb_days(t.work_hours)}</b></span>
+			<span>${__("Pause")}: <b>${pb_days(t.pause_hours)}</b></span>
+			<span>${__("Spent")}: <b>${format_currency(t.spent, this.data.currency, 0)}</b></span>
+			${
+				kids
+					? `<span>${__("Incl. subtasks")}: <b>${format_currency(
+							t.branch_spent,
+							this.data.currency,
+							0
+					  )}</b></span>`
+					: ""
+			}
+		</div>`);
+	}
+
+	render_dod($body, t, detail) {
+		const users = this.data.users;
+		const rows = detail.dod
+			.map((r) => {
+				const linked = r.task
+					? `<a href="#" class="pb-dod-task" data-open-task="${pb_esc(r.task)}">
+						<span class="pb-dot pb-st-${pb_slug(r.task_status)}"></span>${pb_esc(__(r.task_status || ""))}</a>`
+					: "";
+				const who = r.done_by
+					? `<span class="text-muted small" title="${pb_esc(
+							r.done_on
+					  )}">${erpnext.entity.avatar_html(
+							{
+								name: users[r.done_by]?.full_name || r.done_by,
+								key: r.done_by,
+								image: users[r.done_by]?.user_image,
+							},
+							16
+					  )} ${pb_esc(frappe.datetime.prettyDate(r.done_on))}</span>`
+					: "";
+				const locked = r.kind === "Task" || !detail.can_write;
+				return `
+					<div class="pb-dod-row${r.done ? " pb-dod-done" : ""}" data-row="${pb_esc(r.name)}">
+						<input type="checkbox" class="pb-dod-check" ${r.done ? "checked" : ""} ${locked ? "disabled" : ""}
+							title="${r.kind === "Task" ? __("Done when the subtask is completed") : ""}">
+						<i class="fa fa-${r.kind === "Task" ? "sitemap" : "check"} pb-dod-kind"
+							title="${r.kind === "Task" ? __("Subtask") : __("Checklist item")}"></i>
+						<span class="pb-dod-text">${pb_esc(r.description)}</span>
+						${linked}${who}
+						${
+							detail.can_write
+								? `<button class="btn btn-xs btn-link pb-dod-remove" title="${__("Remove")}">
+							<i class="fa fa-trash-o"></i></button>`
+								: ""
+						}
+					</div>`;
+			})
+			.join("");
+		$body.html(`
+			<div class="pb-dod-help text-muted small">${__(
+				"The task is completed automatically when every item is done. A subtask item creates a child task."
+			)}</div>
+			<div class="pb-dod-list">${rows || `<div class="text-muted">${__("No items yet")}</div>`}</div>
+			${
+				detail.can_write
+					? `<form class="pb-dod-add">
+						<select class="form-control input-sm pb-dod-new-kind">
+							<option value="Check">${__("Checklist item")}</option>
+							<option value="Task">${__("Subtask")}</option>
+						</select>
+						<input class="form-control input-sm pb-dod-new-text" placeholder="${__("What must be done")}">
+						<button class="btn btn-sm btn-primary" type="submit">${__("Add")}</button>
+					</form>`
+					: ""
+			}`);
+		const after = (res) => {
+			this.detail = res;
+			this.load();
+		};
+		$body.find(".pb-dod-check").on("change", async (e) => {
+			const row = $(e.currentTarget).closest(".pb-dod-row").attr("data-row");
+			try {
+				after(
+					await frappe.xcall(`${PB_API}.set_dod_done`, {
+						task: t.name,
+						row,
+						done: e.currentTarget.checked ? 1 : 0,
+					})
+				);
+			} catch (err) {
+				e.currentTarget.checked = !e.currentTarget.checked;
+			}
+		});
+		$body.find(".pb-dod-remove").on("click", (e) => {
+			const row = $(e.currentTarget).closest(".pb-dod-row").attr("data-row");
+			const item = detail.dod.find((r) => r.name === row);
+			const remove = async (delete_task) =>
+				after(await frappe.xcall(`${PB_API}.remove_dod_item`, { task: t.name, row, delete_task }));
+			if (!item.task) return remove(0);
+			const d = new frappe.ui.Dialog({
+				title: __("Remove item"),
+				fields: [
+					{
+						fieldtype: "HTML",
+						options: `<p>${__(
+							"This item is linked to subtask {0}. Keep the subtask or delete it too?",
+							[`<b>${pb_esc(item.description)}</b>`]
+						)}</p>`,
+					},
+				],
+				primary_action_label: __("Keep subtask"),
+				primary_action: () => {
+					d.hide();
+					remove(0);
+				},
+				secondary_action_label: __("Delete subtask too"),
+				secondary_action: () => {
+					d.hide();
+					remove(1);
+				},
+			});
+			d.show();
+		});
+		$body.find(".pb-dod-add").on("submit", async (e) => {
+			e.preventDefault();
+			const description = $body.find(".pb-dod-new-text").val().trim();
+			if (!description) return;
+			const kind = $body.find(".pb-dod-new-kind").val();
+			after(await frappe.xcall(`${PB_API}.add_dod_item`, { task: t.name, description, kind }));
+		});
+	}
+
+	async render_spend($body, t) {
+		const kids = (this.kids[t.name] || []).length;
+		const branch = kids && this.spend_branch !== false;
+		$body.html(`
+			<div class="pb-dr-facts">
+				<span>${__("Task only")}: <b>${format_currency(t.spent, this.data.currency, 0)}</b></span>
+				${
+					kids
+						? `<span>${__("Incl. subtasks")}: <b>${format_currency(
+								t.branch_spent,
+								this.data.currency,
+								0
+						  )}</b></span>`
+						: ""
+				}
+			</div>
+			${
+				kids
+					? `<label class="pb-toggle"><input type="checkbox" class="pb-spend-branch" ${
+							branch ? "checked" : ""
+					  }>
+						${__("Include subtasks")}</label>`
+					: ""
+			}
+			<div class="pb-ledger"><div class="text-muted">${__("Loading")}...</div></div>`);
+		$body.find(".pb-spend-branch").on("change", (e) => {
+			this.spend_branch = e.currentTarget.checked;
+			this.render_spend($body, t);
+		});
+		const names = branch ? this.subtree(t.name) : [t.name];
+		const rows = await frappe.xcall(`${PB_API}.get_ledger`, { tasks: names });
+		if (this.current !== t.name || this.drawer_tab !== "spend") return;
+		this.ledger_table($body.find(".pb-ledger"), rows, branch);
+	}
+
+	render_pauses($body, t, detail) {
+		const rows = (this.pauses_by[t.name] || []).slice().reverse();
+		const paused = t.custom_is_paused;
+		$body.html(`
+			<div class="pb-dr-facts">
+				<span>${__("Work")}: <b>${pb_days(t.work_hours)}</b></span>
+				<span>${__("Pause")}: <b>${pb_days(t.pause_hours)}</b></span>
+				<span>${paused ? `<b class="pb-ic-paused"><i class="fa fa-pause-circle"></i> ${__("Paused")}</b>` : ""}</span>
+			</div>
+			<div class="pb-dr-actions"></div>
+			<div class="pb-pause-table"></div>`);
+		if (detail.can_write && !this.is_done(t)) {
+			$(`<button class="btn btn-sm ${paused ? "btn-primary" : "btn-default"}">
+				<i class="fa fa-${paused ? "play" : "pause"}"></i> ${paused ? __("Resume") : __("Pause")}</button>`)
+				.appendTo($body.find(".pb-dr-actions"))
+				.on("click", () => (paused ? this.resume(t.name) : this.pause_dialog(t.name)));
+		}
+		if (!rows.length) {
+			$body.find(".pb-pause-table").html(`<div class="text-muted">${__("No pauses")}</div>`);
+			return;
+		}
+		new erpnext.DataTable({
+			parent: $body.find(".pb-pause-table"),
+			storage_key: "project-board-pauses",
+			max_height: "50vh",
+			rows,
+			columns: [
+				{
+					key: "paused_on",
+					label: __("From"),
+					pin: true,
+					html: (r) => pb_esc(frappe.datetime.str_to_user(r.paused_on)),
+				},
+				{
+					key: "resumed_on",
+					label: __("To"),
+					html: (r) =>
+						r.resumed_on
+							? pb_esc(frappe.datetime.str_to_user(r.resumed_on))
+							: `<b>${__("now")}</b>`,
+				},
+				{
+					key: "hours",
+					label: __("Duration"),
+					align: "right",
+					value: (r) => flt(r.hours),
+					html: (r) => pb_days(r.hours),
+				},
+				{ key: "reason_type", label: __("Reason"), html: (r) => pb_esc(r.reason_type) },
+				{
+					key: "comment",
+					label: __("Comment"),
+					html: (r) =>
+						pb_esc(r.comment) +
+						(r.source_task
+							? `<div class="text-muted small">${__("Paused with {0}", [
+									pb_esc(
+										this.nodes[r.source_task]
+											? this.nodes[r.source_task].subject
+											: r.source_task
+									),
+							  ])}</div>`
+							: ""),
+				},
+				{
+					key: "paused_by",
+					label: __("By"),
+					html: (r) => erpnext.entity.user(r.paused_by, { size: 18 }),
+				},
+			],
+		});
+	}
+
+	render_chat($chat) {
+		const FS = erpnext.form_sidebar_chat;
+		if (!FS || !FS.FormSidebarChat || !erpnext.chat_sources) {
+			$chat.html(`<div class="text-muted">${__("Chat is not available")}</div>`);
+			return;
+		}
+		if (!this.chat) {
+			FS.inject_styles();
+			this.chat_frm = { doctype: "Task", docname: this.current };
+			this.chat = new FS.FormSidebarChat(this.chat_frm, $chat);
+		}
+		if (this.chat_ref !== this.current) {
+			this.chat_ref = this.current;
+			this.chat_frm.docname = this.current;
+			this.chat.reset();
+		}
+		this.chat.open();
+	}
+}

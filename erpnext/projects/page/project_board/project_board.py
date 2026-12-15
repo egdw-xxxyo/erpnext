@@ -1,0 +1,416 @@
+"""Project Board: a project's task tree on a timeline, with DoD, pauses, chat and spend."""
+
+import json
+
+import frappe
+from frappe import _
+from frappe.desk.form import assign_to
+from frappe.utils import add_days, cint, date_diff, getdate
+
+from erpnext.projects.board import pauses, spend, timing
+
+TASK_FIELDS = [
+	"name",
+	"subject",
+	"parent_task",
+	"is_group",
+	"lft",
+	"rgt",
+	"status",
+	"priority",
+	"exp_start_date",
+	"exp_end_date",
+	"act_start_date",
+	"act_end_date",
+	"completed_on",
+	"modified",
+	"progress",
+	"custom_dod_total",
+	"custom_dod_done",
+	"custom_is_paused",
+	"_assign",
+]
+EDITABLE = ("subject", "status", "priority", "exp_start_date", "exp_end_date", "description")
+
+
+@frappe.whitelist()
+def get_board(project: str):
+	frappe.has_permission("Project", "read", project, throw=True)
+	proj = frappe.db.get_value(
+		"Project",
+		project,
+		[
+			"name",
+			"project_name",
+			"company",
+			"status",
+			"expected_start_date",
+			"expected_end_date",
+			"percent_complete",
+		],
+		as_dict=True,
+	)
+	tasks = frappe.get_list(
+		"Task",
+		filters={"project": project, "is_template": 0},
+		fields=TASK_FIELDS,
+		order_by="lft asc",
+		limit_page_length=0,
+	)
+	names = [t.name for t in tasks]
+	visible = set(names)
+	children = {}
+	for task in tasks:
+		task.assignees = json.loads(task.pop("_assign") or "[]")
+		if task.parent_task in visible:
+			children.setdefault(task.parent_task, []).append(task.name)
+
+	pause_rows = _pause_rows(names)
+	calendar = timing.holiday_calendar(proj.company)
+	factors = calendar["factors"]
+	per_task_pauses = {}
+	for row in pause_rows:
+		row.hours = timing.pause_hours(row.paused_on, row.resumed_on, factors)
+		per_task_pauses.setdefault(row.parent, []).append((row.paused_on, row.resumed_on))
+	roots = [t.name for t in tasks if t.parent_task not in visible]
+	project_row = frappe._dict(name="__project__", status="Open", parent_task=None)
+	times = timing.measure(
+		[*tasks, project_row], {**children, "__project__": roots}, per_task_pauses, factors
+	)
+	project_time = times.pop("__project__", None)
+	spent = spend.totals(names)
+	unread = _unread(names)
+
+	for task in tasks:
+		task.update(times.get(task.name) or {"work_hours": 0, "pause_hours": 0})
+		task.spent = spent.get(task.name, 0)
+		task.chat = unread.get(task.name) or {"total": 0, "unread": 0}
+
+	dates = [d for t in tasks for d in (t.exp_start_date, t.exp_end_date, t.act_start_date) if d]
+	first = min([*dates, getdate()])
+	last = max([*dates, getdate()])
+	team = set(
+		frappe.get_all("Project User", filters={"parent": project, "parenttype": "Project"}, pluck="user")
+	)
+	for task in tasks:
+		team.update(task.assignees)
+
+	return {
+		"project": proj,
+		"currency": frappe.get_cached_value("Company", proj.company, "default_currency")
+		if proj.company
+		else None,
+		"tasks": tasks,
+		"project_time": project_time,
+		"dependencies": _dependencies(tasks),
+		"pauses": pause_rows,
+		"users": _users(team),
+		"team": sorted(team),
+		"holiday_list": calendar["name"],
+		"holidays": [
+			h for h in calendar.get("holidays", []) if str(first.year) <= h["date"][:4] <= str(last.year + 1)
+		],
+		"missing_holiday_years": timing.missing_years(calendar, first, last) if calendar["name"] else [],
+		"can_create": frappe.has_permission("Task", "create"),
+		"reasons": frappe.get_all(
+			"Task Pause Reason", filters={"is_active": 1}, pluck="name", order_by="creation asc"
+		),
+	}
+
+
+@frappe.whitelist()
+def get_task(task: str):
+	doc = frappe.get_doc("Task", task)
+	doc.check_permission("read")
+	return {
+		"name": doc.name,
+		"subject": doc.subject,
+		"status": doc.status,
+		"priority": doc.priority,
+		"description": doc.description,
+		"exp_start_date": doc.exp_start_date,
+		"exp_end_date": doc.exp_end_date,
+		"is_group": doc.is_group,
+		"parent_task": doc.parent_task,
+		"project": doc.project,
+		"assignees": json.loads(doc.get("_assign") or "[]"),
+		"dod": [
+			{
+				"name": row.name,
+				"kind": row.kind,
+				"description": row.description,
+				"task": row.task,
+				"task_status": frappe.db.get_value("Task", row.task, "status") if row.task else None,
+				"done": row.done,
+				"done_by": row.done_by,
+				"done_on": row.done_on,
+			}
+			for row in doc.get("custom_dod") or []
+		],
+		"can_write": doc.has_permission("write"),
+	}
+
+
+@frappe.whitelist()
+def get_ledger(tasks: str | list):
+	if isinstance(tasks, str):
+		tasks = json.loads(tasks)
+	allowed = frappe.get_list(
+		"Task", filters={"name": ["in", tasks or []]}, pluck="name", limit_page_length=0
+	)
+	return spend.mask(spend.ledger(allowed))
+
+
+@frappe.whitelist()
+def create_task(
+	project: str,
+	subject: str,
+	parent_task: str | None = None,
+	exp_start_date: str | None = None,
+	exp_end_date: str | None = None,
+	assignees: str | list | None = None,
+	description: str | None = None,
+):
+	frappe.has_permission("Project", "read", project, throw=True)
+	if parent_task:
+		parent = frappe.get_doc("Task", parent_task)
+		parent.check_permission("write")
+		if parent.project != project:
+			frappe.throw(_("Parent task belongs to another project"))
+		if not parent.is_group:
+			from erpnext.projects.board.dod import _ensure_can_become_group
+
+			_ensure_can_become_group(parent)
+			parent.is_group = 1
+			parent.save()
+	doc = frappe.get_doc(
+		{
+			"doctype": "Task",
+			"subject": subject,
+			"project": project,
+			"parent_task": parent_task or None,
+			"exp_start_date": exp_start_date or None,
+			"exp_end_date": exp_end_date or exp_start_date or None,
+			"description": description,
+		}
+	)
+	_extend_ancestors(parent_task, doc.exp_end_date)
+	doc.insert()
+	_set_assignees(doc.name, assignees)
+	return doc.name
+
+
+@frappe.whitelist()
+def update_task(task: str, values: str | dict, assignees: str | list | None = None):
+	if isinstance(values, str):
+		values = json.loads(values)
+	doc = frappe.get_doc("Task", task)
+	doc.check_permission("write")
+	doc.update({key: values[key] for key in EDITABLE if key in values})
+	if doc.exp_end_date:
+		_extend_ancestors(doc.parent_task, doc.exp_end_date)
+	doc.save()
+	if assignees is not None:
+		_set_assignees(task, assignees)
+	return doc.name
+
+
+@frappe.whitelist()
+def reschedule(
+	task: str, exp_start_date: str | None = None, exp_end_date: str | None = None, shift_days: int = 0
+):
+	shift_days = cint(shift_days)
+	doc = frappe.get_doc("Task", task)
+	doc.check_permission("write")
+	if shift_days:
+		return _shift_subtree(doc, shift_days)
+	if not exp_start_date or not exp_end_date:
+		frappe.throw(_("Start and end dates are required"))
+	_extend_ancestors(doc.parent_task, exp_end_date)
+	doc.exp_start_date = exp_start_date
+	doc.exp_end_date = exp_end_date
+	doc.save()
+	return {"moved": 1}
+
+
+@frappe.whitelist()
+def add_dod_item(task: str, description: str, kind: str = "Check"):
+	if kind not in ("Check", "Task"):
+		frappe.throw(_("Unknown kind {0}").format(kind))
+	description = (description or "").strip()
+	if not description:
+		frappe.throw(_("Describe the item"))
+	doc = frappe.get_doc("Task", task)
+	doc.check_permission("write")
+	doc.append("custom_dod", {"kind": kind, "description": description})
+	doc.save()
+	return get_task(task)
+
+
+@frappe.whitelist()
+def set_dod_done(task: str, row: str, done: int):
+	doc = frappe.get_doc("Task", task)
+	doc.check_permission("write")
+	item = next((r for r in doc.get("custom_dod") or [] if r.name == row), None)
+	if not item:
+		frappe.throw(_("Item not found"))
+	if item.kind == "Task":
+		frappe.throw(_("A subtask item is done when its task is completed"))
+	item.done = cint(done)
+	doc.save()
+	return get_task(task)
+
+
+@frappe.whitelist()
+def remove_dod_item(task: str, row: str, delete_task: int = 0):
+	doc = frappe.get_doc("Task", task)
+	doc.check_permission("write")
+	item = next((r for r in doc.get("custom_dod") or [] if r.name == row), None)
+	if not item:
+		frappe.throw(_("Item not found"))
+	linked = item.task
+	doc.set("custom_dod", [r for r in doc.custom_dod if r.name != row])
+	doc.save()
+	if cint(delete_task) and linked:
+		frappe.delete_doc("Task", linked)
+	return get_task(task)
+
+
+@frappe.whitelist()
+def pause_task(task: str, comment: str, reason_type: str | None = None):
+	return pauses.pause(task, reason_type, comment)
+
+
+@frappe.whitelist()
+def resume_task(task: str):
+	return pauses.resume(task)
+
+
+def publish_update(doc, method=None):
+	if doc.get("project"):
+		frappe.publish_realtime("project_board_update", {"project": doc.project}, after_commit=True)
+
+
+def _shift_subtree(doc, days):
+	filters = {"lft": [">=", doc.lft], "rgt": ["<=", doc.rgt]} if doc.lft and doc.rgt else {"name": doc.name}
+	nodes = frappe.get_all(
+		"Task",
+		filters=filters,
+		fields=["name", "lft", "exp_start_date", "exp_end_date"],
+		order_by="lft desc" if days < 0 else "lft asc",
+	)
+	ends = [n.exp_end_date for n in nodes if n.exp_end_date]
+	if days > 0 and ends:
+		_extend_ancestors(doc.parent_task, add_days(max(ends), days))
+	moved = 0
+	for node in nodes:
+		if not node.exp_start_date and not node.exp_end_date:
+			continue
+		task = frappe.get_doc("Task", node.name)
+		task.check_permission("write")
+		if task.exp_start_date:
+			task.exp_start_date = add_days(task.exp_start_date, days)
+		if task.exp_end_date:
+			task.exp_end_date = add_days(task.exp_end_date, days)
+		task.flags.ignore_recursion_check = True
+		task.save()
+		moved += 1
+	return {"moved": moved}
+
+
+def _extend_ancestors(parent_task, end_date):
+	"""Stretch ancestors whose expected end is before `end_date`, outermost first."""
+	if not parent_task or not end_date:
+		return
+	chain = []
+	current = parent_task
+	while current:
+		row = frappe.db.get_value("Task", current, ["name", "parent_task", "exp_end_date"], as_dict=True)
+		if not row:
+			break
+		chain.append(row)
+		current = row.parent_task
+	for row in reversed(chain):
+		if row.exp_end_date and date_diff(end_date, row.exp_end_date) > 0:
+			ancestor = frappe.get_doc("Task", row.name)
+			ancestor.check_permission("write")
+			ancestor.exp_end_date = end_date
+			ancestor.save()
+
+
+def _set_assignees(task, assignees):
+	if assignees is None:
+		return
+	if isinstance(assignees, str):
+		assignees = json.loads(assignees) if assignees.startswith("[") else [assignees]
+	wanted = {u for u in assignees if u}
+	current = set(json.loads(frappe.db.get_value("Task", task, "_assign") or "[]"))
+	for user in current - wanted:
+		assign_to.remove("Task", task, user)
+	if wanted - current:
+		assign_to.add({"assign_to": sorted(wanted - current), "doctype": "Task", "name": task})
+
+
+def _pause_rows(names):
+	if not names:
+		return []
+	return frappe.get_all(
+		"Task Pause",
+		filters={"parenttype": "Task", "parent": ["in", names]},
+		fields=[
+			"name",
+			"parent",
+			"paused_on",
+			"resumed_on",
+			"reason_type",
+			"comment",
+			"paused_by",
+			"resumed_by",
+			"source_task",
+		],
+		order_by="paused_on asc",
+	)
+
+
+def _dependencies(tasks):
+	plain = [t.name for t in tasks if not t.is_group]
+	if not plain:
+		return []
+	return frappe.get_all(
+		"Task Depends On",
+		filters={"parenttype": "Task", "parent": ["in", plain]},
+		fields=["task as source", "parent as target"],
+	)
+
+
+def _users(users):
+	if not users:
+		return {}
+	return {
+		u.name: {"full_name": u.full_name, "user_image": u.user_image}
+		for u in frappe.get_all(
+			"User", filters={"name": ["in", list(users)]}, fields=["name", "full_name", "user_image"]
+		)
+	}
+
+
+def _unread(names):
+	if not names:
+		return {}
+	rows = frappe.db.sql(
+		"""
+		select t.reference_name as task,
+			count(m.name) as total,
+			sum(case when p.name is not null and m.sender != %(me)s
+				and (p.last_read_on is null or m.creation > p.last_read_on) then 1 else 0 end) as unread
+		from `tabChat Thread` t
+		left join `tabChat Participant` p
+			on p.parent = t.name and p.parenttype = 'Chat Thread' and p.user = %(me)s
+		left join `tabChat Message` m on m.thread = t.name
+		where t.reference_doctype = 'Task' and t.reference_name in %(names)s
+		group by t.reference_name
+		""",
+		{"me": frappe.session.user, "names": tuple(names)},
+		as_dict=True,
+	)
+	return {r.task: {"total": cint(r.total), "unread": cint(r.unread)} for r in rows}

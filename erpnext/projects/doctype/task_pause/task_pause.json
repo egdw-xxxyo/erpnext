@@ -1,0 +1,81 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "paused_on",
+  "resumed_on",
+  "reason_type",
+  "comment",
+  "paused_by",
+  "resumed_by",
+  "source_task"
+ ],
+ "fields": [
+  {
+   "fieldname": "paused_on",
+   "fieldtype": "Datetime",
+   "label": "Paused On",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "resumed_on",
+   "fieldtype": "Datetime",
+   "label": "Resumed On",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "reason_type",
+   "fieldtype": "Link",
+   "label": "Reason",
+   "options": "Task Pause Reason",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "comment",
+   "fieldtype": "Small Text",
+   "label": "Comment",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 4
+  },
+  {
+   "fieldname": "paused_by",
+   "fieldtype": "Link",
+   "label": "Paused By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resumed_by",
+   "fieldtype": "Link",
+   "label": "Resumed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_task",
+   "fieldtype": "Link",
+   "label": "Paused With Group",
+   "options": "Task",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-15 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Projects",
+ "name": "Task Pause",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "ASC",
+ "states": []
+}
