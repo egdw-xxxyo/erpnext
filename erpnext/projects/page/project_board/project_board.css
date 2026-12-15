@@ -574,7 +574,7 @@ body.pb-panning * {
 	pointer-events: none;
 }
 
-.pb-ov + .pb-row .pb-drag-tip {
+.pb-tree-ov + .pb-row .pb-drag-tip {
 	top: 34px;
 }
 
@@ -822,4 +822,12 @@ body.pb-dragging * {
 .pb-time .pb-bar-out {
 	pointer-events: auto;
 	z-index: 2;
+}
+
+.pb-tree-ov {
+	position: sticky;
+	left: 0;
+	z-index: 4;
+	height: 0;
+	pointer-events: none;
 }

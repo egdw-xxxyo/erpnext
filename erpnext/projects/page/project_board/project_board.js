@@ -365,6 +365,7 @@ class ProjectBoard {
 			${this.header_html(LEFT, W)}
 			<div class="pb-body" style="height:${Math.max(rows.length, 1) * PB_ROW}px">
 				<div class="pb-ov" style="left:${LEFT}px;width:${W}px">${this.overlay_html(rows.length)}</div>
+				<div class="pb-tree-ov" style="width:${LEFT}px"></div>
 				${rows.map((t) => this.row_html(t, W)).join("")}
 				${rows.length ? "" : `<div class="pb-empty">${__("No tasks yet")}</div>`}
 			</div>
@@ -516,7 +517,7 @@ class ProjectBoard {
 			: "";
 		return `
 			<div class="${cls}" data-name="${pb_esc(t.name)}">
-				<div class="pb-tree" style="width:${this.LEFT}px">
+				<div class="pb-tree" style="width:${this.LEFT}px;padding-right:${10 + t.depth * 6}px">
 					<span class="pb-indent" style="width:${t.depth * 16}px"></span>
 					${caret}
 					<span class="pb-dot pb-st-${pb_slug(t.status)}" title="${pb_esc(__(t.status))}"></span>
@@ -638,6 +639,22 @@ class ProjectBoard {
 				}" marker-end="url(#pb-arrow-tree)"/>`;
 			});
 		});
+		// The same boxes in the task tree, so a group frames its subtasks on both sides.
+		let tree_boxes = "";
+		Object.entries(this.kids).forEach(([name, kids]) => {
+			const g = this.nodes[name];
+			if (idx[name] === undefined || this.collapsed.has(name)) return;
+			if (!kids.some((k) => idx[k] !== undefined)) return;
+			const last = Math.max(...this.subtree(name).map((n) => (idx[n] === undefined ? -1 : idx[n])));
+			const inset = Math.max(1, 9 - 3 * level(name));
+			const left = 2 + g.depth * 16;
+			const right = 2 + g.depth * 6;
+			const top = idx[name] * PB_ROW + 1;
+			tree_boxes += `<div class="pb-outline" style="left:${left}px;right:${right}px;top:${top}px;height:${
+				(last + 1) * PB_ROW - inset - top
+			}px"></div>`;
+		});
+		this.$grid.find(".pb-tree-ov").html(tree_boxes);
 		let fs = "";
 		this.data.dependencies.forEach((d) => {
 			const a = this.nodes[d.source];
