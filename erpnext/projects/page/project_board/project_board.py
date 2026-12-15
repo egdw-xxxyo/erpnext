@@ -86,7 +86,7 @@ def get_board(project: str):
 		task.spent = spent.get(task.name, 0)
 		task.chat = unread.get(task.name) or {"total": 0, "unread": 0}
 
-	dates = [d for t in tasks for d in (t.exp_start_date, t.exp_end_date, t.act_start_date) if d]
+	dates = [getdate(d) for t in tasks for d in (t.exp_start_date, t.exp_end_date, t.act_start_date) if d]
 	first = min([*dates, getdate()])
 	last = max([*dates, getdate()])
 	team = set(
@@ -128,8 +128,8 @@ def get_task(task: str):
 		"status": doc.status,
 		"priority": doc.priority,
 		"description": doc.description,
-		"exp_start_date": doc.exp_start_date,
-		"exp_end_date": doc.exp_end_date,
+		"exp_start_date": getdate(doc.exp_start_date) if doc.exp_start_date else None,
+		"exp_end_date": getdate(doc.exp_end_date) if doc.exp_end_date else None,
 		"is_group": doc.is_group,
 		"parent_task": doc.parent_task,
 		"project": doc.project,

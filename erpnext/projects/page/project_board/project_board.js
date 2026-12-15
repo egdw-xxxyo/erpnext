@@ -480,7 +480,9 @@ class ProjectBoard {
 			badges.push(`<i class="fa fa-pause-circle pb-ic-paused" title="${__("Paused")}"></i>`);
 		if (this.is_overdue(t)) {
 			badges.push(`<i class="fa fa-exclamation-triangle pb-ic-overdue"
-				title="${__("Overdue: deadline {0}", [frappe.datetime.str_to_user(t.exp_end_date)])}"></i>`);
+				title="${__("Overdue: deadline {0}", [
+					frappe.datetime.str_to_user(String(t.exp_end_date).slice(0, 10)),
+				])}"></i>`);
 		}
 		const cur = this.data.currency;
 		let cols = "";
