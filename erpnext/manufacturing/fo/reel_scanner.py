@@ -1,6 +1,6 @@
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from erpnext.manufacturing.flow import batch_qc, batches
 from erpnext.manufacturing.flow.measure import readings_of
@@ -15,10 +15,17 @@ MEASURE = "measure"
 
 SUBMIT = "CMD-FO-SUBMIT"
 NO_BARCODE = "CMD-FO-NO-BARCODE"
+DROP = "CMD-FO-DROP-REEL"
+NO_MEASURE = "no_measure"
+LAST = "last_reel"
 
 COMMANDS = {
 	SUBMIT: ("Додати на склад", "Приймання FO: провести прихідну накладну"),
 	NO_BARCODE: ("Бобіна без штрихкоду", "Приймання FO: видати власний номер бобіни"),
+	DROP: (
+		"Скасувати збережену бобіну",
+		"Приймання FO: прибрати останню збережену бобіну з чернетки прихідної",
+	),
 }
 
 REEL = "reel"
@@ -53,7 +60,7 @@ def _submit(e, context):
 	return _reply(message, _("Scan a reel"))
 
 
-def _open(e, context, barcode):
+def _opened(context, barcode):
 	_check_source(context)
 	if piece_session.is_open(context, REEL):
 		frappe.throw(
@@ -63,7 +70,11 @@ def _open(e, context, barcode):
 		)
 	if barcode and frappe.db.exists("Batch", barcode):
 		frappe.throw(_("Reel {0} is already received").format(barcode))
-	opened = piece_session.opened(context, REEL, barcode)
+	return piece_session.opened(context, REEL, barcode)
+
+
+def _open(e, context, barcode):
+	opened = _opened(context, barcode)
 	_keep(e, opened)
 	return _reply(
 		_("Reel {0}").format(piece_session.title(opened, REEL)),
@@ -71,11 +82,38 @@ def _open(e, context, barcode):
 	)
 
 
+def _receive_unmeasured(e, context, barcode):
+	if flt(context.get(NOMINAL)) <= 0:
+		frappe.throw(_("Enter the manufacturer's length: without measurement the reel is received by it"))
+	return _save(e, _opened(context, barcode))
+
+
 def _finish(e, context):
 	if not piece_session.is_open(context, REEL):
 		frappe.throw(_("Scan the reel or press «New reel without barcode» first"))
 	if flt(context.get(piece_session.KM)) <= 0:
 		frappe.throw(_("Measure the reel or enter its length"))
+	return _save(e, context)
+
+
+def _drop(e, context):
+	if piece_session.is_open(context, REEL):
+		frappe.throw(_("Finish or cancel reel {0} first").format(piece_session.title(context, REEL)))
+	reel, receipt = context.get(LAST), context.get("receipt")
+	if not (reel and receipt):
+		frappe.throw(_("No saved reel to remove"))
+	left = reels.drop_reel(receipt, reel)
+	_keep(e, {**context, LAST: left.previous, "receipt": left.receipt, "counted": left.rows})
+	removed = _("Reel {0} removed from {1}").format(reel, receipt)
+	rest = (
+		_("{0} reels left in it").format(left.rows)
+		if left.receipt
+		else _("The draft was empty and is deleted")
+	)
+	return _reply(f"{removed}. {rest}", _("Scan a reel"))
+
+
+def _save(e, context):
 	item_code = _item_code(context)
 	done = reels.receive_reel(
 		context.get(REEL),
@@ -102,6 +140,7 @@ def _finish(e, context):
 			"supplier": done.supplier,
 			"item_code": item_code,
 			"counted": done.rows,
+			LAST: done.reel,
 		},
 	)
 	resumed = _("Draft {0} continued").format(done.receipt) if done.resumed else ""
@@ -120,6 +159,8 @@ def _finish(e, context):
 def _lengths(nominal, actual):
 	if not nominal:
 		return ""
+	if not actual:
+		return _("Manufacturer {0} km, not measured yet").format(nominal)
 	gap = flt(actual - nominal, 3)
 	return _("Manufacturer {0} km, actual {1} km ({2} km)").format(
 		nominal, actual, f"{gap:+g}" if gap else "0"
@@ -133,6 +174,8 @@ def receiving(e):
 		return _submit(e, context)
 	if command == DONE:
 		return _finish(e, context)
+	if command == DROP:
+		return _drop(e, context)
 	if command == CANCEL:
 		_keep(e, piece_session.cleared(context, REEL))
 		return _reply(_("Cancelled"), _("Scan a reel"))
@@ -144,7 +187,10 @@ def receiving(e):
 		frappe.throw(_("Reel {0} is already received").format(e.doc.name))
 	if command and command != NO_BARCODE:
 		frappe.throw(_("Scan a reel"))
-	return _open(e, context, None if command == NO_BARCODE else str(e.data).strip() or None)
+	barcode = None if command == NO_BARCODE else str(e.data).strip() or None
+	if cint(context.get(NO_MEASURE)):
+		return _receive_unmeasured(e, context, barcode)
+	return _open(e, context, barcode)
 
 
 def on_measurement(e):

@@ -3,6 +3,7 @@
 RECEIVING_SCRIPT = "Приймання FO"
 INSPECTION_SCRIPT = "ОТК FO"
 RECEIPT_CONFIRM = "Провести накладну[ {receipt}]?[ Бобін у ній: {counted}.]"
+DROP_CONFIRM = "Прибрати бобіну {last_reel} з прихідної[ {receipt}]? Партію буде видалено"
 ENTRY_CONFIRM = "Оприбуткувати шматки[ {receipt_entry}]?[ Усього: {counted}.]"
 
 
@@ -68,6 +69,7 @@ def receiving():
 			("receiving", "бобіна", "reel_open"),
 			("receiving", "CMD-FO-NO-BARCODE", "reel_open", "Нова бобіна без штрихкоду"),
 			("receiving", "CMD-FO-SUBMIT", "receiving", "Провести накладну", RECEIPT_CONFIRM),
+			("receiving", "CMD-FO-DROP-REEL", "receiving", "Скасувати збережену бобіну", DROP_CONFIRM),
 			("reel_open", "бобіна", "reel_open"),
 			("reel_open", "CMD-FO-APPLY-OTDR", "reel_open"),
 			("reel_open", "CMD-FO-DONE", "receiving", "Зберегти бобіну"),
@@ -140,6 +142,16 @@ def receiving():
 				"keep_on_timeout": 1,
 			},
 			{
+				"key": "no_measure",
+				"label": "Без заміру",
+				"fieldtype": "Check",
+				"description": "Скан штрихкоду одразу зберігає бобіну за довжиною від виробника, без «Зберегти бобіну». Фактичну довжину не вводять, бобіна позначається «Потребує заміру»",
+				"show_in_app": 1,
+				"app_editable": 1,
+				"preserve_on_switch": 1,
+				"keep_on_timeout": 1,
+			},
+			{
 				"key": "manufacturer",
 				"label": "Виробник",
 				"fieldtype": "Link",
@@ -157,6 +169,16 @@ def receiving():
 				"description": "Порожньо — принтер із налаштувань FO",
 				"show_in_app": 1,
 				"app_editable": 1,
+				"preserve_on_switch": 1,
+				"keep_on_timeout": 1,
+			},
+			{
+				"key": "last_reel",
+				"label": "Остання збережена бобіна",
+				"fieldtype": "Link",
+				"link_doctype": "Batch",
+				"description": "Її прибирає «Скасувати збережену бобіну», поки прихідна не проведена",
+				"show_in_app": 1,
 				"preserve_on_switch": 1,
 				"keep_on_timeout": 1,
 			},

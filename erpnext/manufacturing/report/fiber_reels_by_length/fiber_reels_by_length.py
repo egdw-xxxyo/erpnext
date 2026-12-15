@@ -1,6 +1,6 @@
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from erpnext.manufacturing.fo.reels import THICKNESS_ATTRIBUTE
 from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle import get_auto_batch_nos
@@ -14,11 +14,31 @@ STATUSES = ("Needs Inspection", "Passed", "Failed", RETURNED)
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	reels = [reel for reel in _reels(filters) if (reel.km > 0 or filters.show_empty) and _fits(reel, filters)]
-	summary = _gap_summary(reels)
+	summary = [*_unmeasured_summary(reels), *_gap_summary(reels)]
 	if filters.view == BY_REEL:
 		return _reel_columns(), reels, None, None, summary
 	empty = [(0, 0)] if filters.show_empty else []
 	return _range_columns(), _range_rows(reels, [*empty, *_bounds(filters.ranges)]), None, None, summary
+
+
+def _unmeasured_summary(reels):
+	unmeasured = [reel for reel in reels if reel.needs_measurement]
+	if not unmeasured:
+		return []
+	return [
+		{
+			"label": _("Needs measurement, reels"),
+			"value": len(unmeasured),
+			"datatype": "Int",
+			"indicator": "Orange",
+		},
+		{
+			"label": _("Needs measurement, km"),
+			"value": flt(sum(reel.km for reel in unmeasured), 3),
+			"datatype": "Float",
+			"indicator": "Orange",
+		},
+	]
 
 
 def _gap_summary(reels):
@@ -71,6 +91,7 @@ def _batches(filters):
 				("supplier", "=", filters.supplier),
 				("batch_manufacturer", "=", filters.manufacturer),
 				("item", "in", filters.thickness and (_with_thickness(filters.thickness) or [""])),
+				("needs_measurement", "=", filters.needs_measurement and 1),
 				("creation", ">=", filters.from_date),
 				("creation", "<", filters.to_date and frappe.utils.add_days(filters.to_date, 1)),
 			)
@@ -90,6 +111,7 @@ def _batches(filters):
 			"batch_manufacturer",
 			"reel_km",
 			"measured_km",
+			"needs_measurement",
 		],
 		order_by="creation desc",
 		limit_page_length=0,
@@ -195,6 +217,7 @@ def _reels(filters):
 			held=flt(held.get(reel.name), 3),
 			nominal_km=flt(reel.reel_km, 3) or None,
 			measured_km=flt(reel.measured_km, 3) or None,
+			needs_measurement=cint(reel.needs_measurement),
 			gap_km=flt(reel.measured_km - reel.reel_km, 3) if reel.measured_km and reel.reel_km else None,
 			warehouse=warehouse,
 			thickness=thickness.get(reel.item),
@@ -248,6 +271,7 @@ def _range_row(low, high, mine):
 			).items()
 		},
 		**_sums("total", mine),
+		**_sums("unmeasured", [reel for reel in mine if reel.needs_measurement]),
 	}
 
 
@@ -260,6 +284,7 @@ def _reel_row(reel, parent):
 		"range": reel.reel,
 		f"{frappe.scrub(reel.status_key)}_km": reel.km,
 		"total_km": reel.km,
+		"unmeasured_km": reel.km if reel.needs_measurement else None,
 	}
 
 
@@ -297,6 +322,7 @@ def _range_columns():
 		{"fieldname": "range", "label": _("Fiber Left"), "fieldtype": "Data", "width": 170},
 		*(column for status in STATUSES for column in _pair(frappe.scrub(status), _status_label(status))),
 		*_pair("total", _("Total")),
+		*_pair("unmeasured", _("Needs measurement")),
 		*(column for column in _reel_columns() if column["fieldname"] not in details),
 	]
 

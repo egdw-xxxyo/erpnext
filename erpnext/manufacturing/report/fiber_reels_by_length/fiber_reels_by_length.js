@@ -7,6 +7,9 @@ frappe.query_reports["Fiber Reels by Length"] = {
 		if (column.fieldname === "range" && data?.indent === 1) {
 			return frappe.utils.get_form_link("Batch", value, true);
 		}
+		if (column.fieldname === "measured_km" && data?.indent !== 0 && data?.needs_measurement) {
+			return `<span class="text-warning">${__("Measurement pending")}</span>`;
+		}
 		if (value === null || value === undefined) {
 			return "";
 		}
@@ -68,5 +71,6 @@ frappe.query_reports["Fiber Reels by Length"] = {
 		{ fieldname: "warehouse", label: __("Warehouse"), fieldtype: "Link", options: "Warehouse" },
 		{ fieldname: "company", label: __("Company"), fieldtype: "Link", options: "Company" },
 		{ fieldname: "show_empty", label: __("Show Empty Reels"), fieldtype: "Check" },
+		{ fieldname: "needs_measurement", label: __("Needs measurement only"), fieldtype: "Check" },
 	],
 };
