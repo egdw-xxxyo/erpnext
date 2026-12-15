@@ -594,29 +594,32 @@ class ProjectBoard {
 				${overrun}
 				<span class="pb-group-pct" style="left:${this.x(t.span_e + PB_DAY) + 6}px">${Math.round(pct)}%</span>`;
 		}
+		// A name that does not fit goes into a smaller tab stuck to the bar's end, never cut.
+		const pct_text = pct ? ` ${Math.round(pct)}%` : "";
+		const label = `${pb_esc(t.subject)}${pct ? ` <b class="pb-bar-pct">${pct_text.trim()}</b>` : ""}`;
+		const fits = this.text_width(t.subject + pct_text) + 18 <= width;
 		return `
 			<div class="pb-bar pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
 				style="left:${left}px;width:${width}px" title="${pb_esc(title)}">
 				<span class="pb-bar-fill" style="width:${pct}%"></span>
-				${
-					width > 70
-						? `<span class="pb-bar-label">${pb_esc(t.subject)}${
-								pct ? ` <b class="pb-bar-pct">${Math.round(pct)}%</b>` : ""
-						  }</span>`
-						: ""
-				}
+				${fits ? `<span class="pb-bar-label">${label}</span>` : ""}
 				<i class="pb-h pb-h-l"></i><i class="pb-h pb-h-r"></i>
 			</div>
 			${overrun}
 			${
-				width > 70
+				fits
 					? ""
-					: `<span class="pb-bar-out" data-act="info" style="left:${
-							this.x(t.span_e + PB_DAY) + 6
-					  }px">${pb_esc(t.subject)}${
-							pct ? ` <b class="pb-bar-pct">${Math.round(pct)}%</b>` : ""
-					  }</span>`
+					: `<span class="pb-bar-tag pb-bs-${pb_slug(t.status)}" data-act="info"
+						style="left:${left + width - 1}px" title="${pb_esc(title)}">${label}</span>`
 			}`;
+	}
+
+	text_width(text) {
+		if (!this._ctx) {
+			this._ctx = document.createElement("canvas").getContext("2d");
+			this._ctx.font = `600 11px ${getComputedStyle(document.body).fontFamily}`;
+		}
+		return this._ctx.measureText(text).width;
 	}
 
 	warnings(t) {
@@ -811,20 +814,22 @@ class ProjectBoard {
 			const a = this.nodes[d.source];
 			const b = this.nodes[d.target];
 			if (!shown(a) || !shown(b)) return;
-			const x1 = this.x(a.span_e + PB_DAY);
-			const y1 = mid_y(a.name);
+			// Leaves from the bottom (or top) edge just inside the bar's end, clear of the name tab.
+			const down = mid_y(b.name) >= mid_y(a.name);
+			const x1 = Math.max(this.x(a.span_e + PB_DAY) - 6, this.x(a.span_s) + 2);
+			const y1 = mid_y(a.name) + (down ? 10 : -10);
 			const x2 = this.x(b.span_s);
 			const y2 = mid_y(b.name);
 			const ends = `data-a="${pb_esc(a.name)}" data-b="${pb_esc(b.name)}"`;
-			if (x2 - x1 >= 16) {
-				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} H${x1 + 8} V${y2} H${
+			if (x2 - x1 >= 12) {
+				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} V${y2} H${
 					x2 - 2
 				}" marker-end="url(#pb-arrow)"/>`;
 			} else {
-				const yb = y1 + (y2 > y1 ? PB_ROW / 2 : -PB_ROW / 2);
-				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} H${x1 + 8} V${yb} H${
-					x2 - 10
-				} V${y2} H${x2 - 2}" marker-end="url(#pb-arrow)"/>`;
+				const yb = y2 + (down ? -PB_ROW / 2 : PB_ROW / 2);
+				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} V${yb} H${x2 - 10} V${y2} H${
+					x2 - 2
+				}" marker-end="url(#pb-arrow)"/>`;
 			}
 		});
 		this.$grid.find(".pb-outlines").html(outlines);
