@@ -66,6 +66,8 @@ def working_hours(start, end, factors):
 
 
 def task_window(task, now):
+	if task.get("status") == "New":
+		return None
 	start = task.get("act_start_date")
 	if not start and task.get("exp_start_date") and getdate(task.exp_start_date) <= now.date():
 		start = task.exp_start_date
