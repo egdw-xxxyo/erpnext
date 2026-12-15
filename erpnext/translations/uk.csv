@@ -19921,3 +19921,13 @@ Shorter than stated,Коротші за вказане
 "Difference, km","Розбіжність, км"
 Fiber Reels Report,Звіт по бобінах
 Not posted,Не проведено
+"Planned {0} d past the deadline {1}","Заплановано на {0} д після дедлайну {1}"
+"Starts After","Починається після"
+"Can start only when that task is completed","Можна почати лише після завершення тієї задачі"
+"Start after the previous task finishes","Почати після завершення попередньої задачі"
+"It cannot start before the last task at this level is completed","Не можна почати, доки не завершено останню задачу цього рівня"
+"A task cannot start after itself","Задача не може починатися після самої себе"
+"Task {0} can start only after {1} is completed","Задачу {0} можна почати лише після завершення {1}"
+"Previous task is not finished","Попередню задачу не завершено"
+"Committed deadline. Subtasks planned past it stretch the expected end; the excess shows as overrun on the Project Board.","Зобов'язаний дедлайн. Підзадачі, заплановані пізніше, подовжують очікуване завершення; перевищення видно на дошці проєкту як прострочення плану."
+"This task can start only when that task is completed.","Цю задачу можна почати лише після завершення тієї задачі."

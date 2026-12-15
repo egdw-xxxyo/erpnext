@@ -9,7 +9,7 @@ completion is refused while a row is open.
 import frappe
 from frappe import _
 from frappe.desk.form.assign_to import close_all_assignments
-from frappe.utils import add_days, getdate, now_datetime, today
+from frappe.utils import add_days, date_diff, getdate, now_datetime, today
 
 CLOSED = ("Completed", "Cancelled")
 SUBJECT_LENGTH = 140
@@ -17,6 +17,8 @@ SUBJECT_LENGTH = 140
 
 def validate_task(doc, method=None):
 	_map_legacy_status(doc)
+	_sync_deadline(doc)
+	_check_after_task(doc)
 	_sync_rows(doc)
 	_apply_completion(doc)
 	_close_pauses_when_finished(doc)
@@ -34,6 +36,7 @@ def _map_legacy_status(doc):
 
 
 def on_task_update(doc, method=None):
+	_shift_followers(doc)
 	created = _create_subtasks(doc)
 	_propagate_to_holders(doc)
 	if created:
@@ -205,3 +208,82 @@ def _recount(task):
 		{"custom_dod_total": len(rows), "custom_dod_done": sum(1 for done in rows if done)},
 		update_modified=False,
 	)
+
+
+def extend_ancestors(parent_task, end_date):
+	"""Stretch ancestors whose expected end is before `end_date`, outermost first.
+
+	Only the expected end moves; the committed deadline stays, so the board shows the overrun."""
+	if not parent_task or not end_date:
+		return
+	chain = []
+	current = parent_task
+	while current:
+		row = frappe.db.get_value("Task", current, ["name", "parent_task", "exp_end_date"], as_dict=True)
+		if not row:
+			break
+		chain.append(row)
+		current = row.parent_task
+	for row in reversed(chain):
+		if row.exp_end_date and date_diff(end_date, row.exp_end_date) > 0:
+			ancestor = frappe.get_doc("Task", row.name)
+			ancestor.exp_end_date = end_date
+			ancestor.flags.keep_deadline = True
+			ancestor.save(ignore_permissions=True)
+
+
+def _sync_deadline(doc):
+	"""`custom_deadline` follows a manual change of the expected end, not an automatic stretch."""
+	end = getdate(doc.exp_end_date) if doc.exp_end_date else None
+	before = doc.get_doc_before_save()
+	before_end = getdate(before.exp_end_date) if before and before.exp_end_date else None
+	if doc.flags.keep_deadline:
+		if not doc.get("custom_deadline"):
+			doc.custom_deadline = before_end or end
+		return
+	if not doc.get("custom_deadline"):
+		doc.custom_deadline = end
+		return
+	if not before or before_end == end:
+		return
+	before_deadline = getdate(before.custom_deadline) if before.get("custom_deadline") else None
+	if before_deadline == getdate(doc.custom_deadline):
+		doc.custom_deadline = end
+
+
+def _check_after_task(doc):
+	after = doc.get("custom_after_task")
+	if not after:
+		return
+	if after == doc.name:
+		frappe.throw(_("A task cannot start after itself"))
+	prev = frappe.db.get_value("Task", after, ["subject", "status", "exp_end_date"], as_dict=True)
+	if not prev:
+		return
+	before = doc.get_doc_before_save()
+	starting = doc.status not in ("New", "Cancelled") and (not before or before.status == "New")
+	if starting and prev.status != "Completed":
+		frappe.throw(
+			_("Task {0} can start only after {1} is completed").format(
+				frappe.bold(doc.subject), frappe.bold(prev.subject)
+			),
+			title=_("Previous task is not finished"),
+		)
+	if doc.status == "New" and prev.exp_end_date and doc.exp_start_date:
+		if getdate(doc.exp_start_date) <= getdate(prev.exp_end_date):
+			length = date_diff(doc.exp_end_date, doc.exp_start_date) if doc.exp_end_date else 0
+			doc.exp_start_date = add_days(getdate(prev.exp_end_date), 1)
+			doc.exp_end_date = add_days(doc.exp_start_date, max(length, 0))
+			extend_ancestors(doc.parent_task, doc.exp_end_date)
+
+
+def _shift_followers(doc):
+	before = doc.get_doc_before_save()
+	if not before or not doc.exp_end_date:
+		return
+	if before.exp_end_date and getdate(before.exp_end_date) == getdate(doc.exp_end_date):
+		return
+	for name in frappe.get_all(
+		"Task", filters={"custom_after_task": doc.name, "status": "New"}, pluck="name"
+	):
+		frappe.get_doc("Task", name).save(ignore_permissions=True)

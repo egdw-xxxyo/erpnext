@@ -5,9 +5,10 @@ import json
 import frappe
 from frappe import _
 from frappe.desk.form import assign_to
-from frappe.utils import add_days, cint, date_diff, getdate
+from frappe.utils import add_days, cint, getdate
 
 from erpnext.projects.board import pauses, spend, timing
+from erpnext.projects.board.dod import extend_ancestors
 
 TASK_FIELDS = [
 	"name",
@@ -28,9 +29,20 @@ TASK_FIELDS = [
 	"custom_dod_total",
 	"custom_dod_done",
 	"custom_is_paused",
+	"custom_deadline",
+	"custom_after_task",
 	"_assign",
 ]
-EDITABLE = ("subject", "status", "priority", "exp_start_date", "exp_end_date", "description")
+EDITABLE = (
+	"subject",
+	"status",
+	"priority",
+	"exp_start_date",
+	"exp_end_date",
+	"description",
+	"custom_deadline",
+	"custom_after_task",
+)
 
 
 @frappe.whitelist()
@@ -130,6 +142,8 @@ def get_task(task: str):
 		"description": doc.description,
 		"exp_start_date": getdate(doc.exp_start_date) if doc.exp_start_date else None,
 		"exp_end_date": getdate(doc.exp_end_date) if doc.exp_end_date else None,
+		"custom_deadline": doc.get("custom_deadline"),
+		"custom_after_task": doc.get("custom_after_task"),
 		"is_group": doc.is_group,
 		"parent_task": doc.parent_task,
 		"project": doc.project,
@@ -170,8 +184,10 @@ def create_task(
 	exp_end_date: str | None = None,
 	assignees: str | list | None = None,
 	description: str | None = None,
+	after_previous: int = 0,
 ):
 	frappe.has_permission("Project", "read", project, throw=True)
+	previous = _last_sibling(project, parent_task) if cint(after_previous) else None
 	if parent_task:
 		parent = frappe.get_doc("Task", parent_task)
 		parent.check_permission("write")
@@ -192,9 +208,10 @@ def create_task(
 			"exp_start_date": exp_start_date or None,
 			"exp_end_date": exp_end_date or exp_start_date or None,
 			"description": description,
+			"custom_after_task": previous,
 		}
 	)
-	_extend_ancestors(parent_task, doc.exp_end_date)
+	extend_ancestors(parent_task, doc.exp_end_date)
 	doc.insert()
 	_set_assignees(doc.name, assignees)
 	return doc.name
@@ -208,7 +225,7 @@ def update_task(task: str, values: str | dict, assignees: str | list | None = No
 	doc.check_permission("write")
 	doc.update({key: values[key] for key in EDITABLE if key in values})
 	if doc.exp_end_date:
-		_extend_ancestors(doc.parent_task, doc.exp_end_date)
+		extend_ancestors(doc.parent_task, doc.exp_end_date)
 	doc.save()
 	if assignees is not None:
 		_set_assignees(task, assignees)
@@ -226,7 +243,7 @@ def reschedule(
 		return _shift_subtree(doc, shift_days)
 	if not exp_start_date or not exp_end_date:
 		frappe.throw(_("Start and end dates are required"))
-	_extend_ancestors(doc.parent_task, exp_end_date)
+	extend_ancestors(doc.parent_task, exp_end_date)
 	doc.exp_start_date = exp_start_date
 	doc.exp_end_date = exp_end_date
 	doc.save()
@@ -301,7 +318,7 @@ def _shift_subtree(doc, days):
 	)
 	ends = [n.exp_end_date for n in nodes if n.exp_end_date]
 	if days > 0 and ends:
-		_extend_ancestors(doc.parent_task, add_days(max(ends), days))
+		extend_ancestors(doc.parent_task, add_days(max(ends), days))
 	moved = 0
 	for node in nodes:
 		if not node.exp_start_date and not node.exp_end_date:
@@ -312,30 +329,13 @@ def _shift_subtree(doc, days):
 			task.exp_start_date = add_days(task.exp_start_date, days)
 		if task.exp_end_date:
 			task.exp_end_date = add_days(task.exp_end_date, days)
+		if task.get("custom_deadline"):
+			task.custom_deadline = add_days(task.custom_deadline, days)
+		task.flags.keep_deadline = True
 		task.flags.ignore_recursion_check = True
 		task.save()
 		moved += 1
 	return {"moved": moved}
-
-
-def _extend_ancestors(parent_task, end_date):
-	"""Stretch ancestors whose expected end is before `end_date`, outermost first."""
-	if not parent_task or not end_date:
-		return
-	chain = []
-	current = parent_task
-	while current:
-		row = frappe.db.get_value("Task", current, ["name", "parent_task", "exp_end_date"], as_dict=True)
-		if not row:
-			break
-		chain.append(row)
-		current = row.parent_task
-	for row in reversed(chain):
-		if row.exp_end_date and date_diff(end_date, row.exp_end_date) > 0:
-			ancestor = frappe.get_doc("Task", row.name)
-			ancestor.check_permission("write")
-			ancestor.exp_end_date = end_date
-			ancestor.save()
 
 
 def _set_assignees(task, assignees):
@@ -373,14 +373,33 @@ def _pause_rows(names):
 
 
 def _dependencies(tasks):
+	"""Finish-to-start links: plain `depends_on` rows (a group's rows are its children) and `Starts After`."""
 	plain = [t.name for t in tasks if not t.is_group]
-	if not plain:
-		return []
-	return frappe.get_all(
-		"Task Depends On",
-		filters={"parenttype": "Task", "parent": ["in", plain]},
-		fields=["task as source", "parent as target"],
+	rows = (
+		frappe.get_all(
+			"Task Depends On",
+			filters={"parenttype": "Task", "parent": ["in", plain]},
+			fields=["task as source", "parent as target"],
+		)
+		if plain
+		else []
 	)
+	rows += [{"source": t.custom_after_task, "target": t.name} for t in tasks if t.get("custom_after_task")]
+	unique = {}
+	for row in rows:
+		unique.setdefault((row["source"], row["target"]), row)
+	return list(unique.values())
+
+
+def _last_sibling(project, parent_task):
+	rows = frappe.get_all(
+		"Task",
+		filters={"project": project, "parent_task": parent_task or ["is", "not set"]},
+		fields=["name"],
+		order_by="rgt desc",
+		limit=1,
+	)
+	return rows[0].name if rows else None
 
 
 def _users(users):

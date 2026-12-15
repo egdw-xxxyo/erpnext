@@ -431,10 +431,91 @@
 }
 
 .pb-bar-group {
-	top: 11px;
-	height: 12px;
+	top: 18px;
+	height: 10px;
 	border-radius: 2px;
 	background: var(--gray-500, #888);
+}
+
+.pb-group-label {
+	position: absolute;
+	top: 2px;
+	max-width: 600px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 14px;
+	white-space: nowrap;
+	color: var(--text-color);
+	pointer-events: none;
+}
+
+.pb-group-pct {
+	position: absolute;
+	top: 15px;
+	font-size: 10px;
+	font-weight: 600;
+	color: var(--text-muted);
+	pointer-events: none;
+}
+
+.pb-overrun {
+	position: absolute;
+	top: 5px;
+	height: 24px;
+	z-index: 3;
+	pointer-events: none;
+	border: 1px dashed var(--yellow-600, #d39e00);
+	border-radius: 4px;
+	background: repeating-linear-gradient(
+		-45deg,
+		rgba(255, 196, 0, 0.35),
+		rgba(255, 196, 0, 0.35) 5px,
+		rgba(255, 196, 0, 0.15) 5px,
+		rgba(255, 196, 0, 0.15) 10px
+	);
+}
+
+.pb-overrun-group {
+	top: 15px;
+	height: 16px;
+}
+
+.pb-ic-overrun {
+	color: var(--yellow-600, #d39e00);
+}
+
+.pb-outlines {
+	position: absolute;
+	inset: 0;
+}
+
+.pb-outline {
+	position: absolute;
+	border: 1px solid var(--gray-400, #bbb);
+	border-radius: 6px;
+	background: rgba(127, 127, 127, 0.05);
+}
+
+.pb-deps .pb-link-tree {
+	stroke: var(--gray-400, #aaa);
+	stroke-width: 1;
+}
+
+.pb-deps .pb-link-fs {
+	stroke: var(--gray-700, #555);
+	stroke-width: 1.4;
+}
+
+.pb-body .pb-time {
+	cursor: grab;
+}
+
+body.pb-panning,
+body.pb-panning * {
+	cursor: grabbing !important;
+	user-select: none;
 }
 
 .pb-bar-group .pb-bar-fill {

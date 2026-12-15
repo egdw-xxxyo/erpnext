@@ -6031,6 +6031,23 @@ def create_project_board_fields():
 	fields = [
 		{
 			"dt": "Task",
+			"fieldname": "custom_deadline",
+			"fieldtype": "Date",
+			"label": "Deadline",
+			"insert_after": "exp_end_date",
+			"description": "Committed deadline. Subtasks planned past it stretch the expected end; the excess shows as overrun on the Project Board.",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_after_task",
+			"fieldtype": "Link",
+			"options": "Task",
+			"label": "Starts After",
+			"insert_after": "custom_deadline",
+			"description": "This task can start only when that task is completed.",
+		},
+		{
+			"dt": "Task",
 			"fieldname": "custom_dod_section",
 			"fieldtype": "Section Break",
 			"label": "Definition of Done",

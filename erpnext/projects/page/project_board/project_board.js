@@ -263,6 +263,12 @@ class ProjectBoard {
 			});
 			t.span_s = s;
 			t.span_e = e;
+			const due = t.custom_deadline || t.exp_end_date;
+			t.deadline = due ? pb_utc(due) : null;
+			t.overrun =
+				t.deadline !== null && e !== null && e > t.deadline
+					? Math.round((e - t.deadline) / PB_DAY)
+					: 0;
 			if (s !== null) lo = Math.min(lo, s);
 			if (e !== null) hi = Math.max(hi, e);
 		};
@@ -432,7 +438,7 @@ class ProjectBoard {
 		const frac = (now.getHours() * 60 + now.getMinutes()) / 1440;
 		html += `<div class="pb-now" style="left:${this.x(this.today) + frac * this.ppd}px"
 			title="${__("Now")}"></div>`;
-		html += `<svg class="pb-deps"></svg>`;
+		html += `<div class="pb-outlines"></div><svg class="pb-deps"></svg>`;
 		return html;
 	}
 
@@ -478,6 +484,11 @@ class ProjectBoard {
 		}
 		if (t.custom_is_paused)
 			badges.push(`<i class="fa fa-pause-circle pb-ic-paused" title="${__("Paused")}"></i>`);
+		if (t.overrun) {
+			badges.push(
+				`<i class="fa fa-clock-o pb-ic-overrun" title="${pb_esc(this.overrun_text(t))}"></i>`
+			);
+		}
 		if (this.is_overdue(t)) {
 			badges.push(`<i class="fa fa-exclamation-triangle pb-ic-overdue"
 				title="${__("Overdue: deadline {0}", [
@@ -531,13 +542,31 @@ class ProjectBoard {
 		const dates = `${frappe.datetime.str_to_user(pb_iso(t.span_s))} → ${frappe.datetime.str_to_user(
 			pb_iso(t.span_e)
 		)}`;
+		const title = [t.subject, dates, t.overrun ? this.overrun_text(t) : ""].filter(Boolean).join("\n");
+		let overrun = "";
+		if (t.overrun) {
+			const from = this.x(t.deadline + PB_DAY);
+			overrun = `<div class="pb-overrun${group ? " pb-overrun-group" : ""}"
+				style="left:${from}px;width:${this.x(t.span_e + PB_DAY) - from}px"></div>`;
+		}
+		if (group) {
+			return `
+				<span class="pb-group-label" style="left:${left}px">${pb_esc(t.subject)}</span>
+				<div class="pb-bar pb-bar-group pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
+					style="left:${left}px;width:${width}px" title="${pb_esc(title)}">
+					<span class="pb-bar-fill" style="width:${pct}%"></span>
+				</div>
+				${overrun}
+				<span class="pb-group-pct" style="left:${left + width + 6}px">${Math.round(pct)}%</span>`;
+		}
 		return `
-			<div class="pb-bar${group ? " pb-bar-group" : ""} pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
-				style="left:${left}px;width:${width}px" title="${pb_esc(t.subject)}\n${dates}">
+			<div class="pb-bar pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
+				style="left:${left}px;width:${width}px" title="${pb_esc(title)}">
 				<span class="pb-bar-fill" style="width:${pct}%"></span>
 				${width > 70 ? `<span class="pb-bar-label">${pb_esc(t.subject)}</span>` : ""}
-				${group ? "" : `<i class="pb-h pb-h-l"></i><i class="pb-h pb-h-r"></i>`}
+				<i class="pb-h pb-h-l"></i><i class="pb-h pb-h-r"></i>
 			</div>
+			${overrun}
 			${
 				width > 70
 					? ""
@@ -545,6 +574,13 @@ class ProjectBoard {
 							t.subject
 					  )}</span>`
 			}`;
+	}
+
+	overrun_text(t) {
+		return __("Planned {0} d past the deadline {1}", [
+			t.overrun,
+			frappe.datetime.str_to_user(pb_iso(t.deadline)),
+		]);
 	}
 
 	pauses_html(t) {
@@ -573,25 +609,68 @@ class ProjectBoard {
 		return (this.data.users[user] && this.data.users[user].full_name) || user || "";
 	}
 
-	draw_deps() {
+	draw_links() {
 		const $svg = this.$grid.find(".pb-deps");
 		if (!$svg.length) return;
-		let paths = "";
+		const idx = this.row_index;
+		const mid_y = (name) => idx[name] * PB_ROW + PB_ROW / 2;
+		const shown = (t) => t && idx[t.name] !== undefined && t.span_s !== null;
+		const followers = new Set(
+			this.data.dependencies.filter((d) => shown(this.nodes[d.source])).map((d) => d.target)
+		);
+		let tree = "";
+		let outlines = "";
+		Object.entries(this.kids).forEach(([name, kids]) => {
+			const g = this.nodes[name];
+			if (!shown(g) || this.collapsed.has(name)) return;
+			const visible_kids = kids.filter((k) => idx[k] !== undefined);
+			if (!visible_kids.length) return;
+			const last = Math.max(...this.subtree(name).map((n) => (idx[n] === undefined ? -1 : idx[n])));
+			const pad = Math.max(12 - g.depth * 2, 9);
+			const x0 = this.x(g.span_s) - pad;
+			const x1 = this.x(g.span_e + PB_DAY) + pad;
+			outlines += `<div class="pb-outline" style="left:${x0}px;width:${x1 - x0}px;top:${
+				idx[name] * PB_ROW + 1
+			}px;height:${(last + 1 - idx[name]) * PB_ROW - 2}px"></div>`;
+			const gx = this.x(g.span_s);
+			const trunk = gx - 7;
+			const gy = idx[name] * PB_ROW + 22;
+			visible_kids.forEach((k) => {
+				const c = this.nodes[k];
+				if (!shown(c) || followers.has(k)) return;
+				tree += `<path class="pb-link-tree" d="M${gx},${gy} H${trunk} V${mid_y(k)} H${
+					this.x(c.span_s) - 2
+				}" marker-end="url(#pb-arrow-tree)"/>`;
+			});
+		});
+		let fs = "";
 		this.data.dependencies.forEach((d) => {
 			const a = this.nodes[d.source];
 			const b = this.nodes[d.target];
-			if (!a || !b || a.span_e === null || b.span_s === null) return;
-			if (this.row_index[a.name] === undefined || this.row_index[b.name] === undefined) return;
+			if (!shown(a) || !shown(b)) return;
 			const x1 = this.x(a.span_e + PB_DAY);
-			const y1 = this.row_index[a.name] * PB_ROW + PB_ROW / 2;
+			const y1 = mid_y(a.name);
 			const x2 = this.x(b.span_s);
-			const y2 = this.row_index[b.name] * PB_ROW + PB_ROW / 2;
-			const mid = x1 + 8;
-			paths += `<path d="M${x1},${y1} H${mid} V${y2} H${x2 - 2}" marker-end="url(#pb-arrow)"/>`;
+			const y2 = mid_y(b.name);
+			if (x2 - x1 >= 16) {
+				fs += `<path class="pb-link-fs" d="M${x1},${y1} H${x1 + 8} V${y2} H${
+					x2 - 2
+				}" marker-end="url(#pb-arrow)"/>`;
+			} else {
+				const yb = y1 + (y2 > y1 ? PB_ROW / 2 : -PB_ROW / 2);
+				fs += `<path class="pb-link-fs" d="M${x1},${y1} H${x1 + 8} V${yb} H${x2 - 10} V${y2} H${
+					x2 - 2
+				}" marker-end="url(#pb-arrow)"/>`;
+			}
 		});
+		this.$grid.find(".pb-outlines").html(outlines);
 		$svg.attr({ width: this.days * this.ppd, height: this.visible.length * PB_ROW }).html(`
-			<defs><marker id="pb-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7"
-				orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker></defs>${paths}`);
+			<defs>
+				<marker id="pb-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7"
+					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
+				<marker id="pb-arrow-tree" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6"
+					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
+			</defs>${tree}${fs}`);
 	}
 
 	render_selection() {
@@ -601,7 +680,7 @@ class ProjectBoard {
 		(this.range || []).forEach((n) => mark(n, "pb-in-range"));
 		mark(this.sel.a, "pb-sel-a");
 		mark(this.sel.b, "pb-sel-b");
-		this.draw_deps();
+		this.draw_links();
 	}
 
 	render_summary() {
@@ -716,6 +795,7 @@ class ProjectBoard {
 			}
 		});
 		this.$grid.on("mousedown", ".pb-bar", (e) => this.start_drag(e, $(e.currentTarget)));
+		this.$scroll.on("mousedown", (e) => this.start_pan(e));
 		this.$grid.on("dblclick", ".pb-row[data-name] .pb-time", (e) => {
 			if ($(e.target).closest(".pb-bar").length) return;
 			const name = $(e.currentTarget).closest(".pb-row").attr("data-name");
@@ -725,6 +805,34 @@ class ProjectBoard {
 			const day = pb_iso(this.origin + Math.floor(offset / this.ppd) * PB_DAY);
 			this.save_dates(name, day, day);
 		});
+	}
+
+	// Drag the empty timeline to scroll it, like a map.
+	start_pan(e) {
+		if (e.button !== 0 || this.dragging) return;
+		if (!$(e.target).closest(".pb-time").length || $(e.target).closest(".pb-bar, .pb-pause").length)
+			return;
+		e.preventDefault();
+		const x0 = e.pageX;
+		const y0 = e.pageY;
+		const left0 = this.$scroll.scrollLeft();
+		const top0 = this.$scroll.scrollTop();
+		let moved = false;
+		$(document)
+			.on("mousemove.pbpan", (ev) => {
+				const dx = ev.pageX - x0;
+				const dy = ev.pageY - y0;
+				if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+				if (!moved) {
+					moved = true;
+					$("body").addClass("pb-panning");
+				}
+				this.$scroll.scrollLeft(left0 - dx).scrollTop(top0 - dy);
+			})
+			.on("mouseup.pbpan", () => {
+				$(document).off("mousemove.pbpan mouseup.pbpan");
+				$("body").removeClass("pb-panning");
+			});
 	}
 
 	toggle(name) {
@@ -906,6 +1014,12 @@ class ProjectBoard {
 						frappe.db.get_link_options("User", txt, { enabled: 1, user_type: "System User" }),
 				},
 				{ fieldname: "description", label: __("Description"), fieldtype: "Small Text" },
+				{
+					fieldname: "after_previous",
+					label: __("Start after the previous task finishes"),
+					fieldtype: "Check",
+					description: __("It cannot start before the last task at this level is completed"),
+				},
 			],
 			primary_action_label: __("Create"),
 			primary_action: async (values) => {
@@ -919,6 +1033,7 @@ class ProjectBoard {
 						exp_end_date: values.exp_end_date || values.exp_start_date,
 						assignees: values.assignees || [],
 						description: values.description,
+						after_previous: values.after_previous ? 1 : 0,
 					});
 					d.hide();
 					if (values.parent_task) {
@@ -1327,6 +1442,15 @@ class ProjectBoard {
 				{ fieldtype: "Column Break" },
 				{ fieldname: "exp_start_date", label: __("Expected Start Date"), fieldtype: "Date" },
 				{ fieldname: "exp_end_date", label: __("Expected End Date"), fieldtype: "Date" },
+				{ fieldname: "custom_deadline", label: __("Deadline"), fieldtype: "Date" },
+				{
+					fieldname: "custom_after_task",
+					label: __("Starts After"),
+					fieldtype: "Link",
+					options: "Task",
+					description: __("Can start only when that task is completed"),
+					get_query: () => ({ filters: { project: this.project, name: ["!=", t.name] } }),
+				},
 				{ fieldtype: "Section Break" },
 				{
 					fieldname: "assignees",
@@ -1345,6 +1469,8 @@ class ProjectBoard {
 			priority: detail.priority,
 			exp_start_date: detail.exp_start_date,
 			exp_end_date: detail.exp_end_date,
+			custom_deadline: detail.custom_deadline,
+			custom_after_task: detail.custom_after_task,
 			assignees: detail.assignees,
 			description: detail.description,
 		});
@@ -1364,6 +1490,8 @@ class ProjectBoard {
 							priority: values.priority,
 							exp_start_date: values.exp_start_date || null,
 							exp_end_date: values.exp_end_date || null,
+							custom_deadline: values.custom_deadline || null,
+							custom_after_task: values.custom_after_task || null,
 							description: values.description,
 						},
 						assignees: values.assignees || [],
