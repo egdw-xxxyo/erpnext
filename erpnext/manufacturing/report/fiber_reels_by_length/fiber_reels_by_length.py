@@ -14,10 +14,34 @@ STATUSES = ("Needs Inspection", "Passed", "Failed", RETURNED)
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	reels = [reel for reel in _reels(filters) if (reel.km > 0 or filters.show_empty) and _fits(reel, filters)]
+	summary = _gap_summary(reels)
 	if filters.view == BY_REEL:
-		return _reel_columns(), reels
+		return _reel_columns(), reels, None, None, summary
 	empty = [(0, 0)] if filters.show_empty else []
-	return _range_columns(), _range_rows(reels, [*empty, *_bounds(filters.ranges)])
+	return _range_columns(), _range_rows(reels, [*empty, *_bounds(filters.ranges)]), None, None, summary
+
+
+def _gap_summary(reels):
+	compared = [reel for reel in reels if reel.gap_km is not None]
+	if not compared:
+		return []
+	short = [reel for reel in compared if reel.gap_km < 0]
+	gap = flt(sum(reel.gap_km for reel in compared), 3)
+	return [
+		{"label": _("Reels with manufacturer's length"), "value": len(compared), "datatype": "Int"},
+		{
+			"label": _("Shorter than stated"),
+			"value": len(short),
+			"datatype": "Int",
+			"indicator": "Red" if short else "Green",
+		},
+		{
+			"label": _("Actual minus manufacturer's, km"),
+			"value": gap,
+			"datatype": "Float",
+			"indicator": "Red" if gap < 0 else "Green",
+		},
+	]
 
 
 def _fits(reel, filters):
@@ -46,7 +70,7 @@ def _batches(filters):
 				("item", "=", filters.item_code),
 				("supplier", "=", filters.supplier),
 				("batch_manufacturer", "=", filters.manufacturer),
-				("name", "in", filters.thickness and (_with_thickness(filters.thickness) or [""])),
+				("item", "in", filters.thickness and (_with_thickness(filters.thickness) or [""])),
 				("creation", ">=", filters.from_date),
 				("creation", "<", filters.to_date and frappe.utils.add_days(filters.to_date, 1)),
 			)
@@ -64,28 +88,52 @@ def _batches(filters):
 			"qc_status",
 			"returned_from_reject",
 			"batch_manufacturer",
+			"reel_km",
+			"measured_km",
 		],
 		order_by="creation desc",
 		limit_page_length=0,
 	)
 
 
+def _as_list(value):
+	return frappe.parse_json(value) if isinstance(value, str) and value.startswith("[") else value
+
+
 def _with_thickness(value):
+	values = _as_list(value)
 	return frappe.get_all(
-		"Batch Attribute",
-		filters={"parenttype": "Batch", "attribute": THICKNESS_ATTRIBUTE, "attribute_value": value},
+		"Item Variant Attribute",
+		filters={
+			"parenttype": "Item",
+			"attribute": THICKNESS_ATTRIBUTE,
+			"attribute_value": ("in", values) if isinstance(values, list) else values,
+		},
 		pluck="parent",
 	)
 
 
-def _thickness(names):
+@frappe.whitelist()
+def thickness_options(txt: str | None = None):
+	frappe.has_permission("Batch", "read", throw=True)
+	values = frappe.get_all(
+		"Item Attribute Value",
+		filters={"parent": THICKNESS_ATTRIBUTE, "parenttype": "Item Attribute"},
+		fields=["attribute_value"],
+		order_by="idx",
+		pluck="attribute_value",
+	)
+	return [{"value": value, "description": ""} for value in values if (txt or "").lower() in value.lower()]
+
+
+def _thickness(items):
 	return dict(
 		frappe.get_all(
-			"Batch Attribute",
+			"Item Variant Attribute",
 			filters={
-				"parenttype": "Batch",
+				"parenttype": "Item",
 				"attribute": THICKNESS_ATTRIBUTE,
-				"parent": ("in", names or [""]),
+				"parent": ("in", list(items) or [""]),
 			},
 			fields=["parent", "attribute_value"],
 			as_list=True,
@@ -136,7 +184,7 @@ def _held(reels):
 def _reels(filters):
 	batches = [reel for reel in _batches(filters) if not filters.status or _status(reel) == filters.status]
 	stock, held = _stock(batches, filters.company), _held(batches)
-	thickness = _thickness([reel.name for reel in batches])
+	thickness = _thickness({reel.item for reel in batches})
 	return [
 		frappe._dict(
 			reel=reel.name,
@@ -145,8 +193,11 @@ def _reels(filters):
 			status=_status_label(_status(reel)),
 			km=flt(km, 3),
 			held=flt(held.get(reel.name), 3),
+			nominal_km=flt(reel.reel_km, 3) or None,
+			measured_km=flt(reel.measured_km, 3) or None,
+			gap_km=flt(reel.measured_km - reel.reel_km, 3) if reel.measured_km and reel.reel_km else None,
 			warehouse=warehouse,
-			thickness=thickness.get(reel.name),
+			thickness=thickness.get(reel.item),
 			manufacturer=reel.batch_manufacturer,
 			supplier=reel.supplier,
 			received_on=reel.creation.date(),
@@ -262,6 +313,27 @@ def _reel_columns():
 			"fieldtype": "Float",
 			"precision": 1,
 			"width": 130,
+		},
+		{
+			"fieldname": "nominal_km",
+			"label": _("Manufacturer's, km"),
+			"fieldtype": "Float",
+			"precision": 3,
+			"width": 130,
+		},
+		{
+			"fieldname": "measured_km",
+			"label": _("Actual (measured), km"),
+			"fieldtype": "Float",
+			"precision": 3,
+			"width": 150,
+		},
+		{
+			"fieldname": "gap_km",
+			"label": _("Difference, km"),
+			"fieldtype": "Float",
+			"precision": 3,
+			"width": 120,
 		},
 		{"fieldname": "warehouse", "label": _("Warehouse"), "fieldtype": "Data", "width": 160},
 		{"fieldname": "thickness", "label": _("Thickness"), "fieldtype": "Data", "width": 100},
