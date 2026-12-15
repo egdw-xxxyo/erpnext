@@ -1387,7 +1387,7 @@ def create_production_unit_fields():
 	permanent serial points back at the Production Unit whose stage journal is its whole history.
 	"""
 	_create_custom_fields(
-		[
+		fields := [
 			{
 				"dt": "Batch",
 				"fieldname": "qc_status",
@@ -1402,20 +1402,43 @@ def create_production_unit_fields():
 				"dt": "Batch",
 				"fieldname": "reel_km",
 				"fieldtype": "Float",
-				"label": "Довжина, км",
+				"label": "Довжина від виробника, км",
 				"insert_after": "qc_status",
 				"precision": "3",
 				"read_only": 1,
 				"no_copy": 1,
 				"in_list_view": 1,
-				"description": "Довжина бобіни з приймання або інвентаризації — видно ще до проведення",
+				"description": "Як вказав виробник, не фактична довжина. За нею бобіна в прихідній накладній, замовленні й рахунку. Порожньо, якщо при прийманні її не вводили",
+			},
+			{
+				"dt": "Batch",
+				"fieldname": "measured_km",
+				"fieldtype": "Float",
+				"label": "Фактична довжина (замір), км",
+				"insert_after": "reel_km",
+				"precision": "3",
+				"read_only": 1,
+				"no_copy": 1,
+				"in_list_view": 1,
+				"description": "Виміряна рефлектометром або введена вручну на посту — скільки волокна на бобіні насправді",
+			},
+			{
+				"dt": "Batch",
+				"fieldname": "awaiting_posting",
+				"fieldtype": "Check",
+				"label": "Очікує проведення",
+				"insert_after": "measured_km",
+				"read_only": 1,
+				"hidden": 1,
+				"no_copy": 1,
+				"description": "Документ, що створив партію (прихідна накладна, оприбуткування), ще не проведено",
 			},
 			{
 				"dt": "Batch",
 				"fieldname": "returned_from_reject",
 				"fieldtype": "Check",
 				"label": "Повернута з браку",
-				"insert_after": "reel_km",
+				"insert_after": "measured_km",
 				"read_only": 1,
 			},
 			{
@@ -1541,6 +1564,26 @@ def create_production_unit_fields():
 			},
 		]
 	)
+	[
+		_sync_field_properties("Batch", fieldname, ("label", "description"), fields)
+		for fieldname in ("reel_km", "measured_km")
+	]
+	[
+		frappe.make_property_setter(
+			{
+				"doctype": "Batch",
+				"fieldname": "batch_qty",
+				"property": prop,
+				"value": value,
+				"property_type": "Data" if prop == "label" else "Small Text",
+			},
+			validate_fields_for_doctype=False,
+		)
+		for prop, value in (
+			("label", "Залишок за обліком"),
+			("description", "За складськими рухами партії, не замір"),
+		)
+	]
 	backfill_workstation_barcodes()
 
 

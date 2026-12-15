@@ -19908,3 +19908,16 @@ Open a reel or a piece first,Спочатку відкрийте бобіну а
 "3M","3 міс"
 "1Y","1 рік"
 "Fit","Вмістити"
+Enter the manufacturer's length: the order and the invoice count reels by it,Вкажіть довжину від виробника: за нею рахують бобіни замовлення й рахунок
+"Manufacturer {0} km, actual {1} km ({2} km)","Від виробника {0} км, фактично {1} км ({2} км)"
+Actual length matches the manufacturer's: {0} km,Фактична довжина збігається з вказаною виробником: {0} км
+Actually {0} km shorter than the manufacturer stated: {1} km instead of {2} km,"Фактично на {0} км коротша, ніж вказав виробник: {1} км замість {2} км"
+Actually {0} km longer than the manufacturer stated: {1} km instead of {2} km,"Фактично на {0} км довша, ніж вказав виробник: {1} км замість {2} км"
+Reels with manufacturer's length,Бобін з довжиною від виробника
+Shorter than stated,Коротші за вказане
+"Actual minus manufacturer's, km","Фактично мінус від виробника, км"
+"Manufacturer's, km","Від виробника, км"
+"Actual (measured), km","Фактично (замір), км"
+"Difference, km","Розбіжність, км"
+Fiber Reels Report,Звіт по бобінах
+Not posted,Не проведено

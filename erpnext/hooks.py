@@ -132,6 +132,7 @@ doctype_js = {
 	"Serial and Batch Bundle": "public/js/custom/serial_and_batch_bundle.js",
 	"Batch": [
 		"public/js/custom/batch_qc.js",
+		"public/js/custom/batch_posting.js",
 		"public/js/custom/fo_batch.js",
 		"public/js/custom/unit_genealogy.js",
 	],
@@ -190,6 +191,7 @@ doctype_js = {
 	"Stock Reconciliation": "public/js/responsible_employee.js",
 }
 doctype_list_js = {
+	"Batch": "public/js/custom/batch_posting_list.js",
 	"Workstation": "public/js/custom/fo_workstation_list.js",
 	"Repair Unit": "public/js/custom/repair_unit_list.js",
 	"Purchase Invoice": "public/js/custom/purchase_invoice_vat_list.js",
@@ -807,7 +809,9 @@ doc_events = {
 			# record which fiber reel each produced optical spool was wound from
 			"erpnext.devices.spool_lineage.stamp_source_batch",
 			"erpnext.crm.doctype.lead_expense.lead_expense.sync_stock_entry_status",
+			"erpnext.stock.batch_posting.sync",
 		],
+		"before_cancel": "erpnext.stock.batch_posting.sync",
 		"on_cancel": [
 			"erpnext.support.service_repair.cancel_stock_entry",
 			"erpnext.stock.doctype.material_request.material_request.update_completed_and_requested_qty",
@@ -1029,7 +1033,11 @@ doc_events = {
 		"on_trash": "erpnext.stock.doctype.package.package.unlink_packages_from_purchase_receipt",
 		# not posted later than a shipment of its own serials
 		"before_submit": "erpnext.stock.serial_receipt_guard.block_receipt_after_shipment",
-		"on_submit": "erpnext.buying.doctype.consolidated_purchase_order.consolidated_purchase_order.sync_linked_consolidated_purchase_order_progress",
+		"on_submit": [
+			"erpnext.buying.doctype.consolidated_purchase_order.consolidated_purchase_order.sync_linked_consolidated_purchase_order_progress",
+			"erpnext.stock.batch_posting.sync",
+		],
+		"before_cancel": "erpnext.stock.batch_posting.sync",
 		"on_cancel": [
 			"erpnext.stock.doctype.package.package.unlink_packages_from_purchase_receipt",
 			"erpnext.buying.doctype.consolidated_purchase_order.consolidated_purchase_order.sync_linked_consolidated_purchase_order_progress",

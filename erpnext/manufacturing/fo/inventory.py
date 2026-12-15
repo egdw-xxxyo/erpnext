@@ -85,7 +85,8 @@ def _new_piece(context, km):
 			"batch_id": code,
 			"item": context.get("item_code"),
 			"qc_status": batch_qc.NEEDS,
-			"reel_km": km,
+			"measured_km": km,
+			"awaiting_posting": 1,
 			"batch_attributes": batch_attributes.as_rows(
 				{reels.THICKNESS_ATTRIBUTE: reels.fiber_thickness(context.get("item_code"))}
 			),

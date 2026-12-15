@@ -10,6 +10,11 @@ frappe.query_reports["Fiber Reels by Length"] = {
 		if (value === null || value === undefined) {
 			return "";
 		}
+		if (column.fieldname === "gap_km" && value) {
+			const color = value < 0 ? "var(--red-600)" : "var(--green-600)";
+			const shown = (value > 0 ? "+" : "") + format_number(value, null, 3);
+			return `<span style="color:${color};font-weight:600">${shown}</span>`;
+		}
 		return default_formatter(value, row, column, data);
 	},
 	filters: [
@@ -46,7 +51,16 @@ frappe.query_reports["Fiber Reels by Length"] = {
 		},
 		{ fieldname: "manufacturer", label: __("Manufacturer"), fieldtype: "Link", options: "Manufacturer" },
 		{ fieldname: "supplier", label: __("Supplier"), fieldtype: "Link", options: "Supplier" },
-		{ fieldname: "thickness", label: __("Thickness"), fieldtype: "Data" },
+		{
+			fieldname: "thickness",
+			label: __("Thickness"),
+			fieldtype: "MultiSelectList",
+			get_data: (txt) =>
+				frappe.xcall(
+					"erpnext.manufacturing.report.fiber_reels_by_length.fiber_reels_by_length.thickness_options",
+					{ txt }
+				),
+		},
 		{ fieldname: "min_km", label: __("Length from, km"), fieldtype: "Float" },
 		{ fieldname: "max_km", label: __("Length to, km"), fieldtype: "Float" },
 		{ fieldname: "from_date", label: __("Received from"), fieldtype: "Date" },

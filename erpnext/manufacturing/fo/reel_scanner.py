@@ -9,6 +9,7 @@ from erpnext.manufacturing.fo.scanner import CANCEL, DONE, _command, _reply
 
 RECEIVING = "receiving"
 REEL_OPEN = "reel_open"
+NOMINAL = "nominal_km"
 PICK = "pick"
 MEASURE = "measure"
 
@@ -85,6 +86,7 @@ def _finish(e, context):
 		purchase_order=context.get("purchase_order"),
 		company=e.workplace and e.workplace.company,
 		manufacturer=context.get("manufacturer"),
+		nominal_km=context.get(NOMINAL),
 	)
 	piece_session.link_measurement(context, done.reel)
 	printed = (
@@ -104,14 +106,24 @@ def _finish(e, context):
 	)
 	resumed = _("Draft {0} continued").format(done.receipt) if done.resumed else ""
 	counted = _("Reel {0} added, {1} in {2}").format(done.reel, done.rows, done.receipt)
+	lengths = _lengths(flt(context.get(NOMINAL), 3), flt(context.get(piece_session.KM), 3))
 	return {
 		**_reply(
-			"\n".join(part for part in [resumed, counted, printed] if part),
+			"\n".join(part for part in [resumed, counted, lengths, printed] if part),
 			_("Scan the next reel"),
 		),
 		"target_doctype": "Batch",
 		"target_document": done.reel,
 	}
+
+
+def _lengths(nominal, actual):
+	if not nominal:
+		return ""
+	gap = flt(actual - nominal, 3)
+	return _("Manufacturer {0} km, actual {1} km ({2} km)").format(
+		nominal, actual, f"{gap:+g}" if gap else "0"
+	)
 
 
 def receiving(e):

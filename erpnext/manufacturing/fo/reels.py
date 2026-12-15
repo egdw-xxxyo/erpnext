@@ -221,10 +221,14 @@ def receive_reel(
 	company=None,
 	purchase_order=None,
 	manufacturer=None,
+	nominal_km=None,
 ):
 	_check_fiber_item(item_code)
 	if flt(km) <= 0:
 		frappe.throw(_("Reel length must be positive"))
+	if purchase_order and flt(nominal_km) <= 0:
+		frappe.throw(_("Enter the manufacturer's length: the order and the invoice count reels by it"))
+	booked = flt(nominal_km, 3) or flt(km, 3)
 	reel_no = (barcode or "").strip() or new_reel_number()
 	if frappe.db.exists("Batch", reel_no):
 		frappe.throw(_("Reel {0} is already received").format(reel_no))
@@ -232,7 +236,7 @@ def receive_reel(
 	supplier = order.supplier if order else supplier
 	found = purchase_receipt or (supplier and open_draft(supplier, purchase_order))
 	receipt = _draft_receipt(found, supplier, company, order)
-	line = _order_fields(order, item_code, km, receipt)
+	line = _order_fields(order, item_code, booked, receipt)
 	reel = frappe.get_doc(
 		{
 			"doctype": "Batch",
@@ -240,7 +244,9 @@ def receive_reel(
 			"item": item_code,
 			"supplier": receipt.supplier,
 			"qc_status": batch_qc.NEEDS,
-			"reel_km": flt(km, 3),
+			"reel_km": flt(nominal_km, 3),
+			"measured_km": flt(km, 3),
+			"awaiting_posting": 1,
 			"batch_manufacturer": manufacturer or None,
 			"batch_attributes": batch_attributes.as_rows({THICKNESS_ATTRIBUTE: fiber_thickness(item_code)}),
 		}
