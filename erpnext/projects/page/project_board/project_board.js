@@ -484,14 +484,16 @@ class ProjectBoard {
 				<i class="fa fa-comment-o"></i> ${t.chat.total}</span>`);
 		}
 		if (t.custom_is_paused)
-			badges.push(`<i class="fa fa-pause-circle pb-ic-paused" title="${__("Paused")}"></i>`);
+			badges.push(`<i class="fa fa-pause-circle pb-ic-paused pb-why" data-act="why"
+				title="${__("Paused")}"></i>`);
 		if (t.overrun) {
 			badges.push(
-				`<i class="fa fa-clock-o pb-ic-overrun" title="${pb_esc(this.overrun_text(t))}"></i>`
+				`<i class="fa fa-clock-o pb-ic-overrun pb-why" data-act="why"
+					title="${pb_esc(this.overrun_text(t))}"></i>`
 			);
 		}
 		if (this.is_overdue(t)) {
-			badges.push(`<i class="fa fa-exclamation-triangle pb-ic-overdue"
+			badges.push(`<i class="fa fa-exclamation-triangle pb-ic-overdue pb-why" data-act="why"
 				title="${__("Overdue: deadline {0}", [
 					frappe.datetime.str_to_user(String(t.exp_end_date).slice(0, 10)),
 				])}"></i>`);
@@ -575,6 +577,77 @@ class ProjectBoard {
 							t.subject
 					  )}</span>`
 			}`;
+	}
+
+	warnings(t) {
+		const date = (v) => frappe.datetime.str_to_user(String(v).slice(0, 10));
+		const out = [];
+		if (this.is_overdue(t)) {
+			const late = Math.round((this.today - pb_utc(t.exp_end_date)) / PB_DAY);
+			out.push({
+				icon: "fa-exclamation-triangle pb-ic-overdue",
+				title: __("Overdue"),
+				text: __(
+					"Expected end date {0} has passed {1} d ago, but the task is still {2}. Complete it or move its end date.",
+					[date(t.exp_end_date), late, __(t.status)]
+				),
+			});
+		}
+		if (t.overrun) {
+			out.push({
+				icon: "fa-clock-o pb-ic-overrun",
+				title: __("Past the deadline"),
+				text: __(
+					"Deadline is {0}, but the task or its subtasks are planned until {1}: {2} d later. Shown in yellow on the timeline.",
+					[frappe.datetime.str_to_user(pb_iso(t.deadline)), date(pb_iso(t.span_e)), t.overrun]
+				),
+			});
+		}
+		if (t.custom_is_paused) {
+			const open = (this.pauses_by[t.name] || []).filter((p) => !p.resumed_on);
+			const lines = open.map((p) =>
+				pb_esc(
+					__("Since {0}: {1}. {2}", [
+						frappe.datetime.str_to_user(p.paused_on),
+						p.reason_type || "—",
+						p.comment || "",
+					])
+				)
+			);
+			out.push({
+				icon: "fa-pause-circle pb-ic-paused",
+				title: __("Paused"),
+				text: lines.join("<br>") || __("The task is paused"),
+				html: true,
+			});
+		}
+		return out;
+	}
+
+	show_warnings(name) {
+		const t = this.nodes[name];
+		if (!t) return;
+		const items = this.warnings(t);
+		const body = items
+			.map(
+				(w) => `<div class="pb-warn">
+					<i class="fa ${w.icon}"></i>
+					<div><b>${pb_esc(w.title)}</b><div>${w.html ? w.text : pb_esc(w.text)}</div></div>
+				</div>`
+			)
+			.join("");
+		const d = new frappe.ui.Dialog({
+			title: t.subject,
+			fields: [{ fieldtype: "HTML", fieldname: "body" }],
+			primary_action_label: __("Open task"),
+			primary_action: () => {
+				d.hide();
+				this.select(name, false);
+				this.open(name);
+			},
+		});
+		d.fields_dict.body.$wrapper.html(body || __("No warnings"));
+		d.show();
 	}
 
 	overrun_text(t) {
@@ -852,6 +925,7 @@ class ProjectBoard {
 			if (act === "toggle") this.toggle(name);
 			else if (act === "add") this.task_dialog({ parent_task: name });
 			else if (act === "chat") this.open(name, "chat");
+			else if (act === "why") this.show_warnings(name);
 			else if (act === "info") {
 				this.select(name, false);
 				this.open(name);

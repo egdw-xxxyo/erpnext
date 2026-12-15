@@ -887,3 +887,19 @@ body.pb-dragging * {
 #pb-arrow-hl path {
 	fill: var(--blue-500, #2d7df0);
 }
+
+.pb-why {
+	cursor: pointer;
+}
+
+.pb-warn {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	margin-bottom: 12px;
+}
+
+.pb-warn > .fa {
+	font-size: 16px;
+	margin-top: 2px;
+}
