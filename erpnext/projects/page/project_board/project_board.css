@@ -578,16 +578,6 @@ body.pb-panning * {
 	top: 34px;
 }
 
-.pb-info {
-	flex: none;
-	padding: 0 5px;
-	color: var(--text-muted);
-	background: transparent;
-}
-
-.pb-info:hover {
-	color: var(--primary, #2490ef);
-}
 
 body.pb-dragging,
 body.pb-dragging * {
@@ -812,4 +802,24 @@ body.pb-dragging * {
 	display: block;
 	height: 100%;
 	background: var(--orange-500, #f8814f);
+}
+
+.pb-subj[data-act="info"],
+.pb-bar-label,
+.pb-group-label,
+.pb-bar-out {
+	cursor: pointer;
+}
+
+.pb-subj[data-act="info"]:hover,
+.pb-bar-label:hover,
+.pb-group-label:hover,
+.pb-bar-out:hover {
+	text-decoration: underline;
+}
+
+.pb-time .pb-group-label,
+.pb-time .pb-bar-out {
+	pointer-events: auto;
+	z-index: 2;
 }

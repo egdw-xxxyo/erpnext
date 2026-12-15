@@ -509,9 +509,6 @@ class ProjectBoard {
 			])}">
 				${pb_days(t.work_hours)} / <b style="color:${this.share_color(share)}">${pb_days(t.pause_hours)}</b></span>`;
 		}
-		const info = `<button class="btn btn-xs pb-info" data-act="info" title="${__(
-			"Details"
-		)}"><i class="fa fa-info-circle"></i></button>`;
 		const add = this.data.can_create
 			? `<button class="btn btn-xs pb-add" data-act="add" title="${__(
 					"Add subtask"
@@ -523,10 +520,10 @@ class ProjectBoard {
 					<span class="pb-indent" style="width:${t.depth * 16}px"></span>
 					${caret}
 					<span class="pb-dot pb-st-${pb_slug(t.status)}" title="${pb_esc(__(t.status))}"></span>
-					<span class="pb-subj" title="${pb_esc(t.subject)}">${pb_esc(t.subject)}</span>
+					<span class="pb-subj" data-act="info" title="${pb_esc(t.subject)}">${pb_esc(t.subject)}</span>
 					<span class="pb-badges">${badges.join("")}</span>
 					<span class="pb-people">${people}</span>
-					${info}${add}
+					${add}
 					<span class="pb-cols">${cols}</span>
 				</div>
 				<div class="pb-time" style="width:${W}px">${this.bar_html(t, kids.length > 0)}</div>
@@ -554,7 +551,7 @@ class ProjectBoard {
 		}
 		if (group) {
 			return `
-				<span class="pb-group-label" style="left:${left}px">${pb_esc(t.subject)}</span>
+				<span class="pb-group-label" data-act="info" style="left:${left}px">${pb_esc(t.subject)}</span>
 				<div class="pb-bar pb-bar-group pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
 					style="left:${left}px;width:${width}px" title="${pb_esc(title)}">
 					<span class="pb-bar-fill" style="width:${pct}%"></span>
@@ -573,7 +570,7 @@ class ProjectBoard {
 			${
 				width > 70
 					? ""
-					: `<span class="pb-bar-out" style="left:${left + width + 6}px">${pb_esc(
+					: `<span class="pb-bar-out" data-act="info" style="left:${left + width + 6}px">${pb_esc(
 							t.subject
 					  )}</span>`
 			}`;
@@ -920,6 +917,7 @@ class ProjectBoard {
 			.filter((_, el) => names.includes(el.getAttribute("data-name")));
 		const orig = $bars.toArray().map((el) => ({ el, left: el.offsetLeft, width: el.offsetWidth }));
 		const x0 = e.pageX;
+		const on_label = $(e.target).closest(".pb-bar-label").length > 0;
 		let dd = 0;
 		this.dragging = true;
 		const $tip = $(`<div class="pb-drag-tip"></div>`).appendTo($bar.parent());
@@ -958,6 +956,7 @@ class ProjectBoard {
 			$tip.remove();
 			if (!dd) {
 				this.select(name, false);
+				if (on_label) this.open(name);
 				return;
 			}
 			if (group) {
