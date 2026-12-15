@@ -18,6 +18,23 @@ const PB_SCALES = { "2W": 40, "3M": 14, "1Y": 3 };
 const PB_STATUSES = ["New", "In Progress", "Awaiting Info", "Blocked", "In Review", "Completed", "Cancelled"];
 const PB_CLOSED = ["Completed", "Cancelled"];
 
+function pb_legend() {
+	const statuses = PB_STATUSES.map(
+		(st) =>
+			`<span class="pb-lg"><span class="pb-dot pb-st-${pb_slug(st)}"></span>${pb_esc(__(st))}</span>`
+	);
+	const marks = [
+		`<span class="pb-lg"><span class="pb-lg-overrun"></span>${pb_esc(
+			__("Longer than estimated")
+		)}</span>`,
+		`<span class="pb-lg"><i class="fa fa-exclamation-triangle pb-ic-overdue"></i>${pb_esc(
+			__("Overdue")
+		)}</span>`,
+		`<span class="pb-lg"><i class="fa fa-pause-circle pb-ic-paused"></i>${pb_esc(__("Paused"))}</span>`,
+	];
+	return [...statuses, ...marks].join("");
+}
+
 const pb_esc = (v) => frappe.utils.escape_html(v === null || v === undefined ? "" : String(v));
 const pb_utc = (s) => Date.parse(String(s).slice(0, 10) + "T00:00:00Z");
 const pb_iso = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -133,7 +150,7 @@ class ProjectBoard {
 						"Include subtasks"
 					)}</label>
 					<label class="pb-toggle"><input type="checkbox" data-mode="time"> ${__("Work / pause time")}</label>
-					<span class="pb-hint">${__("Click a task to select it, Shift+click a second one to total the range")}</span>
+					<span class="pb-legend">${pb_legend()}</span>
 				</div>
 				<div class="pb-scroll"><div class="pb-grid"></div></div>
 				<div class="pb-foot"></div>

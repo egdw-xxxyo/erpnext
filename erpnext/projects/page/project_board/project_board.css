@@ -74,10 +74,35 @@
 	cursor: pointer;
 }
 
-.pb-hint {
+.pb-legend {
 	margin-left: auto;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
 	font-size: var(--text-xs);
 	color: var(--text-muted);
+}
+
+.pb-lg {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	white-space: nowrap;
+}
+
+.pb-lg-overrun {
+	display: inline-block;
+	width: 18px;
+	height: 10px;
+	border: 1px dashed var(--yellow-600, #d39e00);
+	border-radius: 3px;
+	background: repeating-linear-gradient(
+		-45deg,
+		rgba(255, 196, 0, 0.35),
+		rgba(255, 196, 0, 0.35) 3px,
+		rgba(255, 196, 0, 0.15) 3px,
+		rgba(255, 196, 0, 0.15) 6px
+	);
 }
 
 .pb-scroll {
