@@ -224,7 +224,7 @@ def receive_reel(
 	nominal_km=None,
 ):
 	_check_fiber_item(item_code)
-	if flt(km) <= 0:
+	if flt(km) <= 0 and flt(nominal_km) <= 0:
 		frappe.throw(_("Reel length must be positive"))
 	if purchase_order and flt(nominal_km) <= 0:
 		frappe.throw(_("Enter the manufacturer's length: the order and the invoice count reels by it"))
@@ -246,6 +246,7 @@ def receive_reel(
 			"qc_status": batch_qc.NEEDS,
 			"reel_km": flt(nominal_km, 3),
 			"measured_km": flt(km, 3),
+			"needs_measurement": int(flt(km) <= 0),
 			"awaiting_posting": 1,
 			"batch_manufacturer": manufacturer or None,
 			"batch_attributes": batch_attributes.as_rows({THICKNESS_ATTRIBUTE: fiber_thickness(item_code)}),
@@ -291,6 +292,7 @@ def _add_line(receipt, line):
 			**copied,
 			**line,
 			"name": None,
+			"idx": None,
 			"serial_and_batch_bundle": None,
 			"stock_qty": stock_qty,
 			"received_stock_qty": stock_qty,
@@ -300,6 +302,42 @@ def _add_line(receipt, line):
 	)
 	row.db_insert()
 	receipt.db_set("total_qty", flt(receipt.total_qty) + flt(line["qty"]), notify=True)
+
+
+@atomic
+def drop_reel(purchase_receipt, reel):
+	receipt = frappe.get_doc("Purchase Receipt", purchase_receipt)
+	if receipt.docstatus != 0:
+		frappe.throw(
+			_("Purchase Receipt {0} is already submitted: the reel cannot be removed").format(receipt.name)
+		)
+	rows = [row for row in receipt.items if row.batch_no == reel]
+	if not rows:
+		frappe.throw(_("Reel {0} is not in Purchase Receipt {1}").format(reel, receipt.name))
+	frappe.db.set_value("OTDR Measurement", {"serial_no": reel}, "serial_no", None, update_modified=False)
+	[frappe.db.set_value("Purchase Receipt Item", row.name, "batch_no", None) for row in rows]
+	frappe.delete_doc("Batch", reel, force=True, ignore_permissions=True)
+	left = len(receipt.items) - len(rows)
+	if not left:
+		frappe.delete_doc("Purchase Receipt", receipt.name, force=True, ignore_permissions=True)
+	else:
+		[frappe.db.delete("Purchase Receipt Item", {"name": row.name}) for row in rows]
+		receipt.db_set("total_qty", flt(receipt.total_qty) - sum(flt(row.qty) for row in rows), notify=True)
+	previous = next(
+		iter(
+			frappe.get_all(
+				"Purchase Receipt Item",
+				filters={"parent": receipt.name, "batch_no": ("is", "set")},
+				order_by="idx desc, creation desc",
+				pluck="batch_no",
+				limit=1,
+			)
+		),
+		None,
+	)
+	return frappe._dict(
+		receipt=receipt.name if left else None, rows=left, previous=previous if left else None
+	)
 
 
 def finish_receipt(purchase_receipt, supplier=None, purchase_order=None):

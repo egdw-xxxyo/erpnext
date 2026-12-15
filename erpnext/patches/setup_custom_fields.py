@@ -1435,6 +1435,17 @@ def create_production_unit_fields():
 			},
 			{
 				"dt": "Batch",
+				"fieldname": "needs_measurement",
+				"fieldtype": "Check",
+				"label": "Потребує заміру",
+				"insert_after": "awaiting_posting",
+				"read_only": 1,
+				"no_copy": 1,
+				"in_standard_filter": 1,
+				"description": "Прийнята без заміру, за довжиною від виробника: фактичну довжину ще не виміряли",
+			},
+			{
+				"dt": "Batch",
 				"fieldname": "returned_from_reject",
 				"fieldtype": "Check",
 				"label": "Повернута з браку",

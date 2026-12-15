@@ -2,7 +2,7 @@ import frappe
 
 from erpnext.devices.scripts import fo_reel_workplace_v1
 
-SYNCED_FIELD_KEYS = ("link_filters", "is_required", "description")
+SYNCED_FIELD_KEYS = ("label", "link_filters", "is_required", "description")
 RETIRED_FIELD_KEYS = ("thickness",)
 
 

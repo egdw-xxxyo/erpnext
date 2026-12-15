@@ -19932,3 +19932,17 @@ Not posted,Не проведено
 "Committed deadline. Subtasks planned past it stretch the expected end; the excess shows as overrun on the Project Board.","Зобов'язаний дедлайн. Підзадачі, заплановані пізніше, подовжують очікуване завершення; перевищення видно на дошці проєкту як прострочення плану."
 "This task can start only when that task is completed.","Цю задачу можна почати лише після завершення тієї задачі."
 "d","д"
+Enter the manufacturer's length: without measurement the reel is received by it,Вкажіть довжину від виробника: без заміру бобіну приймають за нею
+Purchase Receipt {0} is already submitted: the reel cannot be removed,Прихідну накладну {0} уже проведено: бобіну не прибрати
+Reel {0} is not in Purchase Receipt {1},Бобіни {0} немає в прихідній накладній {1}
+No saved reel to remove,"Немає збереженої бобіни, яку можна прибрати"
+Reel {0} removed from {1},Бобіну {0} прибрано з {1}
+{0} reels left in it,У ній лишилось бобін: {0}
+The draft was empty and is deleted,Чернетка лишилась порожньою і її видалено
+"Manufacturer {0} km, not measured yet","Від виробника {0} км, заміру ще немає"
+Needs measurement,Потребує заміру
+"Not measured yet: the reel is received by the manufacturer's length, {0} km","Заміру ще немає: бобіну прийнято за довжиною від виробника, {0} км"
+Needs measurement only,"Лише ті, що потребують заміру"
+Measurement pending,Не заміряно
+"Needs measurement, reels","Потребують заміру, бобін"
+"Needs measurement, km","Потребують заміру, км"

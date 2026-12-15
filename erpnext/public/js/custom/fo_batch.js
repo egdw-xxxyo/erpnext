@@ -10,6 +10,17 @@ const fo_reprint_reel_label = (frm) =>
 const fo_length_gap = (frm) => {
 	const nominal = flt(frm.doc.reel_km, 3);
 	const actual = flt(frm.doc.measured_km, 3);
+	if (frm.doc.needs_measurement) {
+		frm.dashboard.set_headline_alert(
+			frappe.utils.escape_html(
+				__("Not measured yet: the reel is received by the manufacturer's length, {0} km", [
+					format_number(nominal, null, 3),
+				])
+			),
+			"yellow"
+		);
+		return;
+	}
 	if (!nominal || !actual) return;
 	const gap = flt(actual - nominal, 3);
 	const text = !gap
