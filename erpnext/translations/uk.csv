@@ -19955,3 +19955,4 @@ No warnings,Попереджень немає
 "Takes {0} d longer than estimated (estimate ends {1})","Триває на {0} дн. довше за оцінку (оцінка до {1})"
 Longer than estimated,Довше за оцінку
 "The estimate ends on {0}, but the subtasks or the actual work run until {1}: {2} d longer. The extra time is yellow on the timeline.","Оцінка закінчується {0}, але підзадачі чи фактична робота тривають до {1}: на {2} дн. довше. Додатковий час позначено жовтим на шкалі."
+"Calculated from the Definition of Done","Розраховується за критеріями готовності"

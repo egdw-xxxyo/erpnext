@@ -924,3 +924,8 @@ body.pb-dragging * {
 	font-size: 16px;
 	margin-top: 2px;
 }
+
+.pb-bar-pct {
+	font-weight: 600;
+	opacity: 0.75;
+}

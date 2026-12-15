@@ -565,15 +565,16 @@ class ProjectBoard {
 			</div>`;
 	}
 
+	progress(t) {
+		if (t.custom_dod_total) return (t.custom_dod_done / t.custom_dod_total) * 100;
+		return t.status === "Completed" ? 100 : flt(t.progress);
+	}
+
 	bar_html(t, group) {
 		if (t.plan_s === null) return "";
 		const left = this.x(t.plan_s);
 		const width = Math.max(((t.plan_e - t.plan_s) / PB_DAY + 1) * this.ppd, 3);
-		const pct = t.custom_dod_total
-			? (t.custom_dod_done / t.custom_dod_total) * 100
-			: t.status === "Completed"
-			? 100
-			: flt(t.progress);
+		const pct = this.progress(t);
 		const dates = `${frappe.datetime.str_to_user(pb_iso(t.plan_s))} → ${frappe.datetime.str_to_user(
 			pb_iso(t.plan_e)
 		)}`;
@@ -597,7 +598,13 @@ class ProjectBoard {
 			<div class="pb-bar pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
 				style="left:${left}px;width:${width}px" title="${pb_esc(title)}">
 				<span class="pb-bar-fill" style="width:${pct}%"></span>
-				${width > 70 ? `<span class="pb-bar-label">${pb_esc(t.subject)}</span>` : ""}
+				${
+					width > 70
+						? `<span class="pb-bar-label">${pb_esc(t.subject)}${
+								pct ? ` <b class="pb-bar-pct">${Math.round(pct)}%</b>` : ""
+						  }</span>`
+						: ""
+				}
 				<i class="pb-h pb-h-l"></i><i class="pb-h pb-h-r"></i>
 			</div>
 			${overrun}
@@ -606,7 +613,9 @@ class ProjectBoard {
 					? ""
 					: `<span class="pb-bar-out" data-act="info" style="left:${
 							this.x(t.span_e + PB_DAY) + 6
-					  }px">${pb_esc(t.subject)}</span>`
+					  }px">${pb_esc(t.subject)}${
+							pct ? ` <b class="pb-bar-pct">${Math.round(pct)}%</b>` : ""
+					  }</span>`
 			}`;
 	}
 
@@ -1663,6 +1672,13 @@ class ProjectBoard {
 					fieldtype: "Select",
 					options: ["Low", "Medium", "High", "Urgent"],
 				},
+				{
+					fieldname: "progress",
+					label: __("% Progress"),
+					fieldtype: "Percent",
+					read_only: detail.dod.length ? 1 : 0,
+					description: detail.dod.length ? __("Calculated from the Definition of Done") : "",
+				},
 				{ fieldtype: "Column Break" },
 				{ fieldname: "exp_start_date", label: __("Expected Start Date"), fieldtype: "Date" },
 				{ fieldname: "exp_end_date", label: __("Expected End Date"), fieldtype: "Date" },
@@ -1685,6 +1701,7 @@ class ProjectBoard {
 			subject: detail.subject,
 			status: detail.status,
 			priority: detail.priority,
+			progress: detail.progress,
 			exp_start_date: detail.exp_start_date,
 			exp_end_date: detail.exp_end_date,
 			custom_after_task: detail.custom_after_task,
@@ -1705,6 +1722,9 @@ class ProjectBoard {
 							subject: values.subject,
 							status: values.status,
 							priority: values.priority,
+							...(detail.dod.length
+								? {}
+								: { progress: Math.min(Math.max(flt(values.progress), 0), 100) }),
 							exp_start_date: values.exp_start_date || null,
 							exp_end_date: values.exp_end_date || null,
 							custom_after_task: values.custom_after_task || null,

@@ -38,6 +38,7 @@ EDITABLE = (
 	"priority",
 	"exp_start_date",
 	"exp_end_date",
+	"progress",
 	"description",
 	"custom_after_task",
 )
@@ -137,6 +138,7 @@ def get_task(task: str):
 		"subject": doc.subject,
 		"status": doc.status,
 		"priority": doc.priority,
+		"progress": doc.progress,
 		"description": doc.description,
 		"exp_start_date": getdate(doc.exp_start_date) if doc.exp_start_date else None,
 		"exp_end_date": getdate(doc.exp_end_date) if doc.exp_end_date else None,
