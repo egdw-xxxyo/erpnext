@@ -16,10 +16,17 @@ SUBJECT_LENGTH = 140
 
 
 def validate_task(doc, method=None):
+	_map_legacy_status(doc)
 	_sync_rows(doc)
 	_apply_completion(doc)
 	_close_pauses_when_finished(doc)
 	_stamp_actual_start(doc)
+
+
+def _map_legacy_status(doc):
+	"""Stock Timesheet still sets the pre-v16 status "Working", which this Task no longer has."""
+	if doc.status == "Working":
+		doc.status = "In Progress"
 
 
 def on_task_update(doc, method=None):
