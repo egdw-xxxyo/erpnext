@@ -509,6 +509,9 @@ class ProjectBoard {
 			])}">
 				${pb_days(t.work_hours)} / <b style="color:${this.share_color(share)}">${pb_days(t.pause_hours)}</b></span>`;
 		}
+		const info = `<button class="btn btn-xs pb-info" data-act="info" title="${__(
+			"Details"
+		)}"><i class="fa fa-info-circle"></i></button>`;
 		const add = this.data.can_create
 			? `<button class="btn btn-xs pb-add" data-act="add" title="${__(
 					"Add subtask"
@@ -523,10 +526,10 @@ class ProjectBoard {
 					<span class="pb-subj" title="${pb_esc(t.subject)}">${pb_esc(t.subject)}</span>
 					<span class="pb-badges">${badges.join("")}</span>
 					<span class="pb-people">${people}</span>
-					${add}
+					${info}${add}
 					<span class="pb-cols">${cols}</span>
 				</div>
-				<div class="pb-time" style="width:${W}px">${this.bar_html(t, kids.length > 0)}${this.pauses_html(t)}</div>
+				<div class="pb-time" style="width:${W}px">${this.bar_html(t, kids.length > 0)}</div>
 			</div>`;
 	}
 
@@ -583,22 +586,6 @@ class ProjectBoard {
 		]);
 	}
 
-	pauses_html(t) {
-		const now = pb_now_wall();
-		return (this.pauses_by[t.name] || [])
-			.map((p) => {
-				const s = pb_wall(p.paused_on);
-				const e = p.resumed_on ? pb_wall(p.resumed_on) : now;
-				const title = [p.reason_type, p.comment, this.user_name(p.paused_by)]
-					.filter(Boolean)
-					.join(" — ");
-				return `<div class="pb-pause${p.resumed_on ? "" : " pb-pause-open"}"
-					style="left:${this.x(s)}px;width:${Math.max(((e - s) / PB_DAY) * this.ppd, 3)}px"
-					title="${pb_esc(__("Pause") + ": " + title)}"></div>`;
-			})
-			.join("");
-	}
-
 	share_color(share) {
 		if (share >= 0.5) return "var(--red-600, #d23f3f)";
 		if (share >= 0.25) return "var(--orange-600, #e86c13)";
@@ -620,20 +607,31 @@ class ProjectBoard {
 		);
 		let tree = "";
 		let outlines = "";
+		// How many expanded group levels a group holds (itself included): outer boxes get more room.
+		const levels = {};
+		const level = (name) => {
+			if (levels[name] !== undefined) return levels[name];
+			const kids = this.collapsed.has(name) ? [] : this.kids[name] || [];
+			levels[name] = kids.length ? 1 + Math.max(0, ...kids.map(level)) : 0;
+			return levels[name];
+		};
 		Object.entries(this.kids).forEach(([name, kids]) => {
 			const g = this.nodes[name];
 			if (!shown(g) || this.collapsed.has(name)) return;
 			const visible_kids = kids.filter((k) => idx[k] !== undefined);
 			if (!visible_kids.length) return;
 			const last = Math.max(...this.subtree(name).map((n) => (idx[n] === undefined ? -1 : idx[n])));
-			const pad = Math.max(12 - g.depth * 2, 9);
+			const lv = level(name);
+			const pad = 6 + 10 * lv;
+			const inset = Math.max(1, 9 - 3 * lv);
 			const x0 = this.x(g.span_s) - pad;
-			const x1 = this.x(g.span_e + PB_DAY) + pad;
-			outlines += `<div class="pb-outline" style="left:${x0}px;width:${x1 - x0}px;top:${
-				idx[name] * PB_ROW + 1
-			}px;height:${(last + 1 - idx[name]) * PB_ROW - 2}px"></div>`;
+			const x1 = this.x(g.span_e + PB_DAY) + pad + 30;
+			const top = idx[name] * PB_ROW + 1;
+			outlines += `<div class="pb-outline" style="left:${x0}px;width:${x1 - x0}px;top:${top}px;height:${
+				(last + 1) * PB_ROW - inset - top
+			}px"></div>`;
 			const gx = this.x(g.span_s);
-			const trunk = gx - 7;
+			const trunk = x0 + 5;
 			const gy = idx[name] * PB_ROW + 22;
 			visible_kids.forEach((k) => {
 				const c = this.nodes[k];
@@ -780,7 +778,10 @@ class ProjectBoard {
 			if (act === "toggle") this.toggle(name);
 			else if (act === "add") this.task_dialog({ parent_task: name });
 			else if (act === "chat") this.open(name, "chat");
-			else if (act === "expand-all") this.set_all_collapsed(false);
+			else if (act === "info") {
+				this.select(name, false);
+				this.open(name);
+			} else if (act === "expand-all") this.set_all_collapsed(false);
 			else if (act === "collapse-all") this.set_all_collapsed(true);
 		});
 		this.$grid.on("click", ".pb-row[data-name] .pb-tree", (e) => {
@@ -791,7 +792,6 @@ class ProjectBoard {
 				this.select(name, true);
 			} else {
 				this.select(name, false);
-				this.open(name);
 			}
 		});
 		this.$grid.on("mousedown", ".pb-bar", (e) => this.start_drag(e, $(e.currentTarget)));
@@ -922,6 +922,20 @@ class ProjectBoard {
 		const x0 = e.pageX;
 		let dd = 0;
 		this.dragging = true;
+		const $tip = $(`<div class="pb-drag-tip"></div>`).appendTo($bar.parent());
+		const fmt = (ms) => frappe.datetime.str_to_user(pb_iso(ms));
+		const show_tip = () => {
+			let s = t.span_s;
+			let en = t.span_e;
+			if (mode === "move") {
+				s += dd * PB_DAY;
+				en += dd * PB_DAY;
+			} else if (mode === "start") s = Math.min(s + dd * PB_DAY, en);
+			else en = Math.max(en + dd * PB_DAY, s);
+			const shift = dd ? ` (${dd > 0 ? "+" : ""}${dd} ${__("d")})` : "";
+			$tip.text(`${fmt(s)} → ${fmt(en)}${shift}`).css("left", $bar.position().left);
+		};
+		show_tip();
 		$("body").addClass("pb-dragging");
 		const ppd = this.ppd;
 
@@ -935,16 +949,15 @@ class ProjectBoard {
 					o.el.style.width = `${o.width - d * ppd}px`;
 				} else o.el.style.width = `${Math.max(o.width + dd * ppd, ppd)}px`;
 			});
-			$bar.attr("data-shift", dd ? (dd > 0 ? `+${dd}` : dd) : "");
+			show_tip();
 		};
 		const up = () => {
 			$(document).off("mousemove.pbdrag mouseup.pbdrag");
 			$("body").removeClass("pb-dragging");
 			this.dragging = false;
-			$bar.attr("data-shift", "");
+			$tip.remove();
 			if (!dd) {
 				this.select(name, false);
-				this.open(name);
 				return;
 			}
 			if (group) {

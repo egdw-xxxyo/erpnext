@@ -560,14 +560,33 @@ body.pb-panning * {
 	right: 0;
 }
 
-.pb-bar[data-shift]:not([data-shift=""])::after {
-	content: attr(data-shift);
+.pb-drag-tip {
 	position: absolute;
-	right: 4px;
-	top: 0;
+	top: -18px;
+	z-index: 6;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: var(--gray-900, #1f272e);
+	color: #fff;
 	font-size: 11px;
-	line-height: 20px;
-	font-weight: 700;
+	line-height: 16px;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.pb-ov + .pb-row .pb-drag-tip {
+	top: 34px;
+}
+
+.pb-info {
+	flex: none;
+	padding: 0 5px;
+	color: var(--text-muted);
+	background: transparent;
+}
+
+.pb-info:hover {
+	color: var(--primary, #2490ef);
 }
 
 body.pb-dragging,
@@ -576,25 +595,6 @@ body.pb-dragging * {
 	user-select: none;
 }
 
-.pb-pause {
-	position: absolute;
-	top: 27px;
-	height: 6px;
-	z-index: 3;
-	border-radius: 3px;
-	pointer-events: auto;
-	background: repeating-linear-gradient(
-		45deg,
-		rgba(232, 108, 19, 0.35),
-		rgba(232, 108, 19, 0.35) 4px,
-		transparent 4px,
-		transparent 8px
-	);
-}
-
-.pb-pause-open {
-	border-right: 2px solid var(--orange-600, #e86c13);
-}
 
 .pb-empty {
 	padding: var(--padding-lg);
