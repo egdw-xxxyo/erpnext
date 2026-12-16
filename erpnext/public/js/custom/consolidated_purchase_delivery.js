@@ -70,7 +70,8 @@
 				frm.doc !== doc ||
 				!can_manage_shipments(frm, "can_remove_shipment") ||
 				button.prop("disabled")
-			) return;
+			)
+				return;
 			if (frm.is_new()) {
 				frappe.model.clear_doc(shipment.doctype, shipment.name);
 				frm.dirty();

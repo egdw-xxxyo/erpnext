@@ -93,7 +93,7 @@ async function render_invoice_payment_route(frm) {
 				frm.doctype === "Purchase Invoice" ? " purchase-invoice-route-origin" : ""
 		  }"><span class="indicator-pill no-indicator-dot purple"><strong>${frappe.utils.escape_html(
 				__(route.source_doctype || "Consolidated Purchase Order")
-			)}</strong></span>
+		  )}</strong></span>
 		${erpnext.entity.html({
 			name: route.source,
 			icon: "file-text-o",

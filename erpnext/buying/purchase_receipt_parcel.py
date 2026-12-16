@@ -251,7 +251,9 @@ def get_parcel_purchase_orders(consolidated_order: str):
 			continue
 		items = list(_receivable_rows(order).values())
 		if items:
-			orders.append({"name": name, "supplier": order.supplier, "company": order.company, "items": items})
+			orders.append(
+				{"name": name, "supplier": order.supplier, "company": order.company, "items": items}
+			)
 	return orders
 
 
