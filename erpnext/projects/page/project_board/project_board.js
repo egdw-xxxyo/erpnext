@@ -609,7 +609,7 @@ class ProjectBoard {
 			${
 				fits
 					? ""
-					: `<span class="pb-bar-tag pb-bs-${pb_slug(t.status)}" data-act="info"
+					: `<span class="pb-bar-tag pb-bs-${pb_slug(t.status)}"
 						style="left:${left + width - 1}px" title="${pb_esc(title)}">${label}</span>`
 			}`;
 	}
@@ -841,6 +841,8 @@ class ProjectBoard {
 				<marker id="pb-arrow-tree" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6"
 					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
 				<marker id="pb-arrow-hl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7"
+					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
+				<marker id="pb-arrow-tree-hl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6"
 					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
 			</defs>${tree}${fs}`);
 	}
@@ -1118,7 +1120,6 @@ class ProjectBoard {
 			.filter((_, el) => names.includes(el.getAttribute("data-name")));
 		const orig = $bars.toArray().map((el) => ({ el, left: el.offsetLeft, width: el.offsetWidth }));
 		const x0 = e.pageX;
-		const on_label = $(e.target).closest(".pb-bar-label").length > 0;
 		let dd = 0;
 		this.dragging = true;
 		const $tip = $(`<div class="pb-drag-tip"></div>`).appendTo($bar.parent());
@@ -1157,7 +1158,7 @@ class ProjectBoard {
 			$tip.remove();
 			if (!dd) {
 				this.select(name, false);
-				if (on_label) this.toggle_open(name);
+
 				return;
 			}
 			if (group) {
