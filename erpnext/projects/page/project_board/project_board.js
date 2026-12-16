@@ -1199,28 +1199,54 @@ class ProjectBoard {
 
 	// --- dialogs -------------------------------------------------------------------
 
+	// A task, a subtask of a picked parent, or a task that starts after a picked one. Opened from
+	// a row's "+" the parent is fixed and a top-level task is not offered.
 	task_dialog(defaults) {
 		if (!this.project) return;
-		const parent = defaults.parent_task && this.nodes[defaults.parent_task];
-		let apply_previous = () => {};
+		const locked = defaults.parent_task && this.nodes[defaults.parent_task];
+		const kinds = [
+			...(locked ? [] : [{ value: "task", label: __("Task") }]),
+			{ value: "subtask", label: __("Subtask") },
+			{ value: "after", label: __("Starts after another task") },
+		];
+		let apply_after = () => {};
 		const d = new frappe.ui.Dialog({
-			title: parent ? __("New subtask of {0}", [parent.subject]) : __("New Task"),
+			title: locked ? __("New subtask of {0}", [locked.subject]) : __("New Task"),
 			fields: [
+				{
+					fieldname: "kind",
+					label: __("Type"),
+					fieldtype: "Select",
+					options: kinds,
+					default: locked ? "subtask" : "task",
+					reqd: 1,
+					change: () => apply_after(),
+				},
 				{
 					fieldname: "parent_task",
 					label: __("Parent Task"),
 					fieldtype: "Link",
 					options: "Task",
 					default: defaults.parent_task,
+					read_only: locked ? 1 : 0,
+					depends_on: locked ? "" : "eval:doc.kind=='subtask'",
+					mandatory_depends_on: locked ? "" : "eval:doc.kind=='subtask'",
 					get_query: () => ({ filters: { project: this.project } }),
-					change: () => apply_previous(),
 				},
 				{
-					fieldname: "after_previous",
-					label: __("Start after the previous task finishes"),
-					fieldtype: "Check",
-					description: __("It cannot start before the last task at this level is completed"),
-					change: () => apply_previous(),
+					fieldname: "after_task",
+					label: __("Starts After"),
+					fieldtype: "Link",
+					options: "Task",
+					depends_on: "eval:doc.kind=='after'",
+					mandatory_depends_on: "eval:doc.kind=='after'",
+					description: __("The new task can start only when this task is completed"),
+					get_query: () => ({
+						filters: locked
+							? { project: this.project, parent_task: locked.name }
+							: { project: this.project },
+					}),
+					change: () => apply_after(),
 				},
 				{ fieldtype: "Section Break" },
 				{ fieldname: "subject", label: __("Subject"), fieldtype: "Data", reqd: 1 },
@@ -1230,7 +1256,7 @@ class ProjectBoard {
 					label: __("Expected Start Date"),
 					fieldtype: "Date",
 					default: frappe.datetime.get_today(),
-					change: () => apply_previous(),
+					change: () => apply_after(),
 				},
 				{ fieldname: "exp_end_date", label: __("Expected End Date"), fieldtype: "Date" },
 				{ fieldtype: "Section Break" },
@@ -1239,26 +1265,36 @@ class ProjectBoard {
 			],
 			primary_action_label: __("Create"),
 			primary_action: async (values) => {
-				const earliest = values.after_previous ? this.earliest_after(values.parent_task) : null;
+				const after = values.kind === "after" ? values.after_task : null;
+				const earliest = after ? this.earliest_after(after) : null;
 				if (earliest && values.exp_start_date && values.exp_start_date < earliest.date) {
 					frappe.msgprint(earliest.text);
 					return;
 				}
+				// A task that waits for another one sits next to it in the tree.
+				const parent_task =
+					values.kind === "subtask"
+						? values.parent_task
+						: after
+						? locked
+							? locked.name
+							: this.nodes[after]?.parent_task || null
+						: null;
 				d.disable_primary_action();
 				try {
 					const name = await frappe.xcall(`${PB_API}.create_task`, {
 						project: this.project,
 						subject: values.subject,
-						parent_task: values.parent_task,
+						parent_task,
 						exp_start_date: values.exp_start_date,
 						exp_end_date: values.exp_end_date || values.exp_start_date,
 						assignees: values.assignees || [],
 						description: values.description,
-						after_previous: values.after_previous ? 1 : 0,
+						after_task: after,
 					});
 					d.hide();
-					if (values.parent_task) {
-						this.collapsed.delete(values.parent_task);
+					if (parent_task) {
+						this.collapsed.delete(parent_task);
 						this.store(`pb-collapsed:${this.project}`, JSON.stringify([...this.collapsed]));
 					}
 					await this.load();
@@ -1269,18 +1305,16 @@ class ProjectBoard {
 				}
 			},
 		});
-		// With "start after" on, the start may not be earlier than the previous task allows.
+		// "Starts after": the start may not be earlier than the picked task allows.
 		let busy = false;
-		apply_previous = () => {
+		apply_after = () => {
 			if (busy || !d.fields_dict) return;
-			const on = d.get_value("after_previous");
-			const earliest = on ? this.earliest_after(d.get_value("parent_task")) : null;
+			const after = d.get_value("kind") === "after" ? d.get_value("after_task") : null;
+			const earliest = after ? this.earliest_after(after) : null;
 			d.set_df_property(
-				"after_previous",
+				"after_task",
 				"description",
-				earliest
-					? earliest.text
-					: __("It cannot start before the last task at this level is completed")
+				earliest ? earliest.text : __("The new task can start only when this task is completed")
 			);
 			if (!earliest) return;
 			const start = d.get_value("exp_start_date");
@@ -1303,18 +1337,17 @@ class ProjectBoard {
 		d.show();
 	}
 
-	// The earliest start for a new task that waits for the last task at its level: the day after
-	// that task's expected end while it is open, the day it was completed once it is done.
-	earliest_after(parent_task) {
-		const siblings = parent_task ? this.kids[parent_task] || [] : this.roots;
-		const prev = this.nodes[siblings[siblings.length - 1]];
+	// The earliest start for a task waiting for `name`: the day after its expected end while it
+	// is open, the day it was completed once it is done.
+	earliest_after(name) {
+		const prev = this.nodes[name];
 		if (!prev) return null;
 		const user = (v) => frappe.datetime.str_to_user(v);
 		if (prev.status === "Completed" && prev.completed_on) {
 			const date = String(prev.completed_on).slice(0, 10);
 			return {
 				date,
-				text: __("Previous task {0} was completed on {1}: the start cannot be earlier", [
+				text: __("Task {0} was completed on {1}: the start cannot be earlier", [
 					pb_esc(prev.subject),
 					user(date),
 				]),
@@ -1325,7 +1358,7 @@ class ProjectBoard {
 		const date = frappe.datetime.add_days(end, 1);
 		return {
 			date,
-			text: __("Previous task {0} is planned to end on {1}: the start cannot be earlier than {2}", [
+			text: __("Task {0} is planned to end on {1}: the start cannot be earlier than {2}", [
 				pb_esc(prev.subject),
 				user(end),
 				user(date),

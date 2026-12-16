@@ -185,9 +185,15 @@ def create_task(
 	assignees: str | list | None = None,
 	description: str | None = None,
 	after_previous: int = 0,
+	after_task: str | None = None,
 ):
 	frappe.has_permission("Project", "read", project, throw=True)
-	previous = _last_sibling(project, parent_task) if cint(after_previous) else None
+	if after_task:
+		if frappe.db.get_value("Task", after_task, "project") != project:
+			frappe.throw(_("Task {0} belongs to another project").format(after_task))
+		previous = after_task
+	else:
+		previous = _last_sibling(project, parent_task) if cint(after_previous) else None
 	if parent_task:
 		parent = frappe.get_doc("Task", parent_task)
 		parent.check_permission("write")

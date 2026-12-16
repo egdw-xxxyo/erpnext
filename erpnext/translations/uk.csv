@@ -20025,8 +20025,6 @@ The supplier invoice spreadsheet has no visible data to print.,У таблиці
 Save the spreadsheet with calculated formula values before uploading it.,Перед завантаженням збережіть таблицю з обчисленими значеннями формул.
 "Hide legend","Сховати легенду"
 "Show legend","Показати легенду"
-"Previous task {0} was completed on {1}: the start cannot be earlier","Попередню задачу {0} завершено {1}: почати раніше не можна"
-"Previous task {0} is planned to end on {1}: the start cannot be earlier than {2}","Попередня задача {0} має завершитися {1}: почати можна не раніше {2}"
 "Existing task","Наявна задача"
 "Pick a task","Виберіть задачу"
 "The task is completed automatically when every item is done. A subtask item creates a child task, an existing task item waits for that task.","Задача завершується автоматично, коли виконано всі пункти. Пункт-підзадача створює дочірню задачу, пункт «Наявна задача» чекає на завершення вибраної задачі."
@@ -20051,3 +20049,8 @@ Save the spreadsheet with calculated formula values before uploading it.,Пер�
 "Written off to task {0} from the Project Board","Списано на задачу {0} з дошки проєкту"
 "Fixed when the expense is added; later price changes do not touch it.","Фіксується під час додавання витрати; пізніші зміни ціни її не зачіпають."
 "Consumables and other costs written off to the task. The price is fixed when the row is added.","Витратні матеріали та інші витрати, списані на задачу. Ціна фіксується під час додавання рядка."
+"Starts after another task","Починається після іншої задачі"
+"The new task can start only when this task is completed","Нову задачу можна почати лише після завершення цієї задачі"
+"Task {0} was completed on {1}: the start cannot be earlier","Задачу {0} завершено {1}: почати раніше не можна"
+"Task {0} is planned to end on {1}: the start cannot be earlier than {2}","Задача {0} має завершитися {1}: почати можна не раніше {2}"
+"Task {0} belongs to another project","Задача {0} належить іншому проєкту"
