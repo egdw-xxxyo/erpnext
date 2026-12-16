@@ -339,8 +339,8 @@ function render_recurring_invoices(frm, data, overview) {
 			const values = [
 				recurring_user_link(data, row.owner),
 				escape(frappe.datetime.str_to_user(row.posting_date)),
-				escape(format_currency(row.grand_total, row.currency)),
-				row.docstatus === 1 ? escape(format_currency(row.outstanding_amount, row.currency)) : "—",
+				escape(format_currency(row.grand_total, row.currency, 2)),
+				row.docstatus === 1 ? escape(format_currency(row.outstanding_amount, row.currency, 2)) : "—",
 			];
 			if (modern) {
 				const facts = values
@@ -486,6 +486,9 @@ function render_recurring_route(frm, data, has_approval_details) {
   <div class="rp-route-head"><div class="rp-route-heading">${__(
 		"Approval Route"
   )}</div><span class="indicator-pill no-indicator-dot ${color} rp-route-state">${escape(state)}</span></div>
+  <div class="rp-route-origin"><span class="indicator-pill no-indicator-dot purple"><strong>${__(
+		"Recurring Purchase"
+  )}</strong></span></div>
   <div class="rp-route-scroll"><div class="rp-route">${steps}</div></div></div>`);
 }
 
@@ -559,7 +562,7 @@ async function render_recurring_vat(frm) {
 }
 
 function render_recurring_vat_totals(frm, { payer, legacy }) {
-	const money = (value) => frappe.utils.escape_html(format_currency(value, frm.doc.currency));
+	const money = (value) => frappe.utils.escape_html(format_currency(value, frm.doc.currency, 2));
 	const wrapper = frm.fields_dict.vat_totals_html.$wrapper;
 	const vat_amount = payer ? frm.doc.grand_total - frm.doc.net_total : 0;
 	const note = legacy

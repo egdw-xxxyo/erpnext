@@ -14661,6 +14661,7 @@ New Consolidated Purchase Order,Нове зведене замовлення н�
 New Material Request,Нове замовлення матеріалів
 New Payment Entry,Нова оплата
 New Incoming Invoice,Новий вхідний рахунок-фактура
+New Purchase Receipt,Нова прихідна накладна
 New Sales Order,Нове замовлення клієнта
 Order Fulfilment,Виконання замовлення
 Packing,Пакування,Sales Order
@@ -16924,6 +16925,30 @@ Inbound Delivery Details,Подробиці надходження
 Intake Details,Деталі надходження
 Return Details,Деталі повернення
 Delivery Type,Тип відправлення
+Delivery Method,Тип доставки
+Add Delivery,Додати доставку
+No deliveries added,Доставки ще не додано
+Delivery Waybill Number,Номер накладної
+Recipient Name,Ім’я одержувача
+Recipient Phone,Телефон одержувача
+International Mail (S10),Міжнародна пошта (S10)
+Other Postal Carrier,Інший поштовий оператор
+Courier,Кур’єр
+Select a delivery method.,Оберіть тип доставки.
+Select a supplier from this consolidated order.,Оберіть постачальника з цього зведеного замовлення.
+Enter the delivery waybill number.,Введіть номер накладної.
+"Invalid waybill number for {0}. Expected format: {1}.","Неправильний номер накладної для {0}. Очікуваний формат: {1}."
+14 digits,14 цифр
+13 digits or an international postal number (S10),13 цифр або міжнародний поштовий номер (S10)
+"2 Latin letters, 9 digits and 2 Latin letters","2 латинські літери, 9 цифр і 2 латинські літери"
+"6–32 Latin letters or digits, including at least one digit","6–32 латинські літери або цифри, щонайменше одна цифра"
+"4–40 Latin letters or digits, including at least one digit","4–40 латинських літер або цифр, щонайменше одна цифра"
+Use the Delivery tab to manage shipments on a saved order.,Змінюйте доставки збереженого замовлення на вкладці «Доставка».
+Deliveries can no longer be changed after procurement is completed.,Після завершення закупівлі змінювати доставки неможливо.
+Not permitted to manage deliveries on this order.,У вас немає дозволу змінювати доставки цього замовлення.
+Delete Delivery,Видалити доставку
+Delete this delivery?,Видалити цю доставку?
+Delivery not found on this order.,Доставку в цьому замовленні не знайдено.
 Waybill,ТТН
 Nova Poshta,Нова пошта
 Ukrposhta,Укрпошта
@@ -19956,3 +19981,45 @@ No warnings,Попереджень немає
 Longer than estimated,Довше за оцінку
 "The estimate ends on {0}, but the subtasks or the actual work run until {1}: {2} d longer. The extra time is yellow on the timeline.","Оцінка закінчується {0}, але підзадачі чи фактична робота тривають до {1}: на {2} дн. довше. Додатковий час позначено жовтим на шкалі."
 "Calculated from the Definition of Done","Розраховується за критеріями готовності"
+Parcel Details,Дані посилки
+This is a parcel,Це посилка
+Postal Carrier,Поштовий оператор
+Select a postal carrier.,Виберіть поштового оператора.
+Matching Purchase Orders,Можливі зведені замовлення на придбання
+No matching consolidated orders,Зведених замовлень із таким номером накладної не знайдено
+Select a postal carrier and enter a valid waybill number to find orders.,Виберіть поштового оператора та введіть коректний номер накладної для пошуку замовлень.
+Could not look up consolidated orders.,Не вдалося знайти зведені замовлення.
+No items to display,Немає позицій для перегляду
+"Enter a waybill number, add an item or select a supplier to find orders.","Введіть номер накладної, додайте позицію або виберіть постачальника для пошуку замовлень."
+Select Order,Вибрати замовлення
+Link received items,Прив’язати отримані позиції
+Outstanding Quantity,Залишилось отримати
+Enter the quantity actually received for at least one item.,Введіть фактично отриману кількість принаймні для однієї позиції.
+This consolidated order has no available items on a submitted purchase order.,У цьому зведеному замовленні немає позицій до приймання в проведених замовленнях на придбання.
+Use supplier {0} and company {1} from the selected purchase order?,Використати постачальника {0} і компанію {1} з вибраного замовлення на придбання?
+Select an open purchase order from this consolidated order.,Виберіть відкрите замовлення на придбання з цього зведеного замовлення.
+Select a draft Purchase Receipt.,Виберіть чернетку прихідної накладної.
+Select a draft Purchase Receipt without a source document.,Виберіть чернетку прихідної накладної без документа-джерела.
+Enter a received quantity within the outstanding quantity of the selected items.,Вкажіть отриману кількість у межах залишку вибраних позицій.
+Set the receipt company to the purchase order company before linking entered items.,Перед прив’язуванням уже введених позицій виберіть у накладній компанію із замовлення на придбання.
+The outstanding items changed. Reopen the purchase order and try again.,Залишок позицій змінився. Відкрийте замовлення ще раз і повторіть спробу.
+This consolidated order is no longer available for receipt.,За цим зведеним замовленням більше не можна приймати товар.
+Row {0}: Select enough quantity from one matching purchase order item.,Рядок {0}. Виберіть достатню кількість в одній відповідній позиції замовлення на придбання.
+Row {0}: Use the unit of measure from the purchase order item.,Рядок {0}. Виберіть одиницю виміру з позиції замовлення на придбання.
+Enter the recipient phone in the format +38 (0XX) XXX-XX-XX.,Введіть телефон одержувача у форматі +38 (0XX) XXX-XX-XX.
+"Search by waybill, recipient phone, item or supplier.","Шукайте за ТТН, телефоном одержувача, позицією або постачальником."
+Matched by,Збіги
+Waybill Match,ТТН
+Procurement Initiator Phone,Телефон ініціатора закупівлі
+Supplier invoices can only be attached to an open consolidated order.,Рахунки постачальника можна прикріплювати лише до відкритого зведеного замовлення.
+Supplier Invoice File,Файл рахунку постачальника
+"Attach a PDF, XLSX, XLS, JPG or PNG supplier invoice.","Прикріпіть рахунок постачальника у форматі PDF, XLSX, XLS, JPG або PNG."
+The supplier invoice PDF could not be read.,Не вдалося прочитати PDF рахунку постачальника.
+Select a supplier invoice stored in ERPNext.,Виберіть рахунок постачальника зі сховища ERPNext.
+Select a supplier invoice to upload.,Виберіть рахунок постачальника для завантаження.
+The image is too large. Use a smaller scan of the supplier invoice.,Зображення завелике. Виберіть скан рахунку меншого розміру.
+The supplier invoice image could not be read.,Не вдалося прочитати зображення рахунку постачальника.
+The supplier invoice spreadsheet is too large to convert.,Таблиця рахунку постачальника завелика для перетворення.
+The supplier invoice spreadsheet could not be read.,Не вдалося прочитати таблицю рахунку постачальника.
+The supplier invoice spreadsheet has no visible data to print.,У таблиці рахунку постачальника немає видимих даних для друку.
+Save the spreadsheet with calculated formula values before uploading it.,Перед завантаженням збережіть таблицю з обчисленими значеннями формул.

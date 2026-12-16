@@ -87,6 +87,9 @@ doctype_js = {
 		"public/js/custom/procurement_form.js",
 	],
 	"Consolidated Purchase Order": [
+		"public/js/custom/procurement_recipient_phone.js",
+		"public/js/custom/procurement_waybill.js",
+		"public/js/custom/consolidated_purchase_delivery.js",
 		"public/js/custom/order_justification.js",
 		"public/js/procurement_links.js",
 		"public/js/custom/procurement_supplier_item_matching.js",
@@ -145,7 +148,15 @@ doctype_js = {
 		"public/js/custom/package_shipping.js",
 		"public/js/custom/serial_duplicates.js",
 	],
-	"Purchase Receipt": ["public/js/responsible_employee.js", "public/js/custom/serial_duplicates.js"],
+	"Purchase Receipt": [
+		"public/js/responsible_employee.js",
+		"public/js/custom/serial_duplicates.js",
+		"public/js/custom/procurement_recipient_phone.js",
+		"public/js/custom/procurement_waybill.js",
+		"public/js/custom/purchase_receipt_parcel.js",
+		"public/js/custom/purchase_receipt_form.js",
+		"public/js/custom/procurement_form.js",
+	],
 	"Purchase Invoice": [
 		"public/js/custom/order_justification.js",
 		"public/js/custom/supplier_vat_display.js",
@@ -928,7 +939,10 @@ doc_events = {
 			"erpnext.buying.procurement_automation.set_purchase_invoice_external_payment_details",
 			"erpnext.buying.order_justification.validate",
 		],
-		"after_insert": "erpnext.projects.task_activity.log_linked_document_creation",
+		"after_insert": [
+			"erpnext.projects.task_activity.log_linked_document_creation",
+			"erpnext.buying.supplier_invoice_upload.finalize_purchase_invoice_attachment",
+		],
 		"on_submit": [
 			"erpnext.buying.doctype.consolidated_purchase_order.consolidated_purchase_order.sync_linked_consolidated_purchase_order_progress",
 		],
@@ -1044,7 +1058,10 @@ doc_events = {
 			"erpnext.buying.doctype.consolidated_purchase_order.consolidated_purchase_order.sync_linked_consolidated_purchase_order_progress",
 		],
 		# demand mandatory additional attributes before the serials are generated after save
-		"validate": "erpnext.stock.additional_attributes.validate_purchase_receipt_attributes",
+		"validate": [
+			"erpnext.stock.additional_attributes.validate_purchase_receipt_attributes",
+			"erpnext.buying.purchase_receipt_parcel.validate_parcel",
+		],
 	},
 	"Serial and Batch Bundle": {
 		# inward paths that never touch a Purchase Receipt Item: dialog, CSV import, scanner

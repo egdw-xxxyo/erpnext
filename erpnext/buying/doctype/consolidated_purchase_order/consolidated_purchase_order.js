@@ -57,7 +57,11 @@ frappe.ui.form.on("Consolidated Purchase Order", {
 		set_procurement_status_indicator(frm);
 		setTimeout(() => set_procurement_status_indicator(frm), 0);
 		frm.fields_dict.supplier_invoices.grid.update_docfield_property("invoice_pdf", "options", {
-			restrictions: { allowed_file_types: [".pdf"] },
+			method: "erpnext.buying.supplier_invoice_upload.upload_supplier_invoice",
+			restrictions: { allowed_file_types: [".pdf", ".xlsx", ".xls", ".png", ".jpg", ".jpeg"] },
+			allow_toggle_optimize: false,
+			allow_toggle_private: false,
+			make_attachments_public: 0,
 			allow_web_link: false,
 		});
 		frm.fields_dict.supplier_invoices.grid.update_docfield_property("supplier", "hidden", 0);
@@ -122,7 +126,7 @@ frappe.ui.form.on("Consolidated Purchase Order", {
 										.map(
 											(row) => `<span class="procurement-invoice-option">
 												<strong>${frappe.utils.escape_html(row.supplier_name || row.supplier)}</strong>
-												<span>${format_currency(row.grand_total, row.currency)} · ${__("Billed")}: ${flt(row.per_billed)}%</span>
+											<span>${format_currency(row.grand_total, row.currency, 2)} · ${__("Billed")}: ${flt(row.per_billed)}%</span>
 											</span>`
 										)
 										.join("<br>")}</span>`,
@@ -280,7 +284,7 @@ frappe.ui.form.on("Consolidated Purchase Order", {
 							row.name
 						)}</a></td>
 						<td>${frappe.utils.escape_html(row.supplier_name || row.supplier)}</td>
-						<td class="text-right">${format_currency(row.grand_total, row.currency)}</td>
+						<td class="text-right">${format_currency(row.grand_total, row.currency, 2)}</td>
 						<td class="text-right">${flt(row.per_billed)}%</td>
 						<td>${render_order_payment_badge(row)}</td>
 						<td>${render_payment_instruction_badge(row)}</td>
@@ -1193,7 +1197,7 @@ function render_created_document_cards(orders, receipts) {
 	</article>`;
 	const order_cards = orders.map((row) =>
 		card("Purchase Order", row.name, supplier_names.get(row.name), [
-			["Grand Total", format_currency(row.grand_total, row.currency)],
+			["Grand Total", format_currency(row.grand_total, row.currency, 2)],
 			["Billed", `${flt(row.per_billed)}%`],
 			["Received", `${Math.max(0, Math.min(100, flt(row.per_received)))}%`],
 			["Payment Completed", render_order_payment_badge(row)],
@@ -1276,7 +1280,9 @@ function render_material_request_origin(material_requests) {
 			return `${link} · ${__("Created by")}: ${creator}`;
 		})
 		.join("; ");
-	return `<div class="cpo-route-origin"><span>${__("Source Material Request")}:</span> ${requests}</div>`;
+	return `<div class="cpo-route-origin"><span class="indicator-pill no-indicator-dot purple"><strong>${__(
+		"Source Material Request"
+	)}</strong></span> ${requests}</div>`;
 }
 
 function get_route_actor_text(actors, completed, current) {

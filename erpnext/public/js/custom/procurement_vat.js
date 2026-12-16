@@ -88,7 +88,7 @@ async function render_cpo_vat(frm, reload = false) {
 	const precision = frappe.meta.get_field_precision(frm.get_docfield("grand_total"), frm.doc);
 	const totals = erpnext.procurement_vat.calculate(items, suppliers, precision);
 	const escape = frappe.utils.escape_html;
-	const money = (value) => escape(format_currency(value, frm.doc.currency));
+	const money = (value) => escape(format_currency(value, frm.doc.currency, 2));
 	const vat_note = escape(__("VAT calculation uses 20% for VAT payers."));
 	const breakdown = Object.entries(totals.groups)
 		.map(([supplier, group]) => {

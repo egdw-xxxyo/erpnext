@@ -86,7 +86,7 @@ async function render_supplier_vat_display(frm) {
 		return;
 	}
 	const escape = frappe.utils.escape_html;
-	const money = (amount) => escape(format_currency(amount, data.currency));
+	const money = (amount) => escape(format_currency(amount, data.currency, 2));
 	field.$wrapper.html(`<div class="supplier-vat-totals">
 		<div><span>${__("Total payable")}</span> <strong>${money(data.totals.gross)}</strong></div>
 		<div><span>${__("Total excluding VAT")}</span> <strong>${money(data.totals.net)}</strong></div>

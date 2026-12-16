@@ -33,10 +33,11 @@
   {
    "allow_on_submit": 1,
    "columns": 3,
+   "description": "PDF, XLSX, XLS, JPG, PNG",
    "fieldname": "invoice_pdf",
    "fieldtype": "Attach",
    "in_list_view": 1,
-   "label": "Supplier Invoice PDF",
+   "label": "Supplier Invoice File",
    "reqd": 1
   },
   {

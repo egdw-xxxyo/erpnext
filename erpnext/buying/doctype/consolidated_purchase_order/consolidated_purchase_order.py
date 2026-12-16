@@ -31,7 +31,17 @@ SERVER_MANAGED_PROGRESS_FIELDS = (
 
 
 class ConsolidatedPurchaseOrder(Document):
+	def onload(self):
+		from erpnext.buying.doctype.consolidated_purchase_order.delivery import (
+			can_add_shipment,
+			can_remove_shipment,
+		)
+
+		self.set_onload("can_add_shipment", can_add_shipment(self))
+		self.set_onload("can_remove_shipment", can_remove_shipment(self))
+
 	def validate(self):
+		from erpnext.buying.doctype.consolidated_purchase_order.delivery import validate_shipments
 		from erpnext.buying.procurement_item_likes import preserve_item_likes
 
 		preserve_item_likes(self)
@@ -46,6 +56,7 @@ class ConsolidatedPurchaseOrder(Document):
 		self._validate_items()
 		self._validate_supplier_invoices()
 		self._validate_delivery_notes()
+		validate_shipments(self)
 		self._validate_material_request_uniqueness()
 
 	def _validate_locked_workflow_state(self):
@@ -68,6 +79,11 @@ class ConsolidatedPurchaseOrder(Document):
 
 	def on_submit(self):
 		self.create_purchase_orders()
+
+	def after_insert(self):
+		from erpnext.buying.supplier_invoice_upload import finalize_draft_supplier_invoices
+
+		finalize_draft_supplier_invoices(self)
 
 	def before_update_after_submit(self):
 		before = self.get_doc_before_save()
@@ -547,7 +563,7 @@ def get_supplier_invoice_files(
 
 	references = frappe.parse_json(references) if isinstance(references, str) else references
 	purchase_invoice_names = set()
-	recurring_files = []
+	direct_files = []
 	payment_request_names = set()
 	for reference in references or []:
 		reference = frappe._dict(reference)
@@ -567,16 +583,14 @@ def get_supplier_invoice_files(
 	for purchase_invoice_name in purchase_invoice_names:
 		purchase_invoice = frappe.get_doc("Purchase Invoice", purchase_invoice_name)
 		purchase_invoice.check_permission("read")
-		if purchase_invoice.get("custom_recurring_purchase") and purchase_invoice.get(
-			"custom_recurring_invoice_pdf"
-		):
-			recurring_files.append(
+		if url := purchase_invoice.get("custom_recurring_invoice_pdf"):
+			direct_files.append(
 				{
 					"supplier": purchase_invoice.supplier,
 					"files": [
 						{
-							"file_name": purchase_invoice.custom_recurring_invoice_pdf.rsplit("/", 1)[-1],
-							"file_url": purchase_invoice.custom_recurring_invoice_pdf,
+							"file_name": url.rsplit("/", 1)[-1],
+							"file_url": url,
 						}
 					],
 				}
@@ -584,7 +598,7 @@ def get_supplier_invoice_files(
 		if purchase_invoice.get("custom_consolidated_purchase_order") and purchase_invoice.supplier:
 			contexts[(purchase_invoice.custom_consolidated_purchase_order, purchase_invoice.supplier)] = True
 
-	result = list(recurring_files)
+	result = direct_files
 	for source_name, supplier_name in sorted(contexts):
 		if not contexts[(source_name, supplier_name)]:
 			source = frappe.get_doc("Consolidated Purchase Order", source_name)

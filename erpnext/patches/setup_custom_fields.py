@@ -468,11 +468,11 @@ def setup_recurring_purchase_fields():
 				},
 				{
 					"fieldname": "custom_recurring_invoice_pdf",
-					"label": "Supplier Invoice PDF",
+					"label": "Supplier Invoice File",
 					"fieldtype": "Attach",
 					"insert_after": "custom_recurring_purchase",
 					"no_copy": 1,
-					"depends_on": "eval:doc.custom_recurring_purchase",
+					"depends_on": "eval:!doc.custom_consolidated_purchase_order",
 				},
 			]
 		}
@@ -5551,7 +5551,7 @@ PROCUREMENT_REVIEW_FIELDS = {
 			"fieldname": "custom_procurement_links_tab",
 			"fieldtype": "Tab Break",
 			"label": "Procurement Document Links",
-			"insert_after": "amended_from",
+			"insert_after": "shipments",
 		},
 		{
 			"fieldname": "custom_procurement_links",
