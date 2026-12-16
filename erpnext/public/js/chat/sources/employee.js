@@ -139,13 +139,14 @@ erpnext.chat_sources.Employee = class EmployeeChatSource {
 
 	header_sub(chat) {
 		const esc = frappe.utils.escape_html;
-		if (chat.thread_type === "Document")
-			return esc(
-				`${__(chat.reference_doctype)} · ${chat.reference_name} · ${__("{0} participants", [
-					chat.participants.length,
-				])}`
+		const people = () =>
+			erpnext.user_stack.html(
+				(chat.participants || []).map((p) => p.user),
+				{ size: 18, max: 6, title: __("Participants") }
 			);
-		if (chat.thread_type === "Group") return esc(__("{0} participants", [chat.participants.length]));
+		if (chat.thread_type === "Document")
+			return `${esc(`${__(chat.reference_doctype)} · ${chat.reference_name}`)} · ${people()}`;
+		if (chat.thread_type === "Group") return people();
 		return esc(chat.other_user || __("Direct chat"));
 	}
 

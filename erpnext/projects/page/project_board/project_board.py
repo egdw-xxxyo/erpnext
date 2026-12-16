@@ -7,7 +7,7 @@ from frappe import _
 from frappe.desk.form import assign_to
 from frappe.utils import add_days, cint, getdate
 
-from erpnext.projects.board import pauses, spend, timing
+from erpnext.projects.board import expenses, pauses, spend, timing
 
 TASK_FIELDS = [
 	"name",
@@ -247,14 +247,27 @@ def reschedule(
 
 
 @frappe.whitelist()
-def add_dod_item(task: str, description: str, kind: str = "Check"):
+def add_dod_item(
+	task: str, description: str | None = None, kind: str = "Check", linked_task: str | None = None
+):
+	"""Add a checklist item, a new subtask, or (`linked_task`) an existing task that must be completed."""
 	if kind not in ("Check", "Task"):
 		frappe.throw(_("Unknown kind {0}").format(kind))
+	doc = frappe.get_doc("Task", task)
+	doc.check_permission("write")
+	if linked_task:
+		if linked_task == doc.name:
+			frappe.throw(_("A task cannot wait for itself"))
+		if any(row.task == linked_task for row in doc.get("custom_dod") or []):
+			frappe.throw(_("This task is already in the Definition of Done"))
+		frappe.has_permission("Task", "read", linked_task, throw=True)
+		subject = frappe.db.get_value("Task", linked_task, "subject")
+		doc.append("custom_dod", {"kind": "Task", "description": subject or linked_task, "task": linked_task})
+		doc.save()
+		return get_task(task)
 	description = (description or "").strip()
 	if not description:
 		frappe.throw(_("Describe the item"))
-	doc = frappe.get_doc("Task", task)
-	doc.check_permission("write")
 	doc.append("custom_dod", {"kind": kind, "description": description})
 	doc.save()
 	return get_task(task)
@@ -287,6 +300,40 @@ def remove_dod_item(task: str, row: str, delete_task: int = 0):
 	if cint(delete_task) and linked:
 		frappe.delete_doc("Task", linked)
 	return get_task(task)
+
+
+@frappe.whitelist()
+def item_rate(item_code: str, task: str | None = None):
+	company = frappe.db.get_value("Task", task, "company") if task else None
+	return {
+		"rate": expenses.item_rate(item_code, company),
+		"uom": frappe.db.get_value("Item", item_code, "stock_uom"),
+	}
+
+
+@frappe.whitelist()
+def add_expense(
+	task: str,
+	kind: str,
+	qty: float,
+	rate: float | None = None,
+	item_code: str | None = None,
+	description: str | None = None,
+):
+	expenses.add(task, kind, qty, rate, item_code, description)
+	return {"ok": 1}
+
+
+@frappe.whitelist()
+def remove_expense(task: str, row: str):
+	expenses.remove(task, row)
+	return {"ok": 1}
+
+
+@frappe.whitelist()
+def link_invoice(task: str, invoice: str):
+	expenses.link_invoice(task, invoice)
+	return {"ok": 1}
 
 
 @frappe.whitelist()

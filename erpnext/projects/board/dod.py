@@ -222,7 +222,9 @@ def _check_after_task(doc):
 		return
 	if after == doc.name:
 		frappe.throw(_("A task cannot start after itself"))
-	prev = frappe.db.get_value("Task", after, ["subject", "status", "exp_end_date"], as_dict=True)
+	prev = frappe.db.get_value(
+		"Task", after, ["subject", "status", "exp_end_date", "completed_on"], as_dict=True
+	)
 	if not prev:
 		return
 	before = doc.get_doc_before_save()
@@ -234,11 +236,20 @@ def _check_after_task(doc):
 			),
 			title=_("Previous task is not finished"),
 		)
-	if doc.status == "New" and prev.exp_end_date and doc.exp_start_date:
-		if getdate(doc.exp_start_date) <= getdate(prev.exp_end_date):
-			length = date_diff(doc.exp_end_date, doc.exp_start_date) if doc.exp_end_date else 0
-			doc.exp_start_date = add_days(getdate(prev.exp_end_date), 1)
-			doc.exp_end_date = add_days(doc.exp_start_date, max(length, 0))
+	earliest = _earliest_start(prev)
+	if doc.status == "New" and earliest and doc.exp_start_date and getdate(doc.exp_start_date) < earliest:
+		length = date_diff(doc.exp_end_date, doc.exp_start_date) if doc.exp_end_date else 0
+		doc.exp_start_date = earliest
+		doc.exp_end_date = add_days(earliest, max(length, 0))
+
+
+def _earliest_start(prev):
+	"""A task waiting for `prev` starts the day it was completed, or the day after its planned end."""
+	if prev.status == "Completed":
+		return getdate(prev.completed_on) if prev.completed_on else None
+	if prev.status == "Cancelled" or not prev.exp_end_date:
+		return None
+	return add_days(getdate(prev.exp_end_date), 1)
 
 
 def _shift_followers(doc):

@@ -5,50 +5,6 @@
 	padding-bottom: var(--padding-md);
 }
 
-.pb-summary {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--margin-md);
-	padding: var(--padding-sm) var(--padding-md);
-	background: var(--card-bg);
-	border: 1px solid var(--border-color);
-	border-radius: var(--border-radius-md);
-}
-
-.pb-stat {
-	display: flex;
-	flex-direction: column;
-	min-width: 90px;
-}
-
-.pb-stat span,
-.pb-team > span {
-	font-size: var(--text-xs);
-	color: var(--text-muted);
-}
-
-.pb-stat b {
-	font-size: var(--text-lg);
-}
-
-.pb-stat-bad b {
-	color: var(--red-600, #d23f3f);
-}
-
-.pb-team {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	margin-left: auto;
-}
-
-.pb-team .ent-list {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 12px;
-}
-
 .pb-alert {
 	padding: 6px 12px;
 	border-radius: var(--border-radius-md);
@@ -75,7 +31,7 @@
 }
 
 .pb-legend {
-	margin-left: auto;
+	flex-basis: 100%;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px 12px;
@@ -393,6 +349,12 @@
 	background: var(--bg-light-gray, #f7f7f7);
 }
 
+.pb-open .pb-tree {
+	background: var(--bg-blue, #e8f3fd);
+	box-shadow: inset 3px 0 0 var(--blue-500, #2490ef);
+	font-weight: 600;
+}
+
 .pb-sel-a .pb-tree,
 .pb-sel-b .pb-tree {
 	background: var(--bg-blue, #e8f3fd) !important;
@@ -602,17 +564,15 @@ body.pb-panning * {
 	pointer-events: none;
 }
 
-.pb-tree-ov + .pb-row .pb-drag-tip {
+.pb-ov + .pb-row .pb-drag-tip {
 	top: 34px;
 }
-
 
 body.pb-dragging,
 body.pb-dragging * {
 	cursor: grabbing !important;
 	user-select: none;
 }
-
 
 .pb-empty {
 	padding: var(--padding-lg);
@@ -806,6 +766,15 @@ body.pb-dragging * {
 	margin-top: 10px;
 }
 
+.pb-dod-new-task {
+	flex: 1;
+	min-width: 0;
+}
+
+.pb-spend-add {
+	margin: 8px 0;
+}
+
 .pb-dod-new-kind {
 	width: 140px;
 	flex: none;
@@ -847,22 +816,7 @@ body.pb-dragging * {
 	z-index: 2;
 }
 
-.pb-tree-ov {
-	position: sticky;
-	left: 0;
-	z-index: 4;
-	height: 0;
-	pointer-events: none;
-}
-
-.pb-tree-ov .pb-outline {
-	border-color: transparent;
-	background: none;
-	transition: border-color 0.12s, background 0.12s;
-}
-
-.pb-outline.pb-hl,
-.pb-tree-ov .pb-outline.pb-hl {
+.pb-outline.pb-hl {
 	border-color: var(--blue-400, #6aa6f8);
 	background: rgba(45, 125, 240, 0.06);
 }

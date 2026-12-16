@@ -6120,6 +6120,23 @@ def create_project_board_fields():
 			"insert_after": "custom_is_paused",
 		},
 		{
+			"dt": "Task",
+			"fieldname": "custom_expense_section",
+			"fieldtype": "Section Break",
+			"label": "Expenses",
+			"collapsible": 1,
+			"insert_after": "custom_pauses",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_expenses",
+			"fieldtype": "Table",
+			"options": "Task Expense",
+			"label": "Expenses",
+			"insert_after": "custom_expense_section",
+			"description": "Consumables and other costs written off to the task. The price is fixed when the row is added.",
+		},
+		{
 			"dt": "Stock Entry",
 			"fieldname": "custom_task",
 			"fieldtype": "Link",

@@ -385,6 +385,7 @@ after_migrate = [
 	"erpnext.manufacturing.capacity_setup.after_migrate",
 	"erpnext.setup.organization_sidebar.add_organization_links",
 	"erpnext.buying.buying_sidebar.add_buying_links",
+	"erpnext.projects.projects_sidebar.add_project_links",
 	"erpnext.stock.stock_sidebar.add_stock_links",
 	"erpnext.access_control.sidebar.add_access_links",
 	"erpnext.import_center.data_sidebar.add_data_links",
@@ -1032,7 +1033,10 @@ doc_events = {
 	},
 	"Task": {
 		# Definition of Done drives completion; pauses close when the task is finished
-		"validate": "erpnext.projects.board.dod.validate_task",
+		"validate": [
+			"erpnext.projects.board.dod.validate_task",
+			"erpnext.projects.board.expenses.validate_task",
+		],
 		"on_update": [
 			"erpnext.projects.task_payments.sync_task_hierarchy_summary",
 			"erpnext.projects.board.dod.on_task_update",

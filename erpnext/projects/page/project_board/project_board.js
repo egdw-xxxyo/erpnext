@@ -129,9 +129,9 @@ class ProjectBoard {
 			() => this.project && frappe.set_route("Form", "Project", this.project)
 		);
 
-		page.main.html(`
+		// Appended, not html(): the page fields above (project picker, filters) live in page.main too.
+		page.main.append(`
 			<div class="pb">
-				<div class="pb-summary"></div>
 				<div class="pb-alerts"></div>
 				<div class="pb-toolbar">
 					<div class="btn-group pb-zoom">
@@ -150,6 +150,7 @@ class ProjectBoard {
 						"Include subtasks"
 					)}</label>
 					<label class="pb-toggle"><input type="checkbox" data-mode="time"> ${__("Work / pause time")}</label>
+					<button class="btn btn-xs btn-default pb-legend-btn"></button>
 					<span class="pb-legend">${pb_legend()}</span>
 				</div>
 				<div class="pb-scroll"><div class="pb-grid"></div></div>
@@ -168,6 +169,13 @@ class ProjectBoard {
 			this.scroll_today();
 		});
 		this.$root.on("click", ".pb-go-today", () => this.scroll_today());
+		this.legend = this.stored("pb-legend") === "1";
+		this.show_legend();
+		this.$root.on("click", ".pb-legend-btn", () => {
+			this.legend = !this.legend;
+			this.store("pb-legend", this.legend ? "1" : "0");
+			this.show_legend();
+		});
 		this.$root.on("change", "[data-mode]", (e) => {
 			this.modes[$(e.currentTarget).attr("data-mode")] = e.currentTarget.checked;
 			this.render();
@@ -192,9 +200,22 @@ class ProjectBoard {
 		}, 60000);
 	}
 
+	show_legend() {
+		this.$root.find(".pb-legend").toggle(this.legend);
+		this.$root
+			.find(".pb-legend-btn")
+			.html(`<i class="fa fa-info-circle"></i> ${this.legend ? __("Hide legend") : __("Show legend")}`);
+	}
+
 	show() {
 		const route = frappe.get_route();
 		const project = route[1] ? decodeURIComponent(route[1]) : null;
+		const last = this.stored("pb-project");
+		if (!project && last) {
+			frappe.set_route("project-board", last);
+			return;
+		}
+		if (project) this.store("pb-project", project);
 		const task = frappe.utils.get_query_params().task;
 		if (project !== this.project) {
 			this.project = project;
@@ -231,11 +252,18 @@ class ProjectBoard {
 		if (!this.project) {
 			this.data = null;
 			this.$grid.html(`<div class="pb-empty">${__("Pick a project")}</div>`);
-			this.$root.find(".pb-summary, .pb-alerts, .pb-foot").empty();
+			this.$root.find(".pb-alerts, .pb-foot").empty();
 			return;
 		}
 		const token = ++this.req;
-		const data = await frappe.xcall(`${PB_API}.get_board`, { project: this.project });
+		let data;
+		try {
+			data = await frappe.xcall(`${PB_API}.get_board`, { project: this.project });
+		} catch (e) {
+			// A remembered project that is gone or closed to the user must not reopen every time.
+			if (this.stored("pb-project") === this.project) this.store("pb-project", "");
+			throw e;
+		}
 		if (token !== this.req) return;
 		this.data = data;
 		this.page.set_title(data.project.project_name || data.project.name);
@@ -391,19 +419,19 @@ class ProjectBoard {
 		const W = Math.ceil(this.days * this.ppd);
 		const rows = (this.visible = this.visible_rows());
 		this.row_index = {};
+		this.tag_end = {};
 		rows.forEach((t, i) => (this.row_index[t.name] = i));
 
 		this.$grid.css({ width: LEFT + W, "--pb-left": `${LEFT}px` }).html(`
 			${this.header_html(LEFT, W)}
 			<div class="pb-body" style="height:${Math.max(rows.length, 1) * PB_ROW}px">
 				<div class="pb-ov" style="left:${LEFT}px;width:${W}px">${this.overlay_html(rows.length)}</div>
-				<div class="pb-tree-ov" style="width:${LEFT}px"></div>
 				${rows.map((t) => this.row_html(t, W)).join("")}
 				${rows.length ? "" : `<div class="pb-empty">${__("No tasks yet")}</div>`}
 			</div>
 		`);
 		this.render_selection();
-		this.render_summary();
+		this.render_alerts();
 		this.render_footer();
 	}
 
@@ -445,6 +473,12 @@ class ProjectBoard {
 			<div class="pb-row pb-hdr">
 				<div class="pb-tree pb-hdr-tree" style="width:${LEFT}px">
 					<span class="pb-hdr-title">${__("Task")}</span>
+					${
+						this.data.can_create
+							? `<button class="btn btn-xs btn-link" data-act="new" title="${__("New Task")}">
+						<i class="fa fa-plus"></i></button>`
+							: ""
+					}
 					<button class="btn btn-xs btn-link" data-act="expand-all" title="${__("Expand all")}">
 						<i class="fa fa-plus-square-o"></i></button>
 					<button class="btn btn-xs btn-link" data-act="collapse-all" title="${__("Collapse all")}">
@@ -483,6 +517,7 @@ class ProjectBoard {
 			this.is_past_done(t) ? "pb-past-done" : "",
 			this.is_overdue(t) ? "pb-overdue" : "",
 			t.custom_is_paused ? "pb-is-paused" : "",
+			t.name === this.current ? "pb-open" : "",
 		].join(" ");
 		const caret = kids.length
 			? `<span class="pb-caret" data-act="toggle" title="${
@@ -491,15 +526,14 @@ class ProjectBoard {
 				<i class="fa fa-caret-${collapsed ? "right" : "down"}"></i></span>`
 			: `<span class="pb-caret"></span>`;
 		const users = this.data.users;
-		const people = (t.assignees || [])
-			.slice(0, 3)
-			.map((u) =>
-				erpnext.entity.avatar_html(
-					{ name: users[u]?.full_name || u, key: u, image: users[u]?.user_image },
-					20
-				)
-			)
-			.join("");
+		const people = erpnext.user_stack.html(
+			(t.assignees || []).map((u) => ({
+				user: u,
+				full_name: users[u]?.full_name,
+				user_image: users[u]?.user_image,
+			})),
+			{ size: 20, max: 3, title: t.subject }
+		);
 		const badges = [];
 		if (t.custom_dod_total) {
 			const ok = t.custom_dod_done === t.custom_dod_total;
@@ -598,6 +632,10 @@ class ProjectBoard {
 		const pct_text = pct ? ` ${Math.round(pct)}%` : "";
 		const label = `${pb_esc(t.subject)}${pct ? ` <b class="pb-bar-pct">${pct_text.trim()}</b>` : ""}`;
 		const fits = this.text_width(t.subject + pct_text) + 18 <= width;
+		if (!fits) {
+			// The tab uses a 10px font with 11px of padding; arrows leave from its end.
+			this.tag_end[t.name] = left + width + (this.text_width(t.subject + pct_text) * 10) / 11 + 12;
+		}
 		return `
 			<div class="pb-bar pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
 				style="left:${left}px;width:${width}px" title="${pb_esc(title)}">
@@ -791,45 +829,27 @@ class ProjectBoard {
 				}" marker-end="url(#pb-arrow-tree)"/>`;
 			});
 		});
-		// The same boxes in the task tree, so a group frames its subtasks on both sides.
-		let tree_boxes = "";
-		Object.entries(this.kids).forEach(([name, kids]) => {
-			const g = this.nodes[name];
-			if (idx[name] === undefined || this.collapsed.has(name)) return;
-			if (!kids.some((k) => idx[k] !== undefined)) return;
-			const last = Math.max(...this.subtree(name).map((n) => (idx[n] === undefined ? -1 : idx[n])));
-			const inset = Math.max(1, 9 - 3 * level(name));
-			const left = 2 + g.depth * 16;
-			const right = 2 + g.depth * 6;
-			const top = idx[name] * PB_ROW + 1;
-			tree_boxes += `<div class="pb-outline" data-group="${pb_esc(
-				name
-			)}" style="left:${left}px;right:${right}px;top:${top}px;height:${
-				(last + 1) * PB_ROW - inset - top
-			}px"></div>`;
-		});
-		this.$grid.find(".pb-tree-ov").html(tree_boxes);
 		let fs = "";
 		this.data.dependencies.forEach((d) => {
 			const a = this.nodes[d.source];
 			const b = this.nodes[d.target];
 			if (!shown(a) || !shown(b)) return;
-			// Leaves from the bottom (or top) edge just inside the bar's end, clear of the name tab.
-			const down = mid_y(b.name) >= mid_y(a.name);
-			const x1 = Math.max(this.x(a.span_e + PB_DAY) - 6, this.x(a.span_s) + 2);
-			const y1 = mid_y(a.name) + (down ? 10 : -10);
-			const x2 = this.x(b.span_s);
-			const y2 = mid_y(b.name);
+			// Leaves the right end of the bar (or of its name tab) and lands on the top of the next
+			// bar, or on its bottom when that bar is higher up.
+			const down = idx[b.name] >= idx[a.name];
+			const x1 = Math.max(this.x(a.span_e + PB_DAY), this.tag_end[a.name] || 0) + 1;
+			const y1 = mid_y(a.name);
+			const bs = this.x(b.span_s);
+			const x2 = bs + Math.min(10, Math.max((this.x(b.span_e + PB_DAY) - bs) / 2, 2));
+			const y2 = idx[b.name] * PB_ROW + (down ? 6 : 28);
 			const ends = `data-a="${pb_esc(a.name)}" data-b="${pb_esc(b.name)}"`;
-			if (x2 - x1 >= 12) {
-				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} V${y2} H${
-					x2 - 2
-				}" marker-end="url(#pb-arrow)"/>`;
+			if (x2 - x1 >= 8) {
+				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} H${x2} V${y2}" marker-end="url(#pb-arrow)"/>`;
 			} else {
-				const yb = y2 + (down ? -PB_ROW / 2 : PB_ROW / 2);
-				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} V${yb} H${x2 - 10} V${y2} H${
-					x2 - 2
-				}" marker-end="url(#pb-arrow)"/>`;
+				// The next bar starts before this one ends: step out, run along the row border.
+				const xr = x1 + 8;
+				const yb = (idx[a.name] + (down ? 1 : 0)) * PB_ROW;
+				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} H${xr} V${yb} H${x2} V${y2}" marker-end="url(#pb-arrow)"/>`;
 			}
 		});
 		this.$grid.find(".pb-outlines").html(outlines);
@@ -875,26 +895,8 @@ class ProjectBoard {
 		this.draw_links();
 	}
 
-	render_summary() {
+	render_alerts() {
 		const d = this.data;
-		const all = d.tasks;
-		const cur = d.currency;
-		const spent = all.reduce((s, t) => s + flt(t.spent), 0);
-		const done = all.filter((t) => t.status === "Completed").length;
-		const overdue = all.filter((t) => this.is_overdue(t)).length;
-		const paused = all.filter((t) => t.custom_is_paused).length;
-		const time = d.project_time || { work_hours: 0, pause_hours: 0 };
-		const team = d.team.map((u) => ({ user: u, ...(d.users[u] || {}) }));
-		this.$root.find(".pb-summary").html(`
-			<div class="pb-stat"><span>${__("Spent")}</span><b>${format_currency(spent, cur, 0)}</b></div>
-			<div class="pb-stat"><span>${__("Days in work")}</span><b>${flt(time.work_hours / 24, 1)}</b></div>
-			<div class="pb-stat"><span>${__("Days on pause")}</span><b>${flt(time.pause_hours / 24, 1)}</b></div>
-			<div class="pb-stat"><span>${__("Done")}</span><b>${done} / ${all.length}</b></div>
-			<div class="pb-stat${overdue ? " pb-stat-bad" : ""}"><span>${__("Overdue")}</span><b>${overdue}</b></div>
-			<div class="pb-stat"><span>${__("Paused")}</span><b>${paused}</b></div>
-			<div class="pb-team"><span>${__("Working on the project")}</span>
-				${erpnext.entity.list(team, erpnext.entity.user, { size: 22 })}</div>
-		`);
 		const alerts = [];
 		if (!d.holiday_list) {
 			alerts.push(__("The company has no default holiday list: time counts calendar days."));
@@ -971,6 +973,7 @@ class ProjectBoard {
 			const name = $(e.currentTarget).closest(".pb-row").attr("data-name");
 			if (act === "toggle") this.toggle(name);
 			else if (act === "add") this.task_dialog({ parent_task: name });
+			else if (act === "new") this.task_dialog({});
 			else if (act === "chat") this.open(name, "chat");
 			else if (act === "why") this.show_warnings(name);
 			else if (act === "info") this.toggle_open(name);
@@ -1199,10 +1202,10 @@ class ProjectBoard {
 	task_dialog(defaults) {
 		if (!this.project) return;
 		const parent = defaults.parent_task && this.nodes[defaults.parent_task];
+		let apply_previous = () => {};
 		const d = new frappe.ui.Dialog({
 			title: parent ? __("New subtask of {0}", [parent.subject]) : __("New Task"),
 			fields: [
-				{ fieldname: "subject", label: __("Subject"), fieldtype: "Data", reqd: 1 },
 				{
 					fieldname: "parent_task",
 					label: __("Parent Task"),
@@ -1210,27 +1213,37 @@ class ProjectBoard {
 					options: "Task",
 					default: defaults.parent_task,
 					get_query: () => ({ filters: { project: this.project } }),
+					change: () => apply_previous(),
 				},
+				{
+					fieldname: "after_previous",
+					label: __("Start after the previous task finishes"),
+					fieldtype: "Check",
+					description: __("It cannot start before the last task at this level is completed"),
+					change: () => apply_previous(),
+				},
+				{ fieldtype: "Section Break" },
+				{ fieldname: "subject", label: __("Subject"), fieldtype: "Data", reqd: 1 },
 				{ fieldtype: "Column Break" },
 				{
 					fieldname: "exp_start_date",
 					label: __("Expected Start Date"),
 					fieldtype: "Date",
 					default: frappe.datetime.get_today(),
+					change: () => apply_previous(),
 				},
 				{ fieldname: "exp_end_date", label: __("Expected End Date"), fieldtype: "Date" },
 				{ fieldtype: "Section Break" },
 				this.assignee_field(),
 				{ fieldname: "description", label: __("Description"), fieldtype: "Small Text" },
-				{
-					fieldname: "after_previous",
-					label: __("Start after the previous task finishes"),
-					fieldtype: "Check",
-					description: __("It cannot start before the last task at this level is completed"),
-				},
 			],
 			primary_action_label: __("Create"),
 			primary_action: async (values) => {
+				const earliest = values.after_previous ? this.earliest_after(values.parent_task) : null;
+				if (earliest && values.exp_start_date && values.exp_start_date < earliest.date) {
+					frappe.msgprint(earliest.text);
+					return;
+				}
 				d.disable_primary_action();
 				try {
 					const name = await frappe.xcall(`${PB_API}.create_task`, {
@@ -1256,8 +1269,68 @@ class ProjectBoard {
 				}
 			},
 		});
+		// With "start after" on, the start may not be earlier than the previous task allows.
+		let busy = false;
+		apply_previous = () => {
+			if (busy || !d.fields_dict) return;
+			const on = d.get_value("after_previous");
+			const earliest = on ? this.earliest_after(d.get_value("parent_task")) : null;
+			d.set_df_property(
+				"after_previous",
+				"description",
+				earliest
+					? earliest.text
+					: __("It cannot start before the last task at this level is completed")
+			);
+			if (!earliest) return;
+			const start = d.get_value("exp_start_date");
+			if (start && start >= earliest.date) return;
+			busy = true;
+			const end = d.get_value("exp_end_date");
+			const length = start && end ? frappe.datetime.get_diff(end, start) : 0;
+			d.set_value("exp_start_date", earliest.date)
+				.then(() =>
+					end || length
+						? d.set_value(
+								"exp_end_date",
+								frappe.datetime.add_days(earliest.date, Math.max(length, 0))
+						  )
+						: null
+				)
+				.finally(() => (busy = false));
+		};
 		this.name_pills(d.fields_dict);
 		d.show();
+	}
+
+	// The earliest start for a new task that waits for the last task at its level: the day after
+	// that task's expected end while it is open, the day it was completed once it is done.
+	earliest_after(parent_task) {
+		const siblings = parent_task ? this.kids[parent_task] || [] : this.roots;
+		const prev = this.nodes[siblings[siblings.length - 1]];
+		if (!prev) return null;
+		const user = (v) => frappe.datetime.str_to_user(v);
+		if (prev.status === "Completed" && prev.completed_on) {
+			const date = String(prev.completed_on).slice(0, 10);
+			return {
+				date,
+				text: __("Previous task {0} was completed on {1}: the start cannot be earlier", [
+					pb_esc(prev.subject),
+					user(date),
+				]),
+			};
+		}
+		if (prev.status === "Cancelled" || !prev.exp_end_date) return null;
+		const end = String(prev.exp_end_date).slice(0, 10);
+		const date = frappe.datetime.add_days(end, 1);
+		return {
+			date,
+			text: __("Previous task {0} is planned to end on {1}: the start cannot be earlier than {2}", [
+				pb_esc(prev.subject),
+				user(end),
+				user(date),
+			]),
+		};
 	}
 
 	pause_dialog(name) {
@@ -1326,7 +1399,7 @@ class ProjectBoard {
 		this.ledger_table($wrap, rows, names.length > 1);
 	}
 
-	ledger_table($wrap, rows, with_task) {
+	ledger_table($wrap, rows, with_task, on_remove) {
 		const cur = this.data.currency;
 		const total = rows.reduce((s, r) => s + flt(r.amount), 0);
 		const columns = [
@@ -1341,12 +1414,25 @@ class ProjectBoard {
 			{
 				key: "name",
 				label: __("Document"),
-				html: (r) =>
-					r.name
+				html: (r) => {
+					if (r.doctype === "Task Expense") {
+						const item = r.item_code
+							? `<a href="${pb_esc(frappe.utils.get_form_link("Item", r.item_code))}">${pb_esc(
+									r.item_code
+							  )}</a>`
+							: `<span class="text-muted">—</span>`;
+						const remove = on_remove
+							? ` <button class="btn btn-xs btn-link pb-exp-remove" data-row="${pb_esc(r.name)}"
+								data-task="${pb_esc(r.task)}" title="${__("Remove")}"><i class="fa fa-trash-o"></i></button>`
+							: "";
+						return item + remove;
+					}
+					return r.name
 						? `<a href="${pb_esc(frappe.utils.get_form_link(r.doctype, r.name))}">${pb_esc(
 								r.name
 						  )}</a>`
-						: `<span class="text-muted">${__("No access")}</span>`,
+						: `<span class="text-muted">${__("No access")}</span>`;
+				},
 			},
 			{ key: "title", label: __("Details"), html: (r) => pb_esc(r.title) },
 			{ key: "status", label: __("Status"), html: (r) => pb_esc(r.status ? __(r.status) : "") },
@@ -1377,6 +1463,12 @@ class ProjectBoard {
 			rows,
 			columns,
 		});
+		if (on_remove) {
+			$wrap.off("click.pbexp").on("click.pbexp", ".pb-exp-remove", (e) => {
+				const $b = $(e.currentTarget);
+				on_remove($b.attr("data-task"), $b.attr("data-row"));
+			});
+		}
 	}
 
 	bottlenecks() {
@@ -1530,6 +1622,7 @@ class ProjectBoard {
 	async open(name, tab) {
 		if (!this.nodes || !this.nodes[name]) return;
 		this.current = name;
+		this.mark_open();
 		if (tab) this.drawer_tab = tab;
 		this.$drawer.addClass("pb-drawer-open");
 		if (!this.$drawer.children().length) this.make_drawer();
@@ -1611,8 +1704,14 @@ class ProjectBoard {
 		this.open(name);
 	}
 
+	mark_open() {
+		const $rows = this.$grid.find(".pb-row[data-name]").removeClass("pb-open");
+		if (this.current) $rows.filter(`[data-name="${CSS.escape(this.current)}"]`).addClass("pb-open");
+	}
+
 	close_drawer() {
 		this.current = null;
+		this.mark_open();
 		this.$drawer.removeClass("pb-drawer-open");
 		if (this.chat) this.chat.reset();
 		this.chat_ref = null;
@@ -1817,7 +1916,7 @@ class ProjectBoard {
 			.join("");
 		$body.html(`
 			<div class="pb-dod-help text-muted small">${__(
-				"The task is completed automatically when every item is done. A subtask item creates a child task."
+				"The task is completed automatically when every item is done. A subtask item creates a child task, an existing task item waits for that task."
 			)}</div>
 			<div class="pb-dod-list">${rows || `<div class="text-muted">${__("No items yet")}</div>`}</div>
 			${
@@ -1826,8 +1925,10 @@ class ProjectBoard {
 						<select class="form-control input-sm pb-dod-new-kind">
 							<option value="Check">${__("Checklist item")}</option>
 							<option value="Task">${__("Subtask")}</option>
+							<option value="Existing">${__("Existing task")}</option>
 						</select>
 						<input class="form-control input-sm pb-dod-new-text" placeholder="${__("What must be done")}">
+						<div class="pb-dod-new-task"></div>
 						<button class="btn btn-sm btn-primary" type="submit">${__("Add")}</button>
 					</form>`
 					: ""
@@ -1880,11 +1981,44 @@ class ProjectBoard {
 			});
 			d.show();
 		});
+		const $pick = $body.find(".pb-dod-new-task");
+		let picker = null;
+		if ($pick.length) {
+			const taken = new Set([t.name, ...detail.dod.map((r) => r.task).filter(Boolean)]);
+			picker = frappe.ui.form.make_control({
+				parent: $pick,
+				df: {
+					fieldtype: "Link",
+					options: "Task",
+					fieldname: "dod_task",
+					placeholder: __("Pick a task"),
+					get_query: () => ({
+						filters: { project: this.project, name: ["not in", [...taken]] },
+					}),
+				},
+				only_input: true,
+				render_input: true,
+			});
+			$pick.hide();
+		}
+		$body.find(".pb-dod-new-kind").on("change", (e) => {
+			const existing = e.currentTarget.value === "Existing";
+			$body.find(".pb-dod-new-text").toggle(!existing);
+			$pick.toggle(existing);
+		});
 		$body.find(".pb-dod-add").on("submit", async (e) => {
 			e.preventDefault();
+			const kind = $body.find(".pb-dod-new-kind").val();
+			if (kind === "Existing") {
+				const linked_task = picker && picker.get_value();
+				if (!linked_task) return;
+				after(
+					await frappe.xcall(`${PB_API}.add_dod_item`, { task: t.name, kind: "Task", linked_task })
+				);
+				return;
+			}
 			const description = $body.find(".pb-dod-new-text").val().trim();
 			if (!description) return;
-			const kind = $body.find(".pb-dod-new-kind").val();
 			after(await frappe.xcall(`${PB_API}.add_dod_item`, { task: t.name, description, kind }));
 		});
 	}
@@ -1913,7 +2047,21 @@ class ProjectBoard {
 						${__("Include subtasks")}</label>`
 					: ""
 			}
+			<div class="pb-dr-actions pb-spend-add"></div>
 			<div class="pb-ledger"><div class="text-muted">${__("Loading")}...</div></div>`);
+		const can_write = this.detail && this.detail.name === t.name && this.detail.can_write;
+		if (can_write) {
+			const $add = $body.find(".pb-spend-add");
+			[
+				["consumable", "fa fa-cube", __("Consumables")],
+				["invoice", "fa fa-file-text-o", __("Purchase Invoice")],
+				["other", "fa fa-money", __("Other expense")],
+			].forEach(([kind, icon, label]) =>
+				$(`<button class="btn btn-default btn-sm"><i class="${icon}"></i> ${pb_esc(label)}</button>`)
+					.appendTo($add)
+					.on("click", () => this.expense_dialog(t, kind))
+			);
+		}
 		$body.find(".pb-spend-branch").on("change", (e) => {
 			this.spend_branch = e.currentTarget.checked;
 			this.render_spend($body, t);
@@ -1921,7 +2069,137 @@ class ProjectBoard {
 		const names = branch ? this.subtree(t.name) : [t.name];
 		const rows = await frappe.xcall(`${PB_API}.get_ledger`, { tasks: names });
 		if (this.current !== t.name || this.drawer_tab !== "spend") return;
-		this.ledger_table($body.find(".pb-ledger"), rows, branch);
+		const remove = can_write
+			? (task, row) =>
+					frappe.confirm(__("Remove this expense?"), async () => {
+						await frappe.xcall(`${PB_API}.remove_expense`, { task, row });
+						this.after_expense(t);
+					})
+			: null;
+		this.ledger_table($body.find(".pb-ledger"), rows, branch, remove);
+	}
+
+	async after_expense(t) {
+		frappe.show_alert({ message: __("Saved"), indicator: "green" });
+		await this.load();
+		if (this.current === t.name && this.drawer_tab === "spend") this.render_drawer();
+	}
+
+	expense_dialog(t, kind) {
+		const cur = this.data.currency;
+		const total = (d) => d.set_value("amount", flt(d.get_value("qty")) * flt(d.get_value("rate")));
+		if (kind === "invoice") {
+			const d = new frappe.ui.Dialog({
+				title: __("Purchase Invoice for {0}", [t.subject]),
+				fields: [
+					{
+						fieldname: "invoice",
+						label: __("Purchase Invoice"),
+						fieldtype: "Link",
+						options: "Purchase Invoice",
+						reqd: 1,
+						description: __("An invoice not yet written off to another task"),
+						get_query: () => ({
+							filters: { docstatus: ["!=", 2], custom_task: ["is", "not set"] },
+						}),
+					},
+				],
+				primary_action_label: __("Link invoice"),
+				primary_action: async (v) => {
+					await frappe.xcall(`${PB_API}.link_invoice`, { task: t.name, invoice: v.invoice });
+					d.hide();
+					this.after_expense(t);
+				},
+				secondary_action_label: __("New Purchase Invoice"),
+				secondary_action: () => {
+					d.hide();
+					frappe.new_doc("Purchase Invoice", { custom_task: t.name, project: this.project });
+				},
+			});
+			d.show();
+			return;
+		}
+		const consumable = kind === "consumable";
+		const d = new frappe.ui.Dialog({
+			title: consumable
+				? __("Consumables for {0}", [t.subject])
+				: __("Other expense for {0}", [t.subject]),
+			fields: [
+				consumable
+					? {
+							fieldname: "item_code",
+							label: __("Item"),
+							fieldtype: "Link",
+							options: "Item",
+							reqd: 1,
+							get_query: () => ({ filters: { disabled: 0 } }),
+							change: async () => {
+								const item_code = d.get_value("item_code");
+								if (!item_code) return;
+								const r = await frappe.xcall(`${PB_API}.item_rate`, {
+									item_code,
+									task: t.name,
+								});
+								if (d.get_value("item_code") !== item_code) return;
+								await d.set_value("rate", r.rate);
+								d.set_df_property(
+									"qty",
+									"description",
+									r.uom ? __("In {0}", [__(r.uom)]) : ""
+								);
+								total(d);
+							},
+					  }
+					: { fieldname: "description", label: __("Name"), fieldtype: "Data", reqd: 1 },
+				{
+					fieldname: "qty",
+					label: __("Quantity"),
+					fieldtype: "Float",
+					default: 1,
+					reqd: 1,
+					change: () => total(d),
+				},
+				{ fieldtype: "Column Break" },
+				{
+					fieldname: "rate",
+					label: __("Price"),
+					fieldtype: "Currency",
+					options: cur ? "currency" : undefined,
+					reqd: 1,
+					description: consumable
+						? __(
+								"The current price of the item. It is saved with the expense and does not change later."
+						  )
+						: "",
+					change: () => total(d),
+				},
+				{ fieldname: "amount", label: __("Total"), fieldtype: "Currency", read_only: 1 },
+				{ fieldname: "currency", fieldtype: "Data", hidden: 1, default: cur },
+			],
+			primary_action_label: __("Add"),
+			primary_action: async (v) => {
+				if (flt(v.qty) <= 0) {
+					frappe.msgprint(__("Quantity must be greater than zero"));
+					return;
+				}
+				d.disable_primary_action();
+				try {
+					await frappe.xcall(`${PB_API}.add_expense`, {
+						task: t.name,
+						kind: consumable ? "Consumable" : "Other",
+						qty: v.qty,
+						rate: v.rate,
+						item_code: v.item_code,
+						description: v.description,
+					});
+					d.hide();
+					this.after_expense(t);
+				} finally {
+					d.enable_primary_action();
+				}
+			},
+		});
+		d.show();
 	}
 
 	render_pauses($body, t, detail) {

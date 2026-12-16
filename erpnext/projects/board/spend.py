@@ -113,8 +113,43 @@ def ledger(tasks):
 		):
 			rows.append(_row(se.task, "Stock Entry", se.name, se.date, se.amount, se.stock_entry_type, None))
 
-	rows.sort(key=lambda r: (str(r["date"] or ""), r["name"]), reverse=True)
+	if frappe.db.table_exists("Task Expense"):
+		for ex in frappe.get_all(
+			"Task Expense",
+			filters={"parent": ["in", tasks], "parenttype": "Task", "parentfield": "custom_expenses"},
+			fields=[
+				"name",
+				"parent",
+				"kind",
+				"item_code",
+				"description",
+				"qty",
+				"uom",
+				"rate",
+				"amount",
+				"added_on",
+			],
+		):
+			row = _row(
+				ex.parent,
+				"Task Expense",
+				ex.name,
+				ex.added_on.date() if ex.added_on else None,
+				ex.amount,
+				ex.kind,
+				_expense_title(ex),
+			)
+			row["item_code"] = ex.item_code
+			rows.append(row)
+
+	rows.sort(key=lambda r: (str(r["date"] or ""), r["name"] or ""), reverse=True)
 	return rows
+
+
+def _expense_title(ex):
+	qty = f"{flt(ex.qty):g}"
+	unit = f" {ex.uom}" if ex.uom else ""
+	return f"{ex.description} · {qty}{unit} × {flt(ex.rate, 2):g}"
 
 
 def totals(tasks):
@@ -129,6 +164,8 @@ def mask(rows):
 	readable = {}
 	for row in rows:
 		doctype = row["doctype"]
+		if doctype == "Task Expense":
+			continue
 		if doctype not in readable:
 			readable[doctype] = bool(frappe.has_permission(doctype, "read"))
 		if not readable[doctype]:
