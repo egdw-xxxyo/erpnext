@@ -63,6 +63,9 @@ class ProjectBoard {
 		this.range = null;
 		this.current = null;
 		this.drawer_tab = "details";
+		// Edit mode: dragged dates stay here until saved. name -> {s, e} in UTC ms.
+		this.edit = false;
+		this.pending = {};
 		this.make();
 	}
 
@@ -154,6 +157,11 @@ class ProjectBoard {
 					)}</label>
 					<label class="pb-toggle"><input type="checkbox" data-mode="time"> ${__("Work / pause time")}</label>
 					<button class="btn btn-xs btn-default pb-legend-btn"></button>
+					<span class="pb-edit-bar">
+						<button class="btn btn-xs btn-default pb-edit-btn"></button>
+						<button class="btn btn-xs btn-primary pb-edit-save"></button>
+						<button class="btn btn-xs btn-default pb-edit-cancel">${__("Cancel")}</button>
+					</span>
 					<span class="pb-legend">${pb_legend()}</span>
 				</div>
 				<div class="pb-scroll"><div class="pb-grid"></div></div>
@@ -174,6 +182,13 @@ class ProjectBoard {
 		this.$root.on("click", ".pb-go-today", () => this.scroll_today());
 		this.legend = this.stored("pb-legend") === "1";
 		this.show_legend();
+		this.show_edit();
+		this.$root.on("click", ".pb-edit-btn", () => this.set_edit(true));
+		this.$root.on("click", ".pb-edit-cancel", () => this.cancel_edit());
+		this.$root.on("click", ".pb-edit-save", () => this.save_edit());
+		window.addEventListener("beforeunload", (e) => {
+			if (Object.keys(this.pending).length) e.preventDefault();
+		});
 		this.$root.on("click", ".pb-legend-btn", () => {
 			this.legend = !this.legend;
 			this.store("pb-legend", this.legend ? "1" : "0");
@@ -210,6 +225,147 @@ class ProjectBoard {
 			.html(`<i class="fa fa-info-circle"></i> ${this.legend ? __("Hide legend") : __("Show legend")}`);
 	}
 
+	show_edit() {
+		const n = Object.keys(this.pending).length;
+		this.$root.toggleClass("pb-editing", this.edit).toggleClass("pb-readonly", !this.edit);
+		this.$root
+			.find(".pb-edit-btn")
+			.toggle(!this.edit)
+			.html(`<i class="fa fa-pencil"></i> ${__("Edit mode")}`);
+		this.$root
+			.find(".pb-edit-save")
+			.toggle(this.edit)
+			.prop("disabled", !n)
+			.html(`<i class="fa fa-check"></i> ${n ? __("Save changes ({0})", [n]) : __("Save changes")}`);
+		this.$root.find(".pb-edit-cancel").toggle(this.edit);
+	}
+
+	set_edit(on) {
+		this.edit = on;
+		if (!on) this.pending = {};
+		this.show_edit();
+		if (this.data) {
+			this.index();
+			this.render();
+		}
+	}
+
+	cancel_edit() {
+		if (!Object.keys(this.pending).length) return this.set_edit(false);
+		frappe.confirm(__("Discard the unsaved date changes?"), () => this.set_edit(false));
+	}
+
+	// Stage new dates for one task in edit mode; nothing goes to the server yet.
+	stage(name, s, e) {
+		const t = this.nodes[name];
+		const orig_s = t.exp_start_date ? pb_utc(t.exp_start_date) : null;
+		const orig_e = t.exp_end_date ? pb_utc(t.exp_end_date) : orig_s;
+		if (s === orig_s && e === orig_e) delete this.pending[name];
+		else this.pending[name] = { s, e };
+	}
+
+	restage() {
+		this.index();
+		this.render();
+		this.show_edit();
+	}
+
+	save_edit() {
+		const names = Object.keys(this.pending).filter((n) => this.nodes[n]);
+		if (!names.length) return;
+		const fmt = (ms) => (ms === null ? "—" : frappe.datetime.str_to_user(pb_iso(ms)));
+		const rows = names
+			.map((n) => {
+				const t = this.nodes[n];
+				const was_s = t.exp_start_date ? pb_utc(t.exp_start_date) : null;
+				const was_e = t.exp_end_date ? pb_utc(t.exp_end_date) : was_s;
+				const p = this.pending[n];
+				return {
+					name: n,
+					subject: t.subject,
+					depth: t.depth,
+					lft: t.lft,
+					was_s,
+					was_e,
+					s: p.s,
+					e: p.e,
+				};
+			})
+			.sort((a, b) => (a.lft || 0) - (b.lft || 0));
+		const off = rows.filter((r) => this.holidays[pb_iso(r.s)] || this.holidays[pb_iso(r.e)]).length;
+		const d = new frappe.ui.Dialog({
+			title: __("Save date changes"),
+			size: "large",
+			fields: [{ fieldtype: "HTML", fieldname: "list" }],
+			primary_action_label: __("Save {0} tasks", [rows.length]),
+			primary_action: async () => {
+				d.disable_primary_action();
+				try {
+					await frappe.xcall(`${PB_API}.reschedule_many`, {
+						changes: rows.map((r) => ({
+							task: r.name,
+							exp_start_date: pb_iso(r.s),
+							exp_end_date: pb_iso(r.e),
+						})),
+					});
+					d.hide();
+					this.pending = {};
+					frappe.show_alert({ message: __("Dates saved"), indicator: "green" });
+					this.set_edit(false);
+					await this.load();
+				} finally {
+					d.enable_primary_action();
+				}
+			},
+		});
+		const $w = d.fields_dict.list.$wrapper;
+		if (off) {
+			$w.append(
+				`<div class="pb-alert">${pb_esc(
+					__("{0} tasks start or end on a non-working day", [off])
+				)}</div>`
+			);
+		}
+		const $t = $(`<div></div>`).appendTo($w);
+		new erpnext.DataTable({
+			parent: $t,
+			storage_key: "project-board-save-dates",
+			max_height: "50vh",
+			rows,
+			columns: [
+				{ key: "subject", label: __("Task"), pin: true, html: (r) => pb_esc(r.subject) },
+				{
+					key: "was",
+					label: __("Was"),
+					value: (r) => r.was_s || 0,
+					html: (r) => `<span class="text-muted">${fmt(r.was_s)} → ${fmt(r.was_e)}</span>`,
+				},
+				{
+					key: "now",
+					label: __("Becomes"),
+					value: (r) => r.s,
+					html: (r) => `<b>${fmt(r.s)} → ${fmt(r.e)}</b>`,
+				},
+				{
+					key: "shift",
+					label: __("Shift", null, "Date shift"),
+					align: "right",
+					value: (r) => (r.was_s === null ? 0 : (r.s - r.was_s) / PB_DAY),
+					html: (r) => {
+						if (r.was_s === null) return __("new dates");
+						const ds = Math.round((r.s - r.was_s) / PB_DAY);
+						const de = Math.round((r.e - r.was_e) / PB_DAY);
+						const sign = (v) => `${v > 0 ? "+" : ""}${v}`;
+						return ds === de
+							? __("{0} d", [sign(ds)])
+							: __("start {0} d, end {1} d", [sign(ds), sign(de)]);
+					},
+				},
+			],
+		});
+		d.show();
+	}
+
 	show() {
 		const route = frappe.get_route();
 		const project = route[1] ? decodeURIComponent(route[1]) : null;
@@ -222,6 +378,9 @@ class ProjectBoard {
 		const task = frappe.utils.get_query_params().task;
 		if (project !== this.project) {
 			this.project = project;
+			this.edit = false;
+			this.pending = {};
+			this.show_edit();
 			this.sel = { a: null, b: null };
 			this.range = null;
 			this.close_drawer();
@@ -299,8 +458,9 @@ class ProjectBoard {
 			t.depth = depth;
 			// plan_*: the task's own estimate, never stretched. span_*: estimate plus whatever
 			// subtasks or the actual finish run past it; the difference is the yellow overrun.
-			let ps = t.exp_start_date ? pb_utc(t.exp_start_date) : null;
-			let pe = t.exp_end_date ? pb_utc(t.exp_end_date) : ps;
+			const pend = this.pending[name];
+			let ps = pend ? pend.s : t.exp_start_date ? pb_utc(t.exp_start_date) : null;
+			let pe = pend ? pend.e : t.exp_end_date ? pb_utc(t.exp_end_date) : ps;
 			if (ps === null && pe !== null) ps = pe;
 			let s = ps;
 			let e = pe;
@@ -655,7 +815,7 @@ class ProjectBoard {
 			pb_iso(t.plan_e)
 		)}`;
 		const parent = t.in_parent_dod && this.nodes[t.parent_task];
-		const req = t.in_parent_dod ? " pb-bar-req" : "";
+		const req = (t.in_parent_dod ? " pb-bar-req" : "") + (this.pending[t.name] ? " pb-bar-changed" : "");
 		const title = [
 			t.subject,
 			dates,
@@ -698,7 +858,7 @@ class ProjectBoard {
 			${
 				fits
 					? ""
-					: `<span class="pb-bar-tag pb-bs-${pb_slug(t.status)}"
+					: `<span class="pb-bar-tag pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
 						style="left:${left + width - 1}px" title="${pb_esc(title)}">${label}</span>`
 			}`;
 	}
@@ -1092,16 +1252,25 @@ class ProjectBoard {
 			}
 		});
 		this.$grid.on("mouseleave", () => this.highlight(null));
-		this.$grid.on("mousedown", ".pb-bar", (e) => this.start_drag(e, $(e.currentTarget)));
+		this.$grid.on("mousedown", ".pb-bar", (e) => {
+			if (this.edit) this.start_drag(e, $(e.currentTarget));
+		});
+		// Read-only: a bar, its name tab or its name opens the task card.
+		this.$grid.on("click", ".pb-bar[data-name], .pb-bar-tag[data-name]", (e) => {
+			if (this.edit || document.body.classList.contains("pb-panning")) return;
+			e.stopPropagation();
+			this.toggle_open($(e.currentTarget).attr("data-name"));
+		});
 		this.$scroll.on("mousedown", (e) => this.start_pan(e));
 		this.$grid.on("dblclick", ".pb-row[data-name] .pb-time", (e) => {
-			if ($(e.target).closest(".pb-bar").length) return;
+			if (!this.edit || $(e.target).closest(".pb-bar").length) return;
 			const name = $(e.currentTarget).closest(".pb-row").attr("data-name");
 			const t = this.nodes[name];
 			if (t.span_s !== null || (this.kids[name] || []).length) return;
 			const offset = e.pageX - $(e.currentTarget).offset().left;
-			const day = pb_iso(this.origin + Math.floor(offset / this.ppd) * PB_DAY);
-			this.save_dates(name, day, day);
+			const day = this.origin + Math.floor(offset / this.ppd) * PB_DAY;
+			this.stage(name, day, day);
+			this.restage();
 		});
 	}
 
@@ -1256,40 +1425,31 @@ class ProjectBoard {
 			$tip.remove();
 			if (!dd) {
 				this.select(name, false);
-
 				return;
 			}
 			if (group) {
-				frappe
-					.xcall(`${PB_API}.reschedule`, { task: name, shift_days: dd })
-					.then(() =>
-						frappe.show_alert({ message: __("Moved with all subtasks"), indicator: "green" })
-					)
-					.finally(() => this.load());
-				return;
+				// Shift every dated task of the branch, as the server did on a group drag.
+				names.forEach((n) => {
+					const c = this.nodes[n];
+					const p = this.pending[n];
+					const cs = p ? p.s : c.exp_start_date ? pb_utc(c.exp_start_date) : null;
+					const ce = p ? p.e : c.exp_end_date ? pb_utc(c.exp_end_date) : cs;
+					if (cs === null) return;
+					this.stage(n, cs + dd * PB_DAY, ce + dd * PB_DAY);
+				});
+			} else {
+				let s = t.plan_s;
+				let en = t.plan_e;
+				if (mode === "move") {
+					s += dd * PB_DAY;
+					en += dd * PB_DAY;
+				} else if (mode === "start") s = Math.min(s + dd * PB_DAY, en);
+				else en = Math.max(en + dd * PB_DAY, s);
+				this.stage(name, s, en);
 			}
-			let s = t.plan_s;
-			let en = t.plan_e;
-			if (mode === "move") {
-				s += dd * PB_DAY;
-				en += dd * PB_DAY;
-			} else if (mode === "start") s = Math.min(s + dd * PB_DAY, en);
-			else en = Math.max(en + dd * PB_DAY, s);
-			this.save_dates(name, pb_iso(s), pb_iso(en));
+			this.restage();
 		};
 		$(document).on("mousemove.pbdrag", move).on("mouseup.pbdrag", up);
-	}
-
-	save_dates(name, start, end) {
-		if (this.holidays[start] || this.holidays[end]) {
-			frappe.show_alert({
-				message: __("The task starts or ends on a non-working day"),
-				indicator: "orange",
-			});
-		}
-		frappe
-			.xcall(`${PB_API}.reschedule`, { task: name, exp_start_date: start, exp_end_date: end })
-			.finally(() => this.load());
 	}
 
 	// --- dialogs -------------------------------------------------------------------
@@ -1794,7 +1954,7 @@ class ProjectBoard {
 			if (!this.current || !this.$drawer.hasClass("pb-drawer-open")) return;
 			if (!document.body.contains(e.target) || $("body").hasClass("modal-open")) return;
 			// A task name toggles the drawer itself: it opens another task or closes this one.
-			if ($(e.target).closest(`${keep}, [data-act="info"], .pb-bar-label`).length) return;
+			if ($(e.target).closest(`${keep}, [data-act="info"], .pb-bar, .pb-bar-tag`).length) return;
 			this.close_drawer();
 		});
 		this.$drawer.on("click", ".pb-dr-tab", (e) => {

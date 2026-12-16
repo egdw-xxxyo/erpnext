@@ -961,3 +961,33 @@ body.pb-dragging * {
 .pb-overdue .pb-bar-tag {
 	background: var(--orange-500, #f8814f);
 }
+
+/* Read-only: bars open the task card; dragging needs edit mode. */
+.pb-readonly .pb-bar {
+	cursor: pointer;
+}
+
+.pb-readonly .pb-h {
+	display: none;
+}
+
+.pb-readonly .pb-bar-tag {
+	pointer-events: auto;
+	cursor: pointer;
+}
+
+.pb-editing .pb-scroll {
+	border-color: var(--blue-400, #6aa6f8);
+	box-shadow: 0 0 0 2px rgba(45, 125, 240, 0.15);
+}
+
+.pb-edit-bar {
+	display: inline-flex;
+	gap: 6px;
+}
+
+/* A staged, not yet saved change. */
+.pb-bar.pb-bar-changed {
+	outline: 2px dashed var(--blue-500, #2d7df0);
+	outline-offset: 1px;
+}

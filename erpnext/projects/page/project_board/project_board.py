@@ -269,6 +269,32 @@ def reschedule(
 
 
 @frappe.whitelist()
+def reschedule_many(changes: str | list):
+	"""Save the dates staged in the board's edit mode, all or nothing: an error rolls back the request."""
+	if isinstance(changes, str):
+		changes = json.loads(changes)
+	rows = [c for c in changes or [] if c.get("task")]
+	for row in rows:
+		if not row.get("exp_start_date") or not row.get("exp_end_date"):
+			frappe.throw(_("Start and end dates are required"))
+	lft = dict(
+		frappe.get_all(
+			"Task", filters={"name": ["in", [r["task"] for r in rows]]}, fields=["name", "lft"], as_list=True
+		)
+	)
+	saved = 0
+	for row in sorted(rows, key=lambda r: lft.get(r["task"]) or 0):
+		doc = frappe.get_doc("Task", row["task"])
+		doc.check_permission("write")
+		doc.exp_start_date = row["exp_start_date"]
+		doc.exp_end_date = row["exp_end_date"]
+		doc.flags.ignore_recursion_check = True
+		doc.save()
+		saved += 1
+	return {"saved": saved}
+
+
+@frappe.whitelist()
 def add_dod_item(
 	task: str, description: str | None = None, kind: str = "Check", linked_task: str | None = None
 ):
