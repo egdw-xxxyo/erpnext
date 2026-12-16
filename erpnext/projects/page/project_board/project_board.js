@@ -31,6 +31,9 @@ function pb_legend() {
 			__("Overdue")
 		)}</span>`,
 		`<span class="pb-lg"><i class="fa fa-pause-circle pb-ic-paused"></i>${pb_esc(__("Paused"))}</span>`,
+		`<span class="pb-lg"><i class="fa fa-flag-checkered pb-req"></i>${pb_esc(
+			__("Required to complete the parent task")
+		)}</span>`,
 	];
 	return [...statuses, ...marks].join("");
 }
@@ -542,6 +545,14 @@ class ProjectBoard {
 			{ size: 20, max: 3, title: t.subject }
 		);
 		const badges = [];
+		if (t.in_parent_dod) {
+			const parent = this.nodes[t.parent_task];
+			badges.push(
+				`<span class="pb-req" title="${pb_esc(
+					__("Required to complete {0}", [parent ? parent.subject : t.parent_task])
+				)}"><i class="fa fa-flag-checkered"></i></span>`
+			);
+		}
 		if (t.custom_dod_total) {
 			const ok = t.custom_dod_done === t.custom_dod_total;
 			badges.push(`<span class="pb-badge${ok ? " pb-badge-ok" : ""}" title="${__(
@@ -619,7 +630,16 @@ class ProjectBoard {
 		const dates = `${frappe.datetime.str_to_user(pb_iso(t.plan_s))} → ${frappe.datetime.str_to_user(
 			pb_iso(t.plan_e)
 		)}`;
-		const title = [t.subject, dates, t.overrun ? this.overrun_text(t) : ""].filter(Boolean).join("\n");
+		const parent = t.in_parent_dod && this.nodes[t.parent_task];
+		const req = t.in_parent_dod ? " pb-bar-req" : "";
+		const title = [
+			t.subject,
+			dates,
+			t.overrun ? this.overrun_text(t) : "",
+			t.in_parent_dod ? __("Required to complete {0}", [parent ? parent.subject : t.parent_task]) : "",
+		]
+			.filter(Boolean)
+			.join("\n");
 		let overrun = "";
 		if (t.overrun) {
 			const from = this.x(t.deadline + PB_DAY);
@@ -629,7 +649,7 @@ class ProjectBoard {
 		if (group) {
 			return `
 				<span class="pb-group-label" data-act="info" style="left:${left}px">${pb_esc(t.subject)}</span>
-				<div class="pb-bar pb-bar-group pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
+				<div class="pb-bar pb-bar-group pb-bs-${pb_slug(t.status)}${req}" data-name="${pb_esc(t.name)}"
 					style="left:${left}px;width:${width}px" title="${pb_esc(title)}">
 				</div>
 				${overrun}
@@ -644,7 +664,7 @@ class ProjectBoard {
 			this.tag_end[t.name] = left + width + (this.text_width(t.subject + pct_text) * 10) / 11 + 12;
 		}
 		return `
-			<div class="pb-bar pb-bs-${pb_slug(t.status)}" data-name="${pb_esc(t.name)}"
+			<div class="pb-bar pb-bs-${pb_slug(t.status)}${req}" data-name="${pb_esc(t.name)}"
 				style="left:${left}px;width:${width}px" title="${pb_esc(title)}">
 				<span class="pb-bar-fill" style="width:${pct}%"></span>
 				${fits ? `<span class="pb-bar-label">${label}</span>` : ""}
@@ -829,11 +849,11 @@ class ProjectBoard {
 			visible_kids.forEach((k) => {
 				const c = this.nodes[k];
 				if (!shown(c) || followers.has(k)) return;
-				tree += `<path class="pb-link-tree" data-a="${pb_esc(name)}" data-b="${pb_esc(
-					k
-				)}" d="M${gx},${gy} H${trunk} V${mid_y(k)} H${
+				tree += `<path class="pb-link-tree${c.in_parent_dod ? " pb-link-req" : ""}" data-a="${pb_esc(
+					name
+				)}" data-b="${pb_esc(k)}" d="M${gx},${gy} H${trunk} V${mid_y(k)} H${
 					this.x(c.span_s) - 2
-				}" marker-end="url(#pb-arrow-tree)"/>`;
+				}" marker-end="url(#${c.in_parent_dod ? "pb-arrow-req" : "pb-arrow-tree"})"/>`;
 			});
 		});
 		let fs = "";
@@ -885,6 +905,10 @@ class ProjectBoard {
 				<marker id="pb-arrow-tree" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6"
 					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
 				<marker id="pb-arrow-hl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7"
+					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
+				<marker id="pb-arrow-req" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="4" markerHeight="4"
+					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
+				<marker id="pb-arrow-req-hl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="4" markerHeight="4"
 					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
 				<marker id="pb-arrow-tree-hl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6"
 					orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>

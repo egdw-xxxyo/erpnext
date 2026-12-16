@@ -91,11 +91,27 @@ def get_board(project: str):
 	project_time = times.pop("__project__", None)
 	spent = spend.totals(names)
 	unread = _unread(names)
+	parent_of = {t.name: t.parent_task for t in tasks}
+	# Subtasks the parent's Definition of Done waits for: they decide when the parent is complete.
+	required = (
+		{
+			row.task
+			for row in frappe.get_all(
+				"Task DoD Item",
+				filters={"parenttype": "Task", "parent": ["in", names], "task": ["in", names]},
+				fields=["parent", "task"],
+			)
+			if parent_of.get(row.task) == row.parent
+		}
+		if names
+		else set()
+	)
 
 	for task in tasks:
 		task.update(times.get(task.name) or {"work_hours": 0, "pause_hours": 0})
 		task.spent = spent.get(task.name, 0)
 		task.chat = unread.get(task.name) or {"total": 0, "unread": 0}
+		task.in_parent_dod = 1 if task.name in required else 0
 
 	dates = [getdate(d) for t in tasks for d in (t.exp_start_date, t.exp_end_date, t.act_start_date) if d]
 	first = min([*dates, getdate()])

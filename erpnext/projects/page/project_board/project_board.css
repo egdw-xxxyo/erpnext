@@ -874,7 +874,38 @@ body.pb-dragging * {
 	flex: 1 1 160px;
 }
 
+/* Subtasks the parent's Definition of Done waits for. */
+.pb-deps .pb-link-req {
+	stroke: var(--gray-700, #555);
+	stroke-width: 2.4;
+}
+
+.pb-deps .pb-link-req.pb-hl {
+	marker-end: url(#pb-arrow-req-hl);
+}
+
+#pb-arrow-req path {
+	fill: var(--gray-700, #555);
+}
+
+.pb-bar.pb-bar-req {
+	outline: 2px solid var(--gray-700, #555);
+	outline-offset: 1px;
+}
+
+/* Overdue keeps its red outline; the required ring goes around it. */
+.pb-overdue .pb-bar.pb-bar-req {
+	outline-color: var(--red-500, #e24c4c);
+	box-shadow: 0 0 0 4px var(--card-bg, #fff), 0 0 0 6px var(--gray-700, #555);
+}
+
+.pb-req {
+	color: var(--gray-700, #555);
+	font-size: 12px;
+}
+
 #pb-arrow-hl path,
+#pb-arrow-req-hl path,
 #pb-arrow-tree-hl path {
 	fill: var(--blue-500, #2d7df0);
 }
