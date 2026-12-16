@@ -20059,3 +20059,6 @@ Save the spreadsheet with calculated formula values before uploading it.,Пер�
 "All holiday lists","Усі списки вихідних"
 "Required to complete {0}","Потрібна для завершення {0}"
 "Required to complete the parent task","Потрібна для завершення батьківської задачі"
+"Project start","Початок проєкту"
+"Project end","Кінець проєкту"
+"{0} open tasks run past the project end date {1}","Відкритих задач, що тривають після кінця проєкту {1}: {0}"

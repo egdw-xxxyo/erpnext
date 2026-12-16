@@ -336,6 +336,12 @@ class ProjectBoard {
 			if (e !== null) hi = Math.max(hi, e);
 		};
 		this.roots.forEach((r) => walk(r, 0));
+		// The project's own estimate: marked on the timeline, tasks may run outside it.
+		const p = d.project;
+		this.proj_s = p.expected_start_date ? pb_utc(p.expected_start_date) : null;
+		this.proj_e = p.expected_end_date ? pb_utc(p.expected_end_date) : null;
+		if (this.proj_s !== null) lo = Math.min(lo, this.proj_s);
+		if (this.proj_e !== null) hi = Math.max(hi, this.proj_e);
 		this.origin = lo - 7 * PB_DAY;
 		this.days = Math.round((hi - this.origin) / PB_DAY) + 45;
 	}
@@ -487,10 +493,20 @@ class ProjectBoard {
 					<span class="pb-cols">${extra}</span>
 				</div>
 				<div class="pb-time pb-hdr-time" style="width:${W}px">
-					<div class="pb-months">${months}</div>
+					<div class="pb-months">${months}${this.project_marks()}</div>
 					<div class="pb-days">${days}</div>
 				</div>
 			</div>`;
+	}
+
+	project_marks() {
+		const tag = (ms, end, label) =>
+			ms === null
+				? ""
+				: `<span class="pb-proj-tag${end ? " pb-proj-tag-end" : ""}" style="left:${this.x(
+						end ? ms + PB_DAY : ms
+				  )}px" title="${pb_esc(frappe.datetime.str_to_user(pb_iso(ms)))}">${pb_esc(label)}</span>`;
+		return tag(this.proj_s, false, __("Project start")) + tag(this.proj_e, true, __("Project end"));
 	}
 
 	month_label(d) {
@@ -513,6 +529,14 @@ class ProjectBoard {
 		});
 		const now = new Date();
 		const frac = (now.getHours() * 60 + now.getMinutes()) / 1440;
+		const mark = (ms, end, label) =>
+			ms === null
+				? ""
+				: `<div class="pb-proj-line" style="left:${this.x(end ? ms + PB_DAY : ms)}px" title="${pb_esc(
+						`${label}: ${frappe.datetime.str_to_user(pb_iso(ms))}`
+				  )}"></div>`;
+		html += mark(this.proj_s, false, __("Project start"));
+		html += mark(this.proj_e, true, __("Project end"));
 		html += `<div class="pb-now" style="left:${this.x(this.today) + frac * this.ppd}px"
 			title="${__("Now")}"></div>`;
 		html += `<div class="pb-outlines"></div><svg class="pb-deps"></svg>`;
@@ -967,6 +991,19 @@ class ProjectBoard {
 					" · " +
 					link("Holiday List", null, __("All holiday lists"))
 			);
+		}
+		if (this.proj_e !== null) {
+			const late = d.tasks.filter(
+				(t) => !this.is_done(t) && t.span_e !== null && t.span_e > this.proj_e
+			);
+			if (late.length) {
+				alerts.push(
+					__("{0} open tasks run past the project end date {1}", [
+						late.length,
+						link("Project", d.project.name, frappe.datetime.str_to_user(pb_iso(this.proj_e))),
+					])
+				);
+			}
 		}
 		this.$root
 			.find(".pb-alerts")
