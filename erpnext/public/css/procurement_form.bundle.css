@@ -1699,14 +1699,14 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	max-width: 100%;
 	white-space: normal;
 }
-.procurement-form-ui .procurement-create-purchase-invoice {
+.procurement-form-ui :is(.procurement-create-purchase-invoice, .cpo-add-delivery) {
 	padding: 4px 8px;
 	border: 1px solid var(--procurement-border);
 	border-radius: 8px;
 	background: var(--procurement-tint);
 	color: var(--procurement-accent);
 }
-.procurement-form-ui .procurement-create-purchase-invoice:hover:not(:disabled) {
+.procurement-form-ui :is(.procurement-create-purchase-invoice, .cpo-add-delivery):hover:not(:disabled) {
 	background: var(--procurement-selected);
 }
 .procurement-form-ui .procurement-link-group-empty {
@@ -1794,6 +1794,43 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	max-width: 100%;
 	height: auto;
 	white-space: normal;
+}
+.cpo-delivery-toolbar {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: 12px;
+}
+.cpo-add-delivery.btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.procurement-form-ui .cpo-add-delivery.btn {
+	min-height: 32px;
+	padding: 5px 12px;
+	font-weight: 600;
+	--icon-stroke: currentColor;
+}
+.procurement-form-ui .cpo-add-delivery:focus-visible {
+	outline: 2px solid var(--procurement-focus);
+	outline-offset: 2px;
+}
+.cpo-delivery-cards {
+	--procurement-border: var(--border-color);
+	--procurement-tint: var(--subtle-fg);
+	--procurement-muted: var(--text-muted);
+}
+.procurement-form-ui .cpo-delivery-cards {
+	--procurement-border: inherit;
+	--procurement-tint: inherit;
+	--procurement-muted: inherit;
+}
+.cpo-delivery-cards .procurement-created-card dl {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.cpo-delivery-cards .cpo-delivery-phone {
+	overflow-x: auto;
+	white-space: nowrap;
 }
 @media (max-width: 600px) {
 	.procurement-created-card dl {

@@ -55,7 +55,10 @@
   "final_approved_by_2",
   "generated_documents_section",
   "purchase_orders_html",
-  "amended_from"
+  "amended_from",
+  "delivery_tab",
+  "delivery_cards_html",
+  "shipments"
  ],
  "fields": [
   {
@@ -389,6 +392,25 @@
    "options": "Consolidated Purchase Order",
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "delivery_tab",
+   "fieldtype": "Tab Break",
+   "label": "Delivery"
+  },
+  {
+   "fieldname": "delivery_cards_html",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "shipments",
+   "fieldtype": "Table",
+   "hidden": 1,
+   "label": "Delivery",
+   "no_copy": 1,
+   "options": "Consolidated Purchase Shipment",
+   "print_hide": 1,
+   "read_only": 1
   }
  ],
  "is_submittable": 1,
@@ -409,6 +431,18 @@
  "naming_rule": "Expression",
  "owner": "Administrator",
  "permissions": [
+  {
+   "read": 1,
+   "role": "Закупівлі: Ініціатор замовлень матеріалів"
+  },
+  {
+   "read": 1,
+   "role": "Закупівлі: Підготовка замовлень матеріалів"
+  },
+  {
+   "read": 1,
+   "role": "Payments: Ініціатор"
+  },
   {
    "create": 1,
    "print": 1,

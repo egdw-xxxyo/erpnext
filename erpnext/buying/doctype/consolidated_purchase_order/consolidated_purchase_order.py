@@ -31,7 +31,17 @@ SERVER_MANAGED_PROGRESS_FIELDS = (
 
 
 class ConsolidatedPurchaseOrder(Document):
+	def onload(self):
+		from erpnext.buying.doctype.consolidated_purchase_order.delivery import (
+			can_add_shipment,
+			can_remove_shipment,
+		)
+
+		self.set_onload("can_add_shipment", can_add_shipment(self))
+		self.set_onload("can_remove_shipment", can_remove_shipment(self))
+
 	def validate(self):
+		from erpnext.buying.doctype.consolidated_purchase_order.delivery import validate_shipments
 		from erpnext.buying.procurement_item_likes import preserve_item_likes
 
 		preserve_item_likes(self)
@@ -46,6 +56,7 @@ class ConsolidatedPurchaseOrder(Document):
 		self._validate_items()
 		self._validate_supplier_invoices()
 		self._validate_delivery_notes()
+		validate_shipments(self)
 		self._validate_material_request_uniqueness()
 
 	def _validate_locked_workflow_state(self):

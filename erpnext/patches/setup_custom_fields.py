@@ -5551,7 +5551,7 @@ PROCUREMENT_REVIEW_FIELDS = {
 			"fieldname": "custom_procurement_links_tab",
 			"fieldtype": "Tab Break",
 			"label": "Procurement Document Links",
-			"insert_after": "amended_from",
+			"insert_after": "shipments",
 		},
 		{
 			"fieldname": "custom_procurement_links",

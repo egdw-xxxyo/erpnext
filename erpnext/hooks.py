@@ -87,6 +87,9 @@ doctype_js = {
 		"public/js/custom/procurement_form.js",
 	],
 	"Consolidated Purchase Order": [
+		"public/js/custom/procurement_recipient_phone.js",
+		"public/js/custom/procurement_waybill.js",
+		"public/js/custom/consolidated_purchase_delivery.js",
 		"public/js/custom/order_justification.js",
 		"public/js/procurement_links.js",
 		"public/js/custom/procurement_supplier_item_matching.js",

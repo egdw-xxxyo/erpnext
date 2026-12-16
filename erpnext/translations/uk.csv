@@ -16924,6 +16924,30 @@ Inbound Delivery Details,Подробиці надходження
 Intake Details,Деталі надходження
 Return Details,Деталі повернення
 Delivery Type,Тип відправлення
+Delivery Method,Тип доставки
+Add Delivery,Додати доставку
+No deliveries added,Доставки ще не додано
+Delivery Waybill Number,Номер накладної
+Recipient Name,Ім’я одержувача
+Recipient Phone,Телефон одержувача
+International Mail (S10),Міжнародна пошта (S10)
+Other Postal Carrier,Інший поштовий оператор
+Courier,Кур’єр
+Select a delivery method.,Оберіть тип доставки.
+Select a supplier from this consolidated order.,Оберіть постачальника з цього зведеного замовлення.
+Enter the delivery waybill number.,Введіть номер накладної.
+"Invalid waybill number for {0}. Expected format: {1}.","Неправильний номер накладної для {0}. Очікуваний формат: {1}."
+14 digits,14 цифр
+13 digits or an international postal number (S10),13 цифр або міжнародний поштовий номер (S10)
+"2 Latin letters, 9 digits and 2 Latin letters","2 латинські літери, 9 цифр і 2 латинські літери"
+"6–32 Latin letters or digits, including at least one digit","6–32 латинські літери або цифри, щонайменше одна цифра"
+"4–40 Latin letters or digits, including at least one digit","4–40 латинських літер або цифр, щонайменше одна цифра"
+Use the Delivery tab to manage shipments on a saved order.,Змінюйте доставки збереженого замовлення на вкладці «Доставка».
+Deliveries can no longer be changed after procurement is completed.,Після завершення закупівлі змінювати доставки неможливо.
+Not permitted to manage deliveries on this order.,У вас немає дозволу змінювати доставки цього замовлення.
+Delete Delivery,Видалити доставку
+Delete this delivery?,Видалити цю доставку?
+Delivery not found on this order.,Доставку в цьому замовленні не знайдено.
 Waybill,ТТН
 Nova Poshta,Нова пошта
 Ukrposhta,Укрпошта
@@ -19956,3 +19980,4 @@ No warnings,Попереджень немає
 Longer than estimated,Довше за оцінку
 "The estimate ends on {0}, but the subtasks or the actual work run until {1}: {2} d longer. The extra time is yellow on the timeline.","Оцінка закінчується {0}, але підзадачі чи фактична робота тривають до {1}: на {2} дн. довше. Додатковий час позначено жовтим на шкалі."
 "Calculated from the Definition of Done","Розраховується за критеріями готовності"
+Enter the recipient phone in the format +38 (0XX) XXX-XX-XX.,Введіть телефон одержувача у форматі +38 (0XX) XXX-XX-XX.
