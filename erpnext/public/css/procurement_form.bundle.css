@@ -2572,6 +2572,47 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	inline-size: 16px;
 	block-size: 16px;
 }
+[data-theme="dark"] :is(.cpo-route-card, .payment-route-card, .rp-route-card)
+	:is(.cpo-route, .payment-route, .rp-route)
+	:is(.cpo-route-step, .payment-route-step, .rp-route-step):is(.is-complete, .is-current, .is-pending)
+	> :is(.cpo-route-icon, .payment-route-icon, .rp-route-icon) {
+	--icon-stroke: currentColor;
+	color: var(--approval-icon-color, #b9bace);
+	background: var(--approval-icon-background, #2c2d3b);
+	border-color: var(--approval-icon-border, #66677c);
+	box-shadow: var(--approval-icon-ring, none);
+}
+[data-theme="dark"] :is(.cpo-route-card, .payment-route-card, .rp-route-card) .is-complete {
+	--approval-icon-color: #83ddb1;
+	--approval-icon-background: #19392d;
+	--approval-icon-border: #3b8e67;
+}
+[data-theme="dark"] :is(.cpo-route-card, .payment-route-card, .rp-route-card) .is-current {
+	--approval-icon-color: #a8cbff;
+	--approval-icon-background: #213a62;
+	--approval-icon-border: #598ee5;
+	--approval-icon-ring: 0 0 0 2px #598ee53d;
+}
+[data-theme="dark"] :is(.cpo-route-card, .payment-route-card, .rp-route-card).is-rework .is-current {
+	--approval-icon-color: #f6c477;
+	--approval-icon-background: #44321f;
+	--approval-icon-border: #a8753f;
+	--approval-icon-ring: none;
+}
+[data-theme="dark"] :is(.cpo-route-card, .payment-route-card, .rp-route-card).is-rejected
+	:is(.cpo-route-step, .payment-route-step, .rp-route-step) {
+	--approval-icon-color: #f9a4ae;
+	--approval-icon-background: #49272f;
+	--approval-icon-border: #b96370;
+	--approval-icon-ring: none;
+}
+[data-theme="dark"] :is(.cpo-route-step, .payment-route-step, .rp-route-step).is-pending {
+	opacity: 1;
+}
+[data-theme="dark"] :is(.cpo-route-step, .payment-route-step, .rp-route-step).is-pending
+	:is(.cpo-route-title, .cpo-route-role, .cpo-route-actor, .payment-route-title, .payment-route-role, .payment-route-actor, .rp-route-title, .rp-route-role, .rp-route-actor) {
+	opacity: 0.5;
+}
 .procurement-form-ui :is(.cpo-route-actor, .payment-route-actor, .rp-route-actor) {
 	grid-area: actor;
 	display: grid;
