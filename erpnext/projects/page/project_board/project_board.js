@@ -443,9 +443,7 @@ class ProjectBoard {
 			const d = new Date(ms);
 			const x = i * this.ppd;
 			if (i === 0 || d.getUTCDate() === 1) {
-				months += `<span class="pb-month" style="left:${x}px">${pb_esc(
-					moment.utc(ms).format("MMM YYYY")
-				)}</span>`;
+				months += `<span class="pb-month" style="left:${x}px">${pb_esc(this.month_label(d))}</span>`;
 			}
 			const label =
 				this.ppd >= 16
@@ -490,6 +488,15 @@ class ProjectBoard {
 					<div class="pb-days">${days}</div>
 				</div>
 			</div>`;
+	}
+
+	month_label(d) {
+		this._months ||= new Intl.DateTimeFormat(frappe.boot.lang || "uk", {
+			month: "long",
+			timeZone: "UTC",
+		});
+		const month = this._months.format(d);
+		return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${d.getUTCFullYear()}`;
 	}
 
 	overlay_html() {
@@ -834,23 +841,40 @@ class ProjectBoard {
 			const a = this.nodes[d.source];
 			const b = this.nodes[d.target];
 			if (!shown(a) || !shown(b)) return;
-			// Leaves the right end of the bar (or of its name tab) and lands on the top of the next
-			// bar, or on its bottom when that bar is higher up.
-			const down = idx[b.name] >= idx[a.name];
-			const x1 = Math.max(this.x(a.span_e + PB_DAY), this.tag_end[a.name] || 0) + 1;
-			const y1 = mid_y(a.name);
+			// Leaves the right end of the bar (or of its name tab, or of a group's percent label) at
+			// the bar's middle. Lands on the top of a task bar, or on its bottom when that bar is
+			// higher up; a group bar sits under its name, so the arrow comes into its start instead.
+			const group = (n) => (this.kids[n] || []).length > 0;
+			const ra = idx[a.name] * PB_ROW;
+			const rb = idx[b.name] * PB_ROW;
+			const down = rb >= ra;
+			const a_end = this.x(a.span_e + PB_DAY);
+			const x1 =
+				Math.max(
+					group(a.name) ? a_end + 10 + this.text_width(`${Math.round(this.progress(a))}%`) : a_end,
+					this.tag_end[a.name] || 0
+				) + 1;
+			const y1 = ra + (group(a.name) ? 23 : 17);
 			const bs = this.x(b.span_s);
-			const x2 = bs + Math.min(10, Math.max((this.x(b.span_e + PB_DAY) - bs) / 2, 2));
-			const y2 = idx[b.name] * PB_ROW + (down ? 6 : 28);
 			const ends = `data-a="${pb_esc(a.name)}" data-b="${pb_esc(b.name)}"`;
-			if (x2 - x1 >= 8) {
-				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} H${x2} V${y2}" marker-end="url(#pb-arrow)"/>`;
+			let path;
+			if (group(b.name)) {
+				const xa = bs - 10;
+				const yb = rb + 23;
+				path =
+					xa >= x1 + 6
+						? `M${x1},${y1} H${xa} V${yb} H${bs - 1}`
+						: `M${x1},${y1} H${x1 + 8} V${down ? rb : rb + PB_ROW} H${xa} V${yb} H${bs - 1}`;
 			} else {
+				const x2 = bs + Math.min(10, Math.max((this.x(b.span_e + PB_DAY) - bs) / 2, 2));
+				const y2 = rb + (down ? 6 : 28);
 				// The next bar starts before this one ends: step out, run along the row border.
-				const xr = x1 + 8;
-				const yb = (idx[a.name] + (down ? 1 : 0)) * PB_ROW;
-				fs += `<path class="pb-link-fs" ${ends} d="M${x1},${y1} H${xr} V${yb} H${x2} V${y2}" marker-end="url(#pb-arrow)"/>`;
+				path =
+					x2 - x1 >= 8
+						? `M${x1},${y1} H${x2} V${y2}`
+						: `M${x1},${y1} H${x1 + 8} V${ra + (down ? PB_ROW : 0)} H${x2} V${y2}`;
 			}
+			fs += `<path class="pb-link-fs" ${ends} d="${path}" marker-end="url(#pb-arrow)"/>`;
 		});
 		this.$grid.find(".pb-outlines").html(outlines);
 		this.hovered = null;
@@ -897,23 +921,33 @@ class ProjectBoard {
 
 	render_alerts() {
 		const d = this.data;
+		const link = (doctype, name, label) =>
+			`<a href="${pb_esc(
+				name ? frappe.utils.get_form_link(doctype, name) : `/app/${frappe.router.slug(doctype)}`
+			)}">${pb_esc(label || name)}</a>`;
 		const alerts = [];
 		if (!d.holiday_list) {
-			alerts.push(__("The company has no default holiday list: time counts calendar days."));
+			alerts.push(
+				pb_esc(__("The company has no default holiday list: time counts calendar days.")) +
+					" " +
+					(d.project.company
+						? link("Company", d.project.company, __("Set it in company {0}", [d.project.company]))
+						: link("Holiday List", null, __("Holiday Lists")))
+			);
 		} else if (d.missing_holiday_years.length) {
 			alerts.push(
 				__("Holiday list {0} is not configured for {1}", [
-					d.holiday_list,
-					d.missing_holiday_years.join(", "),
-				])
+					link("Holiday List", d.holiday_list),
+					pb_esc(d.missing_holiday_years.join(", ")),
+				]) +
+					" · " +
+					link("Holiday List", null, __("All holiday lists"))
 			);
 		}
 		this.$root
 			.find(".pb-alerts")
 			.html(
-				alerts
-					.map((a) => `<div class="pb-alert"><i class="fa fa-calendar"></i> ${pb_esc(a)}</div>`)
-					.join("")
+				alerts.map((a) => `<div class="pb-alert"><i class="fa fa-calendar"></i> ${a}</div>`).join("")
 			);
 	}
 

@@ -2,7 +2,17 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--margin-sm);
-	padding-bottom: var(--padding-md);
+	padding: var(--padding-sm) var(--padding-md) var(--padding-md);
+}
+
+/* Link dropdowns of the page fields open over the sticky timeline header. */
+#page-project-board .page-form {
+	position: relative;
+	z-index: 10;
+}
+
+.pb-alert a {
+	text-decoration: underline;
 }
 
 .pb-alert {

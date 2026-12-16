@@ -20054,3 +20054,6 @@ Save the spreadsheet with calculated formula values before uploading it.,Пер�
 "Task {0} was completed on {1}: the start cannot be earlier","Задачу {0} завершено {1}: почати раніше не можна"
 "Task {0} is planned to end on {1}: the start cannot be earlier than {2}","Задача {0} має завершитися {1}: почати можна не раніше {2}"
 "Task {0} belongs to another project","Задача {0} належить іншому проєкту"
+"Set it in company {0}","Вкажіть його в компанії {0}"
+"Holiday Lists","Списки вихідних"
+"All holiday lists","Усі списки вихідних"
