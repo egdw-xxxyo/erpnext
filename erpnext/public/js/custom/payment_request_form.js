@@ -35,7 +35,7 @@
 
 	function currency_value(value, currency) {
 		if (value == null || value === "") return "—";
-		return typeof value === "number" ? format_currency(value, currency) : String(value);
+		return typeof value === "number" ? format_currency(value, currency, 2) : String(value);
 	}
 
 	function is_preparing(frm) {
