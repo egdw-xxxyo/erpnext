@@ -468,11 +468,11 @@ def setup_recurring_purchase_fields():
 				},
 				{
 					"fieldname": "custom_recurring_invoice_pdf",
-					"label": "Supplier Invoice PDF",
+					"label": "Supplier Invoice File",
 					"fieldtype": "Attach",
 					"insert_after": "custom_recurring_purchase",
 					"no_copy": 1,
-					"depends_on": "eval:doc.custom_recurring_purchase",
+					"depends_on": "eval:!doc.custom_consolidated_purchase_order",
 				},
 			]
 		}

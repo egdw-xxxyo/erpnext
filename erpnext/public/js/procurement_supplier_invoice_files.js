@@ -1,4 +1,5 @@
 const supplierInvoiceFilesField = "custom_supplier_invoice_files_html";
+const supplierInvoiceAttachmentField = "custom_recurring_invoice_pdf";
 const purchaseInvoiceSupplierSection = "supplier_invoice_details";
 const supplierInvoiceFilesMethod =
 	"erpnext.buying.doctype.consolidated_purchase_order.consolidated_purchase_order.get_supplier_invoice_files";
@@ -25,6 +26,16 @@ frappe.ui.form.on("Purchase Invoice", {
 		reset_and_render_supplier_requisites_validation(frm);
 	},
 	refresh(frm) {
+		if (frm.get_field(supplierInvoiceAttachmentField)) {
+			frm.set_df_property(supplierInvoiceAttachmentField, "options", {
+				method: "erpnext.buying.supplier_invoice_upload.upload_supplier_invoice",
+				restrictions: { allowed_file_types: [".pdf", ".xlsx", ".xls", ".png", ".jpg", ".jpeg"] },
+				allow_toggle_optimize: false,
+				allow_toggle_private: false,
+				make_attachments_public: 0,
+				allow_web_link: false,
+			});
+		}
 		configure_supplier_requisites_layout(frm);
 		render_supplier_vat(frm);
 		render_supplier_invoice_files(frm);
@@ -41,6 +52,7 @@ frappe.ui.form.on("Purchase Invoice", {
 		render_supplier_invoice_files(frm);
 		render_supplier_requisites_validation(frm);
 	},
+	[supplierInvoiceAttachmentField]: reset_and_render_supplier_requisites_validation,
 });
 
 frappe.ui.form.on("Payment Request", {
@@ -690,12 +702,11 @@ function render_supplier_invoice_files(frm) {
 	if (update_purchase_invoice_files) update_purchase_invoice_files(frm, false);
 	const args = get_supplier_invoice_file_args(frm);
 	if (!args) {
-		const message =
-			frm.doctype === "Purchase Invoice"
-				? __(
-						"Supplier invoice files are available for invoices created from a consolidated purchase order."
-				  )
-				: __("Supplier invoice files will appear after selecting a linked Purchase Invoice.");
+		if (frm.doctype === "Purchase Invoice") {
+			set_supplier_invoice_files_html(frm, "");
+			return;
+		}
+		const message = __("Supplier invoice files will appear after selecting a linked Purchase Invoice.");
 		set_supplier_invoice_files_html(frm, `<div class="text-muted">${message}</div>`);
 		return;
 	}
@@ -751,11 +762,7 @@ function expand_purchase_invoice_supplier_section(frm, hasFiles) {
 
 function get_supplier_invoice_file_args(frm) {
 	if (frm.doctype === "Purchase Invoice") {
-		if (
-			(!frm.doc.custom_consolidated_purchase_order && !frm.doc.custom_recurring_purchase) ||
-			!frm.doc.supplier
-		)
-			return null;
+		if (!frm.doc.custom_consolidated_purchase_order || !frm.doc.supplier) return null;
 		if (!frm.is_new()) {
 			return {
 				references: JSON.stringify([
@@ -766,7 +773,6 @@ function get_supplier_invoice_file_args(frm) {
 				]),
 			};
 		}
-		if (frm.doc.custom_recurring_purchase) return null;
 		return {
 			consolidated_order: frm.doc.custom_consolidated_purchase_order,
 			supplier: frm.doc.supplier,

@@ -460,7 +460,7 @@ def _get_invoice_file_groups(doc, context):
 			references=[{"reference_doctype": doc.doctype, "reference_name": doc.name}]
 		)
 	if doc.doctype == "Purchase Invoice":
-		if doc.get("custom_recurring_purchase"):
+		if not doc.get("custom_consolidated_purchase_order"):
 			url = doc.get("custom_recurring_invoice_pdf")
 			return (
 				[

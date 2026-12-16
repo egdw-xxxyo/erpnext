@@ -939,7 +939,10 @@ doc_events = {
 			"erpnext.buying.procurement_automation.set_purchase_invoice_external_payment_details",
 			"erpnext.buying.order_justification.validate",
 		],
-		"after_insert": "erpnext.projects.task_activity.log_linked_document_creation",
+		"after_insert": [
+			"erpnext.projects.task_activity.log_linked_document_creation",
+			"erpnext.buying.supplier_invoice_upload.finalize_purchase_invoice_attachment",
+		],
 		"on_submit": [
 			"erpnext.buying.doctype.consolidated_purchase_order.consolidated_purchase_order.sync_linked_consolidated_purchase_order_progress",
 		],

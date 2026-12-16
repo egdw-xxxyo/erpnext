@@ -57,7 +57,11 @@ frappe.ui.form.on("Consolidated Purchase Order", {
 		set_procurement_status_indicator(frm);
 		setTimeout(() => set_procurement_status_indicator(frm), 0);
 		frm.fields_dict.supplier_invoices.grid.update_docfield_property("invoice_pdf", "options", {
-			restrictions: { allowed_file_types: [".pdf"] },
+			method: "erpnext.buying.supplier_invoice_upload.upload_supplier_invoice",
+			restrictions: { allowed_file_types: [".pdf", ".xlsx", ".xls", ".png", ".jpg", ".jpeg"] },
+			allow_toggle_optimize: false,
+			allow_toggle_private: false,
+			make_attachments_public: 0,
 			allow_web_link: false,
 		});
 		frm.fields_dict.supplier_invoices.grid.update_docfield_property("supplier", "hidden", 0);

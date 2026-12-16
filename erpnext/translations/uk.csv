@@ -20011,3 +20011,15 @@ Enter the recipient phone in the format +38 (0XX) XXX-XX-XX.,Введіть те
 Matched by,Збіги
 Waybill Match,ТТН
 Procurement Initiator Phone,Телефон ініціатора закупівлі
+Supplier invoices can only be attached to an open consolidated order.,Рахунки постачальника можна прикріплювати лише до відкритого зведеного замовлення.
+Supplier Invoice File,Файл рахунку постачальника
+"Attach a PDF, XLSX, XLS, JPG or PNG supplier invoice.","Прикріпіть рахунок постачальника у форматі PDF, XLSX, XLS, JPG або PNG."
+The supplier invoice PDF could not be read.,Не вдалося прочитати PDF рахунку постачальника.
+Select a supplier invoice stored in ERPNext.,Виберіть рахунок постачальника зі сховища ERPNext.
+Select a supplier invoice to upload.,Виберіть рахунок постачальника для завантаження.
+The image is too large. Use a smaller scan of the supplier invoice.,Зображення завелике. Виберіть скан рахунку меншого розміру.
+The supplier invoice image could not be read.,Не вдалося прочитати зображення рахунку постачальника.
+The supplier invoice spreadsheet is too large to convert.,Таблиця рахунку постачальника завелика для перетворення.
+The supplier invoice spreadsheet could not be read.,Не вдалося прочитати таблицю рахунку постачальника.
+The supplier invoice spreadsheet has no visible data to print.,У таблиці рахунку постачальника немає видимих даних для друку.
+Save the spreadsheet with calculated formula values before uploading it.,Перед завантаженням збережіть таблицю з обчисленими значеннями формул.
