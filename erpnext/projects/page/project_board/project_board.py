@@ -262,8 +262,8 @@ def add_dod_item(
 	doc = frappe.get_doc("Task", task)
 	doc.check_permission("write")
 	if linked_task:
-		if linked_task == doc.name:
-			frappe.throw(_("A task cannot wait for itself"))
+		if frappe.db.get_value("Task", linked_task, "parent_task") != doc.name:
+			frappe.throw(_("Only a direct subtask of this task can be a Definition of Done item"))
 		if any(row.task == linked_task for row in doc.get("custom_dod") or []):
 			frappe.throw(_("This task is already in the Definition of Done"))
 		frappe.has_permission("Task", "read", linked_task, throw=True)

@@ -1983,7 +1983,7 @@ class ProjectBoard {
 			.join("");
 		$body.html(`
 			<div class="pb-dod-help text-muted small">${__(
-				"The task is completed automatically when every item is done. A subtask item creates a child task, an existing task item waits for that task."
+				"The task is completed automatically when every item is done. A subtask item creates a child task, an existing subtask item waits for that subtask."
 			)}</div>
 			<div class="pb-dod-list">${rows || `<div class="text-muted">${__("No items yet")}</div>`}</div>
 			${
@@ -1992,7 +1992,11 @@ class ProjectBoard {
 						<select class="form-control input-sm pb-dod-new-kind">
 							<option value="Check">${__("Checklist item")}</option>
 							<option value="Task">${__("Subtask")}</option>
-							<option value="Existing">${__("Existing task")}</option>
+							${
+								(this.kids[t.name] || []).some((k) => !detail.dod.some((r) => r.task === k))
+									? `<option value="Existing">${__("Existing subtask")}</option>`
+									: ""
+							}
 						</select>
 						<input class="form-control input-sm pb-dod-new-text" placeholder="${__("What must be done")}">
 						<div class="pb-dod-new-task"></div>
@@ -2060,7 +2064,7 @@ class ProjectBoard {
 					fieldname: "dod_task",
 					placeholder: __("Pick a task"),
 					get_query: () => ({
-						filters: { project: this.project, name: ["not in", [...taken]] },
+						filters: { parent_task: t.name, name: ["not in", [...taken]] },
 					}),
 				},
 				only_input: true,
