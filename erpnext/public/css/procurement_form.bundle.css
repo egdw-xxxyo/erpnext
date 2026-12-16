@@ -997,11 +997,11 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	color: var(--procurement-muted);
 	font-size: 12px;
 }
-.procurement-form-ui :is(.purchase-invoice-owner, .sales-order-author) {
+.procurement-form-ui :is(.purchase-invoice-owner, .purchase-receipt-author, .sales-order-author) {
 	align-items: center;
 	gap: 4px 8px;
 }
-.procurement-form-ui :is(.purchase-invoice-owner, .sales-order-author) > span:not(.ent) {
+.procurement-form-ui :is(.purchase-invoice-owner, .purchase-receipt-author, .sales-order-author) > span:not(.ent) {
 	color: var(--procurement-muted);
 	font-size: 12px;
 }
@@ -1832,6 +1832,121 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	overflow-x: auto;
 	white-space: nowrap;
 }
+.purchase-receipt-parcel-matches {
+	--procurement-border: var(--border-color);
+	--procurement-tint: var(--subtle-fg);
+	display: grid;
+	gap: 10px;
+	max-block-size: min(60vh, 27rem);
+	overflow-y: auto;
+	scrollbar-gutter: stable;
+}
+.purchase-receipt-parcel-count {
+	margin-inline-start: 8px;
+}
+.procurement-form-ui .purchase-receipt-parcel-matches {
+	--procurement-border: inherit;
+	--procurement-tint: inherit;
+}
+.procurement-form-ui .purchase-receipt-parcel-select {
+	background: var(--procurement-selected);
+	color: var(--procurement-accent);
+	font-weight: 600;
+}
+.procurement-form-ui .purchase-receipt-parcel-items th {
+	background: var(--procurement-tint);
+	color: var(--procurement-muted);
+}
+.purchase-receipt-parcel-matches summary {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, max-content) 18px;
+	align-items: center;
+	gap: 12px;
+	list-style: none;
+	cursor: pointer;
+}
+.purchase-receipt-parcel-matches summary::-webkit-details-marker {
+	display: none;
+}
+.purchase-receipt-parcel-overview {
+	grid-column: 1;
+	min-width: 0;
+}
+.purchase-receipt-parcel-select {
+	grid-column: 2;
+	white-space: normal;
+}
+.purchase-receipt-parcel-chevron {
+	grid-column: 3;
+	grid-row: 1;
+	justify-self: end;
+	display: inline-flex;
+	align-items: center;
+}
+.purchase-receipt-parcel-matches details[open] .purchase-receipt-parcel-chevron {
+	transform: rotate(180deg);
+}
+.purchase-receipt-parcel-heading,
+.purchase-receipt-parcel-people {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+}
+.purchase-receipt-parcel-people {
+	margin-top: 6px;
+}
+.purchase-receipt-parcel-people strong {
+	display: block;
+	font-weight: 500;
+}
+.purchase-receipt-parcel-reasons {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 8px;
+	font-size: var(--text-sm);
+}
+.purchase-receipt-parcel-reasons > strong {
+	margin-inline-end: 4px;
+}
+.purchase-receipt-parcel-items {
+	margin-top: 12px;
+	max-height: 320px;
+	overflow: auto;
+}
+.purchase-receipt-parcel-items .table {
+	margin: 0;
+	background: var(--card-bg);
+}
+.purchase-receipt-parcel-items th:nth-child(2),
+.purchase-receipt-parcel-items td:nth-child(2) {
+	text-align: end;
+}
+.purchase-receipt-link-dialog .form-grid .data-row:not(.filter-row) {
+	display: grid;
+	grid-template-columns: 32px minmax(0, 1fr) minmax(48px, 0.25fr) repeat(2, minmax(0, 0.56fr));
+	margin: 0;
+}
+.purchase-receipt-link-dialog .form-grid .data-row > .col {
+	width: auto;
+	min-width: 0;
+	max-width: none;
+	align-content: center;
+}
+.purchase-receipt-link-dialog .form-grid .data-row > [data-fieldname="received"] {
+	display: block;
+}
+.purchase-receipt-link-dialog .form-grid .grid-heading-row,
+.purchase-receipt-link-dialog .form-grid .grid-heading-row .col {
+	height: auto;
+	min-height: 32px;
+}
+.purchase-receipt-link-dialog .form-grid .grid-heading-row .static-area {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
 @media (max-width: 600px) {
 	.procurement-created-card dl {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1874,7 +1989,7 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	background: var(--procurement-tint);
 }
 .procurement-consolidated-form .form-section[data-fieldname="totals_section"],
-.procurement-form-ui .form-section:is(.purchase-invoice-totals-card, .sales-order-totals-card) {
+.procurement-form-ui .form-section:is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card) {
 	padding-bottom: 18px;
 }
 .procurement-consolidated-form .form-section[data-fieldname="totals_section"] > .section-head,
@@ -1882,7 +1997,7 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	padding-bottom: 12px;
 }
 .procurement-consolidated-form .form-section[data-fieldname="totals_section"] > .section-body,
-.procurement-form-ui .form-section:is(.purchase-invoice-totals-card, .sales-order-totals-card) > .section-body {
+.procurement-form-ui .form-section:is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card) > .section-body {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 12px 20px;
@@ -1890,20 +2005,20 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	border-radius: 10px;
 	background: var(--procurement-tint);
 }
-.procurement-form-ui .form-section:is(.purchase-invoice-totals-card, .sales-order-totals-card) > .section-body {
+.procurement-form-ui .form-section:is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card) > .section-body {
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 	border: 1px solid var(--procurement-border);
 }
-:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card))
+:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card))
 	.form-column,
-:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card))
+:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card))
 	.form-column > form {
 	display: contents;
 }
 .procurement-consolidated-form [data-fieldname="totals_section"] .form-column > form > .frappe-control,
 .procurement-consolidated-form [data-fieldname="totals_section"] .form-group,
-.procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card) > .section-body .form-column > form > .frappe-control,
-.procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card) .form-group {
+.procurement-form-ui :is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card) > .section-body .form-column > form > .frappe-control,
+.procurement-form-ui :is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card) .form-group {
 	margin: 0;
 	min-width: 0;
 }
@@ -1911,16 +2026,16 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	[data-fieldname="totals_section"]
 	:is([data-fieldname="total_qty"], [data-fieldname="grand_total"]),
 .procurement-form-ui
-	:is(.purchase-invoice-totals-card, .sales-order-totals-card)
+	:is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card)
 	:is([data-fieldname="total_qty"], [data-fieldname="total"], [data-fieldname="net_total"]) {
 	order: -1;
 }
-:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card))
+:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card))
 	.control-label {
 	margin-bottom: 3px;
 	font-size: 12px;
 }
-:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .sales-order-totals-card))
+:is(.procurement-consolidated-form [data-fieldname="totals_section"], .procurement-form-ui :is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card))
 	.control-value.like-disabled-input {
 	min-height: 0;
 	padding: 0;
@@ -1933,20 +2048,28 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 }
 .procurement-consolidated-form [data-fieldname="totals_section"] [data-fieldname="grand_total"] .control-value,
 .procurement-form-ui
-	:is(.purchase-invoice-totals-card, .sales-order-totals-card)
+	:is(.purchase-invoice-totals-card, .purchase-receipt-compact-card, .sales-order-totals-card)
 	:is([data-fieldname="total"], [data-fieldname="grand_total"], [data-fieldname="base_grand_total"])
 	.control-value {
 	color: var(--procurement-accent);
 }
-.procurement-form-ui .sales-order-totals-card :is([data-fieldname="in_words"], [data-fieldname="base_in_words"], [data-fieldtype="Check"]) {
+.procurement-form-ui :is(.purchase-receipt-compact-card[data-fieldname$="totals_section"], .sales-order-totals-card) :is([data-fieldname="in_words"], [data-fieldname="base_in_words"], [data-fieldtype="Check"]) {
 	grid-column: 1 / -1;
 	order: 1;
 }
-.procurement-form-ui .sales-order-totals-card :is([data-fieldname="in_words"], [data-fieldname="base_in_words"]) .control-value {
+.procurement-form-ui :is(.purchase-receipt-compact-card, .sales-order-totals-card) :is([data-fieldname="in_words"], [data-fieldname="base_in_words"]) .control-value {
 	font-weight: 400;
 }
-.procurement-form-ui .sales-order-totals-card :is([data-fieldname="grand_total"], [data-fieldname="base_grand_total"]) .control-value {
+.procurement-form-ui :is(.purchase-receipt-compact-card, .sales-order-totals-card) :is([data-fieldname="grand_total"], [data-fieldname="base_grand_total"]) .control-value {
 	font-size: 20px;
+}
+.procurement-form-ui .purchase-receipt-summary-hidden,
+.procurement-form-ui .purchase-receipt-compact-card [data-fieldname="custom_parcel_tracking_number"] .control-input.hide ~ .help-box {
+	display: none;
+}
+.procurement-form-ui .purchase-receipt-compact-card [data-fieldname="custom_parcel_recipient_phone"] .control-value {
+	overflow-x: auto;
+	white-space: nowrap;
 }
 .supplier-vat-totals {
 	margin: 8px 0;

@@ -9,6 +9,7 @@
 	const payment_request = "Payment Request";
 	const payment_entry = "Payment Entry";
 	const purchase_invoice = "Purchase Invoice";
+	const purchase_receipt = "Purchase Receipt";
 	const recurring_purchase = "Recurring Purchase";
 	const sales_order = "Sales Order";
 	const doctypes = [
@@ -17,6 +18,7 @@
 		payment_request,
 		payment_entry,
 		purchase_invoice,
+		purchase_receipt,
 		recurring_purchase,
 		sales_order,
 	];
@@ -26,6 +28,7 @@
 		[payment_request]: "New Payment Request",
 		[payment_entry]: "New Payment Entry",
 		[purchase_invoice]: "New Incoming Invoice",
+		[purchase_receipt]: "New Purchase Receipt",
 		[recurring_purchase]: "New Recurring Purchase",
 		[sales_order]: "New Sales Order",
 	};
@@ -234,6 +237,7 @@
 			[payment_request]: erpnext.payment_request_form,
 			[payment_entry]: erpnext.payment_entry_form,
 			[purchase_invoice]: erpnext.purchase_invoice_form,
+			[purchase_receipt]: erpnext.purchase_receipt_form,
 			[sales_order]: erpnext.sales_order_form,
 		}[frm.doctype];
 		const wrapper = $(frm.wrapper);
@@ -261,6 +265,7 @@
 		const details_section =
 			{
 				[consolidated]: "details_section",
+				[purchase_receipt]: "supplier_section",
 				[sales_order]: "customer_section",
 			}[frm.doctype] || "type_section";
 		const details = frm.layout.sections_dict[details_section];
@@ -273,7 +278,7 @@
 		update_header(frm);
 		if (frm.doctype === recurring_purchase) add_recurring_title_editor(frm);
 		if (is_consolidated) frm.trigger("render_procurement_users");
-		else if (![payment_request, purchase_invoice, sales_order].includes(frm.doctype))
+		else if (![payment_request, purchase_invoice, purchase_receipt, sales_order].includes(frm.doctype))
 			update_request_owner(frm);
 		form_view?.apply(frm, true);
 	}

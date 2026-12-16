@@ -623,6 +623,85 @@ def sync_procurement_custom_fields():
 	create_custom_fields(CUSTOM_FIELDS, update=True)
 	create_custom_fields(PROCUREMENT_REVIEW_FIELDS, update=True)
 	_remove_purchase_receipt_ttn_fields()
+	sync_purchase_receipt_parcel_fields()
+
+
+def sync_purchase_receipt_parcel_fields():
+	from erpnext.buying.doctype.consolidated_purchase_order.delivery import DELIVERY_METHODS
+
+	parcel_enabled = "eval:doc.custom_is_parcel"
+	fields = [
+		{
+			"fieldname": "custom_is_parcel",
+			"fieldtype": "Check",
+			"label": "This is a parcel",
+			"insert_after": "is_return",
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_parcel_section",
+			"fieldtype": "Section Break",
+			"label": "Parcel Details",
+			"insert_after": "return_against",
+			"depends_on": parcel_enabled,
+		},
+		{
+			"fieldname": "custom_parcel_carrier",
+			"fieldtype": "Select",
+			"label": "Postal Carrier",
+			"options": "\n" + "\n".join(carrier for carrier, method in DELIVERY_METHODS.items() if method),
+			"insert_after": "custom_parcel_section",
+			"depends_on": parcel_enabled,
+			"mandatory_depends_on": parcel_enabled,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_parcel_tracking_number",
+			"fieldtype": "Data",
+			"label": "Delivery Waybill Number",
+			"insert_after": "custom_parcel_carrier",
+			"depends_on": parcel_enabled,
+			"mandatory_depends_on": parcel_enabled,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_parcel_recipient_column",
+			"fieldtype": "Column Break",
+			"insert_after": "custom_parcel_tracking_number",
+			"depends_on": parcel_enabled,
+		},
+		{
+			"fieldname": "custom_parcel_recipient_phone",
+			"fieldtype": "Data",
+			"label": "Recipient Phone",
+			"options": "Phone",
+			"insert_after": "custom_parcel_recipient_column",
+			"depends_on": parcel_enabled,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_parcel_recipient_name",
+			"fieldtype": "Data",
+			"label": "Recipient Name",
+			"insert_after": "custom_parcel_recipient_phone",
+			"depends_on": parcel_enabled,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "custom_parcel_matches_section",
+			"fieldtype": "Section Break",
+			"label": "Matching Purchase Orders",
+			"insert_after": "custom_parcel_recipient_name",
+			"depends_on": "",
+			"collapsible": 1,
+		},
+		{
+			"fieldname": "custom_parcel_matches_html",
+			"fieldtype": "HTML",
+			"insert_after": "custom_parcel_matches_section",
+		},
+	]
+	create_custom_fields({"Purchase Receipt": fields}, update=True)
 
 
 def _remove_legacy_purchase_invoice_supplier_files_section():
