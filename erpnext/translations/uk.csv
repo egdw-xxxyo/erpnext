@@ -20074,3 +20074,21 @@ Save the spreadsheet with calculated formula values before uploading it.,Пер�
 "new dates","нові дати"
 "start {0} d, end {1} d","початок {0} дн., кінець {1} дн."
 Shift,Зсув,Date shift
+Start work,Почати роботу
+Pause work,Призупинити роботу
+Stop work,Завершити роботу
+Working on this task,Працюю над цією задачею
+Nobody has logged work on this task yet,Над цією задачею ще ніхто не записав роботу
+Working now,Працює зараз
+Sessions,Сеанси
+Last Worked,Остання робота
+Work Time,Робочий час
+Working now: {0},Працює зараз: {0}
+A completed or cancelled task cannot be worked on,Над завершеною чи скасованою задачею працювати не можна
+The task is paused. Resume it first,"Задачу призупинено. Спершу відновіть її"
+You are already working on this task,Ви вже працюєте над цією задачею
+You are not working on this task,Ви не працюєте над цією задачею
+Task Work Log,Журнал роботи над задачею
+Ended By,Як завершено
+Auto-paused,Призупинено автоматично
+"Time a person worked on a task, written by the Start / Pause / Stop work buttons. Read only.","Час, який людина працювала над задачею; записується кнопками «Почати», «Призупинити» й «Завершити роботу». Лише для читання."

@@ -751,6 +751,13 @@ class ProjectBoard {
 			badges.push(`<span class="pb-badge pb-chat" data-act="chat" title="${__("Chat")}">
 				<i class="fa fa-comment-o"></i> ${t.chat.total}</span>`);
 		}
+		if ((t.working || []).length) {
+			badges.push(
+				`<i class="fa fa-play-circle pb-ic-working" title="${pb_esc(
+					__("Working now: {0}", [t.working.map((u) => this.user_name(u)).join(", ")])
+				)}"></i>`
+			);
+		}
 		if (t.custom_is_paused)
 			badges.push(`<i class="fa fa-pause-circle pb-ic-paused pb-why" data-act="why"
 				title="${__("Paused")}"></i>`);
@@ -1922,12 +1929,14 @@ class ProjectBoard {
 			["details", "fa fa-pencil", __("Details")],
 			["dod", "fa fa-check-square-o", __("Definition of Done")],
 			["spend", "fa fa-money", __("Spending")],
+			["work", "fa fa-clock-o", __("Work Time")],
 			["pauses", "fa fa-pause", __("Pauses")],
 			["chat", "fa fa-comments", __("Chat")],
 		];
 		this.$drawer.html(`
 			<div class="pb-dr-head">
 				<div class="pb-dr-title"></div>
+				<div class="pb-dr-work"></div>
 				<a class="btn btn-xs btn-default pb-dr-form" title="${__(
 					"Open form"
 				)}"><i class="fa fa-external-link"></i></a>
@@ -2036,6 +2045,16 @@ class ProjectBoard {
 			.text(t.custom_dod_total ? `${t.custom_dod_done}/${t.custom_dod_total}` : "")
 			.toggle(!!t.custom_dod_total);
 
+		const $work = this.$drawer.find(".pb-dr-work");
+		if (detail.work && (!this.is_done(t) || detail.work.working_since)) {
+			erpnext.task_work.controls($work, t.name, detail.work, (next) => {
+				if (this.current !== t.name || !this.detail) return;
+				this.detail.work = next;
+				if (this.drawer_tab === "work") this.render_drawer();
+				this.reload_soon();
+			});
+		} else $work.empty();
+
 		const $body = this.$drawer.find(".pb-dr-body");
 		const $chat = this.$drawer.find(".pb-dr-chat");
 		const chat = this.drawer_tab === "chat";
@@ -2051,6 +2070,7 @@ class ProjectBoard {
 		else if (this.drawer_tab === "dod") this.render_dod($body, t, detail);
 		else if (this.drawer_tab === "spend") this.render_spend($body, t);
 		else if (this.drawer_tab === "pauses") this.render_pauses($body, t, detail);
+		else if (this.drawer_tab === "work") erpnext.task_work.table($body, detail.work || {});
 	}
 
 	render_details($body, t, detail) {

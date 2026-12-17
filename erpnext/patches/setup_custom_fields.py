@@ -6137,6 +6137,20 @@ def create_project_board_fields():
 			"description": "Consumables and other costs written off to the task. The price is fixed when the row is added.",
 		},
 		{
+			"dt": "Task",
+			"fieldname": "custom_work_section",
+			"fieldtype": "Section Break",
+			"label": "Work Time",
+			"insert_after": "custom_expenses",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_work_html",
+			"fieldtype": "HTML",
+			"label": "Work Time",
+			"insert_after": "custom_work_section",
+		},
+		{
 			"dt": "Stock Entry",
 			"fieldname": "custom_task",
 			"fieldtype": "Link",

@@ -991,3 +991,11 @@ body.pb-dragging * {
 	outline: 2px dashed var(--blue-500, #2d7df0);
 	outline-offset: 1px;
 }
+
+.pb-ic-working {
+	color: var(--green-500, #2f9d58);
+}
+
+.pb-dr-work:empty {
+	display: none;
+}

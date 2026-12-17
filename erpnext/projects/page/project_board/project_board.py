@@ -7,7 +7,7 @@ from frappe import _
 from frappe.desk.form import assign_to
 from frappe.utils import add_days, cint, getdate
 
-from erpnext.projects.board import expenses, pauses, spend, timing
+from erpnext.projects.board import expenses, pauses, spend, timing, work
 
 TASK_FIELDS = [
 	"name",
@@ -91,6 +91,7 @@ def get_board(project: str):
 	project_time = times.pop("__project__", None)
 	spent = spend.totals(names)
 	unread = _unread(names)
+	working = work.working_now(names)
 	parent_of = {t.name: t.parent_task for t in tasks}
 	# Subtasks the parent's Definition of Done waits for: they decide when the parent is complete.
 	required = (
@@ -112,6 +113,7 @@ def get_board(project: str):
 		task.spent = spent.get(task.name, 0)
 		task.chat = unread.get(task.name) or {"total": 0, "unread": 0}
 		task.in_parent_dod = 1 if task.name in required else 0
+		task.working = working.get(task.name, [])
 
 	dates = [getdate(d) for t in tasks for d in (t.exp_start_date, t.exp_end_date, t.act_start_date) if d]
 	first = min([*dates, getdate()])
@@ -121,6 +123,7 @@ def get_board(project: str):
 	)
 	for task in tasks:
 		team.update(task.assignees)
+		team.update(task.working)
 
 	return {
 		"project": proj,
@@ -178,6 +181,7 @@ def get_task(task: str):
 			for row in doc.get("custom_dod") or []
 		],
 		"can_write": doc.has_permission("write"),
+		"work": work.summary(doc.name),
 	}
 
 
