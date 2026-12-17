@@ -1032,3 +1032,65 @@ body.pb-dragging * {
 .pb-led-person b:last-child {
 	margin-left: auto;
 }
+
+.pb-chatcol {
+	flex: none;
+	width: 54px;
+	display: inline-flex;
+	justify-content: flex-end;
+}
+
+/* A paused task stands out in the tree: pale red row. */
+.pb-row.pb-is-paused {
+	background: var(--red-50, #fff3f3);
+}
+
+.pb-row.pb-is-paused .pb-tree {
+	background: var(--red-50, #fff3f3);
+}
+
+.pb-row.pb-is-paused.pb-open .pb-tree {
+	background: var(--red-100, #ffe3e3);
+}
+
+.pb-projhead {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+}
+
+.pb-projname {
+	font-size: var(--text-xl, 18px);
+	font-weight: 600;
+}
+
+.pb-projects,
+.pb-view-projects .pb-toolbar,
+.pb-view-projects .pb-scroll,
+.pb-view-projects .pb-foot,
+.pb-view-projects .pb-projhead,
+.pb-view-projects .pb-alerts {
+	display: none;
+}
+
+.pb-view-projects .pb-projects {
+	display: block;
+}
+
+.pb-projects-bar {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin-bottom: 10px;
+}
+
+.pb-task-chip {
+	display: inline-block;
+	margin: 1px 2px;
+	padding: 0 8px;
+	border-radius: 9px;
+	background: var(--bg-light-gray, #f3f3f3);
+	font-size: 11px;
+	cursor: pointer;
+	white-space: nowrap;
+}

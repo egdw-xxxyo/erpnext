@@ -73,22 +73,19 @@ class ProjectBoard {
 
 	make() {
 		const page = this.page;
-		this.f_project = page.add_field({
-			fieldname: "project",
-			label: __("Project"),
-			fieldtype: "Link",
-			options: "Project",
-			change: () => {
-				const value = this.f_project.get_value();
-				if (value && value !== this.project) frappe.set_route("project-board", value);
-			},
+		this.f_projects = page.add_field({
+			fieldname: "projects",
+			label: __("Show projects"),
+			fieldtype: "Button",
+			click: () => this.show_projects(),
 		});
 		this.f_search = page.add_field({ fieldname: "q", label: __("Search"), fieldtype: "Data" });
 		this.f_search.$input.on(
 			"input",
 			frappe.utils.debounce(() => {
 				this.filters.q = (this.f_search.get_value() || "").trim().toLowerCase();
-				this.render();
+				if (this.view === "projects") this.render_projects();
+				else this.render();
 			}, 250)
 		);
 		this.f_status = page.add_field({
@@ -138,7 +135,9 @@ class ProjectBoard {
 		// Appended, not html(): the page fields above (project picker, filters) live in page.main too.
 		page.main.append(`
 			<div class="pb">
+				<div class="pb-projhead"></div>
 				<div class="pb-alerts"></div>
+				<div class="pb-projects"></div>
 				<div class="pb-toolbar">
 					<div class="btn-group pb-zoom">
 						${["2W", "3M", "1Y", "Fit"]
@@ -370,10 +369,11 @@ class ProjectBoard {
 		const route = frappe.get_route();
 		const project = route[1] ? decodeURIComponent(route[1]) : null;
 		const last = this.stored("pb-project");
-		if (!project && last) {
+		if (!project && last && this.view !== "projects") {
 			frappe.set_route("project-board", last);
 			return;
 		}
+		if (project) this.hide_projects();
 		if (project) this.store("pb-project", project);
 		const task = frappe.utils.get_query_params().task;
 		if (project !== this.project) {
@@ -385,7 +385,6 @@ class ProjectBoard {
 			this.range = null;
 			this.close_drawer();
 			this.collapsed = new Set(JSON.parse(this.stored(`pb-collapsed:${project}`) || "[]"));
-			this.f_project.set_value(project || "");
 			this.load(true).then(() => task && this.open(task));
 		} else if (task) {
 			this.open(task);
@@ -414,7 +413,8 @@ class ProjectBoard {
 		if (!this.project) {
 			this.data = null;
 			this.$grid.html(`<div class="pb-empty">${__("Pick a project")}</div>`);
-			this.$root.find(".pb-alerts, .pb-foot").empty();
+			this.$root.find(".pb-alerts, .pb-foot, .pb-projhead").empty();
+			this.show_projects();
 			return;
 		}
 		const token = ++this.req;
@@ -744,12 +744,14 @@ class ProjectBoard {
 			)}">
 				<i class="fa fa-check-square-o"></i> ${t.custom_dod_done}/${t.custom_dod_total}</span>`);
 		}
+		// Its own fixed-width cell, so the counts line up down the tree and "99+" always fits.
+		let chat = "";
 		if (t.chat.unread) {
-			badges.push(`<span class="pb-badge pb-unread" data-act="chat" title="${__("Unread messages")}">
-				<i class="fa fa-comment"></i> ${t.chat.unread > 99 ? "99+" : t.chat.unread}</span>`);
+			chat = `<span class="pb-badge pb-unread" data-act="chat" title="${__("Unread messages")}">
+				<i class="fa fa-comment"></i> ${t.chat.unread > 99 ? "99+" : t.chat.unread}</span>`;
 		} else if (t.chat.total) {
-			badges.push(`<span class="pb-badge pb-chat" data-act="chat" title="${__("Chat")}">
-				<i class="fa fa-comment-o"></i> ${t.chat.total}</span>`);
+			chat = `<span class="pb-badge pb-chat" data-act="chat" title="${__("Chat")}">
+				<i class="fa fa-comment-o"></i> ${t.chat.total > 99 ? "99+" : t.chat.total}</span>`;
 		}
 		if ((t.working || []).length) {
 			badges.push(
@@ -799,6 +801,7 @@ class ProjectBoard {
 					${caret}
 					<span class="pb-dot pb-st-${pb_slug(t.status)}" title="${pb_esc(__(t.status))}"></span>
 					<span class="pb-subj" data-act="info" title="${pb_esc(t.subject)}">${pb_esc(t.subject)}</span>
+					<span class="pb-chatcol">${chat}</span>
 					<span class="pb-badges">${badges.join("")}</span>
 					<span class="pb-people">${people}</span>
 					${add}
@@ -1134,8 +1137,116 @@ class ProjectBoard {
 		this.draw_links();
 	}
 
+	// The list of projects instead of the task list: search, unread chats first.
+	async show_projects() {
+		this.view = "projects";
+		this.close_drawer();
+		this.$root.addClass("pb-view-projects");
+		this.$root.find(".pb-projects").html(`<div class="text-muted">${__("Loading")}...</div>`);
+		this.project_list = await frappe.xcall(`${PB_API}.get_projects`);
+		if (this.view === "projects") this.render_projects();
+	}
+
+	hide_projects() {
+		this.view = "board";
+		this.$root.removeClass("pb-view-projects");
+	}
+
+	render_projects() {
+		const $p = this.$root.find(".pb-projects");
+		const opts = this.project_opts || (this.project_opts = { unread: false, closed: false });
+		const q = this.filters.q;
+		const rows = (this.project_list || [])
+			.filter((r) => (opts.closed ? true : !["Completed", "Cancelled"].includes(r.status)))
+			.filter((r) => (opts.unread ? r.chat_unread > 0 : true))
+			.filter((r) => !q || `${r.name} ${r.project_name || ""}`.toLowerCase().includes(q))
+			.sort((a, b) => b.chat_unread - a.chat_unread);
+		$p.html(`<div class="pb-projects-bar">
+			<label class="pb-toggle"><input type="checkbox" data-popt="unread" ${opts.unread ? "checked" : ""}>
+				${__("With unread messages")}</label>
+			<label class="pb-toggle"><input type="checkbox" data-popt="closed" ${opts.closed ? "checked" : ""}>
+				${__("Show closed")}</label>
+			<span class="text-muted small">${__("{0} projects", [rows.length])}</span>
+		</div><div class="pb-projects-table"></div>`);
+		$p.find("[data-popt]").on("change", (e) => {
+			opts[$(e.currentTarget).attr("data-popt")] = e.currentTarget.checked;
+			this.render_projects();
+		});
+		const chat = (r) => {
+			if (r.chat_unread)
+				return `<span class="pb-badge pb-unread"><i class="fa fa-comment"></i> ${
+					r.chat_unread > 99 ? "99+" : r.chat_unread
+				}</span>`;
+			if (r.chat_total)
+				return `<span class="pb-badge pb-chat"><i class="fa fa-comment-o"></i> ${
+					r.chat_total > 99 ? "99+" : r.chat_total
+				}</span>`;
+			return "";
+		};
+		if (!rows.length) {
+			$p.find(".pb-projects-table").html(`<div class="pb-empty">${__("No projects")}</div>`);
+			return;
+		}
+		new erpnext.DataTable({
+			parent: $p.find(".pb-projects-table"),
+			storage_key: "project-board-projects",
+			max_height: "70vh",
+			rows,
+			on_row_click: (r) => {
+				this.hide_projects();
+				if (r.name !== this.project) frappe.set_route("project-board", r.name);
+				else this.load();
+			},
+			columns: [
+				{
+					key: "project_name",
+					label: __("Project"),
+					pin: true,
+					html: (r) =>
+						`<b>${pb_esc(r.project_name || r.name)}</b> <span class="text-muted small">${pb_esc(
+							r.name
+						)}</span>`,
+				},
+				{
+					key: "chat_unread",
+					label: __("Chat"),
+					value: (r) => r.chat_unread * 1000 + r.chat_total,
+					html: chat,
+				},
+				{ key: "status", label: __("Status"), html: (r) => pb_esc(__(r.status)) },
+				{
+					key: "percent_complete",
+					label: __("% Complete"),
+					align: "right",
+					value: (r) => flt(r.percent_complete),
+					html: (r) => `${Math.round(flt(r.percent_complete))}%`,
+				},
+				{
+					key: "open_tasks",
+					label: __("Open tasks"),
+					align: "right",
+					value: (r) => r.open_tasks,
+					html: (r) => `${r.open_tasks} / ${r.tasks}`,
+				},
+				{
+					key: "expected_end_date",
+					label: __("Expected End Date"),
+					value: (r) => r.expected_end_date || "",
+					html: (r) =>
+						pb_esc(r.expected_end_date ? frappe.datetime.str_to_user(r.expected_end_date) : ""),
+				},
+			],
+		});
+	}
+
 	render_alerts() {
 		const d = this.data;
+		this.$root.find(".pb-projhead").html(
+			`<span class="pb-projname">${pb_esc(d.project.project_name || d.project.name)}</span>
+			<a class="text-muted small" href="${pb_esc(frappe.utils.get_form_link("Project", d.project.name))}">${pb_esc(
+				d.project.name
+			)}</a>`
+		);
 		const link = (doctype, name, label) =>
 			`<a href="${pb_esc(
 				name ? frappe.utils.get_form_link(doctype, name) : `/app/${frappe.router.slug(doctype)}`
@@ -1913,9 +2024,10 @@ class ProjectBoard {
 		const by_reason = {};
 		rows.forEach((p) => {
 			const key = p.reason_type || __("No reason");
-			const r = (by_reason[key] ||= { reason: key, hours: 0, count: 0 });
+			const r = (by_reason[key] ||= { reason: key, hours: 0, count: 0, tasks: {} });
 			r.hours += flt(p.hours);
 			r.count += 1;
+			r.tasks[p.parent] = (r.tasks[p.parent] || 0) + flt(p.hours);
 		});
 		const reasons = Object.values(by_reason).sort((a, b) => b.hours - a.hours);
 		const max = reasons.length ? reasons[0].hours || 1 : 1;
@@ -1944,8 +2056,26 @@ class ProjectBoard {
 						value: (r) => r.count,
 						html: (r) => r.count,
 					},
+					{
+						key: "tasks",
+						label: __("Tasks"),
+						sortable: false,
+						html: (r) =>
+							Object.entries(r.tasks)
+								.sort((a, b) => b[1] - a[1])
+								.map(
+									([n, h]) =>
+										`<a class="pb-task-chip" data-task="${pb_esc(n)}" title="${pb_esc(
+											pb_days(h)
+										)}">${pb_esc(this.nodes[n] ? this.nodes[n].subject : n)}</a>`
+								)
+								.join(" "),
+					},
 				],
 			});
+			$r.off("click.pbchip").on("click.pbchip", ".pb-task-chip", (e) =>
+				open_task($(e.currentTarget).attr("data-task"))
+			);
 		} else {
 			$r.find(".pb-dt").html(`<div class="text-muted">${__("No pauses")}</div>`);
 		}

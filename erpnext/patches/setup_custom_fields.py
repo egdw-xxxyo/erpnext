@@ -62,6 +62,7 @@ def execute():
 	create_ai_helper_user_fields()
 	create_salary_split_fields()
 	create_salary_tax_components()
+	sort_quality_inspections_newest_first()
 	create_disability_fields()
 	create_average_pay_fields()
 	create_identity_fields()
@@ -6034,6 +6035,20 @@ def create_production_tabs():
 				},
 			)
 		]
+	)
+
+
+def sort_quality_inspections_newest_first():
+	"""The list opened with the oldest inspection on top; a Property Setter keeps the stock JSON intact."""
+	frappe.make_property_setter(
+		{
+			"doctype": "Quality Inspection",
+			"doctype_or_field": "DocType",
+			"property": "sort_order",
+			"value": "DESC",
+			"property_type": "Data",
+		},
+		validate_fields_for_doctype=False,
 	)
 
 

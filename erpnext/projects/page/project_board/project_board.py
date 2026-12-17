@@ -152,6 +152,45 @@ def get_board(project: str):
 
 
 @frappe.whitelist()
+def get_projects():
+	"""Every project the user can read, with its task and chat counts for the project list."""
+	projects = frappe.get_list(
+		"Project",
+		fields=[
+			"name",
+			"project_name",
+			"status",
+			"percent_complete",
+			"expected_start_date",
+			"expected_end_date",
+		],
+		order_by="modified desc",
+		limit_page_length=0,
+	)
+	if not projects:
+		return []
+	tasks = frappe.get_list(
+		"Task",
+		filters={"project": ["in", [p.name for p in projects]], "is_template": 0},
+		fields=["name", "project", "status"],
+		limit_page_length=0,
+	)
+	chats = _unread([t.name for t in tasks])
+	stats = {}
+	for t in tasks:
+		s = stats.setdefault(t.project, {"tasks": 0, "open_tasks": 0, "chat_total": 0, "chat_unread": 0})
+		s["tasks"] += 1
+		s["open_tasks"] += 0 if t.status in ("Completed", "Cancelled") else 1
+		c = chats.get(t.name) or {}
+		s["chat_total"] += c.get("total", 0)
+		s["chat_unread"] += c.get("unread", 0)
+	empty = {"tasks": 0, "open_tasks": 0, "chat_total": 0, "chat_unread": 0}
+	for p in projects:
+		p.update(stats.get(p.name, empty))
+	return projects
+
+
+@frappe.whitelist()
 def get_task(task: str):
 	doc = frappe.get_doc("Task", task)
 	doc.check_permission("read")
