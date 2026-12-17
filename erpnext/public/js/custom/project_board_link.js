@@ -10,6 +10,12 @@ frappe.ui.form.on("Project", {
 });
 
 frappe.ui.form.on("Task", {
+	// A new task starts with the Billable mark of its project.
+	async project(frm) {
+		if (!frm.is_new() || !frm.doc.project) return;
+		const r = await frappe.db.get_value("Project", frm.doc.project, "custom_is_billable");
+		frm.set_value("custom_is_billable", cint(r.message && r.message.custom_is_billable));
+	},
 	refresh(frm) {
 		if (frm.is_new()) return;
 		if (frm.doc.project) {

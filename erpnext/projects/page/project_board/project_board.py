@@ -28,6 +28,7 @@ TASK_FIELDS = [
 	"custom_dod_total",
 	"custom_dod_done",
 	"custom_is_paused",
+	"custom_is_billable",
 	"custom_deadline",
 	"custom_after_task",
 	"_assign",
@@ -41,6 +42,7 @@ EDITABLE = (
 	"progress",
 	"description",
 	"custom_after_task",
+	"custom_is_billable",
 )
 
 
@@ -58,6 +60,7 @@ def get_board(project: str):
 			"expected_start_date",
 			"expected_end_date",
 			"percent_complete",
+			"custom_is_billable",
 		],
 		as_dict=True,
 	)
@@ -163,6 +166,7 @@ def get_task(task: str):
 		"exp_end_date": getdate(doc.exp_end_date) if doc.exp_end_date else None,
 		"custom_deadline": doc.get("custom_deadline"),
 		"custom_after_task": doc.get("custom_after_task"),
+		"custom_is_billable": cint(doc.get("custom_is_billable")),
 		"is_group": doc.is_group,
 		"parent_task": doc.parent_task,
 		"project": doc.project,
@@ -206,6 +210,7 @@ def create_task(
 	description: str | None = None,
 	after_previous: int = 0,
 	after_task: str | None = None,
+	billable: int | None = None,
 ):
 	frappe.has_permission("Project", "read", project, throw=True)
 	if after_task:
@@ -235,6 +240,9 @@ def create_task(
 			"exp_end_date": exp_end_date or exp_start_date or None,
 			"description": description,
 			"custom_after_task": previous,
+			"custom_is_billable": cint(frappe.db.get_value("Project", project, "custom_is_billable"))
+			if billable is None or billable == ""
+			else cint(billable),
 		}
 	)
 	doc.insert()

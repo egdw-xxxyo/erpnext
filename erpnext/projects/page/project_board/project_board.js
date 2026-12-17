@@ -1524,6 +1524,13 @@ class ProjectBoard {
 				{ fieldtype: "Section Break" },
 				this.assignee_field(),
 				{ fieldname: "description", label: __("Description"), fieldtype: "Small Text" },
+				{
+					fieldname: "custom_is_billable",
+					label: __("Billable"),
+					fieldtype: "Check",
+					default: cint(this.data?.project?.custom_is_billable),
+					description: __("Salary of the time people log on the task counts as its cost"),
+				},
 			],
 			primary_action_label: __("Create"),
 			primary_action: async (values) => {
@@ -1553,6 +1560,7 @@ class ProjectBoard {
 						assignees: values.assignees || [],
 						description: values.description,
 						after_task: after,
+						billable: values.custom_is_billable ? 1 : 0,
 					});
 					d.hide();
 					if (parent_task) {
@@ -1694,70 +1702,136 @@ class ProjectBoard {
 		this.ledger_table($wrap, rows, names.length > 1);
 	}
 
+	// Spending in blocks, as an estimate is laid out: materials, pay of people (a list per
+	// person), incoming invoices and payments, and extra costs that are not booked anywhere.
 	ledger_table($wrap, rows, with_task, on_remove) {
 		const cur = this.data.currency;
-		const total = rows.reduce((s, r) => s + flt(r.amount), 0);
-		const columns = [
-			{
-				key: "date",
-				label: __("Date"),
-				pin: true,
-				html: (r) => pb_esc(r.date ? frappe.datetime.str_to_user(r.date) : ""),
-				footer: __("Total"),
-			},
-			{ key: "doctype", label: __("Type"), html: (r) => pb_esc(__(r.doctype)) },
-			{
-				key: "name",
-				label: __("Document"),
-				html: (r) => {
-					if (r.doctype === "Task Expense") {
-						const item = r.item_code
-							? `<a href="${pb_esc(frappe.utils.get_form_link("Item", r.item_code))}">${pb_esc(
-									r.item_code
-							  )}</a>`
-							: `<span class="text-muted">—</span>`;
-						const remove = on_remove
-							? ` <button class="btn btn-xs btn-link pb-exp-remove" data-row="${pb_esc(r.name)}"
-								data-task="${pb_esc(r.task)}" title="${__("Remove")}"><i class="fa fa-trash-o"></i></button>`
-							: "";
-						return item + remove;
-					}
-					return r.name
-						? `<a href="${pb_esc(frappe.utils.get_form_link(r.doctype, r.name))}">${pb_esc(
-								r.name
-						  )}</a>`
-						: `<span class="text-muted">${__("No access")}</span>`;
-				},
-			},
-			{ key: "title", label: __("Details"), html: (r) => pb_esc(r.title) },
-			{ key: "status", label: __("Status"), html: (r) => pb_esc(r.status ? __(r.status) : "") },
-		];
-		if (with_task) {
-			columns.push({
-				key: "task",
-				label: __("Task"),
-				html: (r) => pb_esc((this.nodes[r.task] && this.nodes[r.task].subject) || r.task),
-			});
+		const sum = (list) => list.reduce((s, r) => s + flt(r.amount), 0);
+		if (!rows.length) {
+			$wrap.html(`<div class="text-muted">${__("Nothing spent yet")}</div>`);
+			return;
 		}
-		columns.push({
+		const kind_of = (r) => {
+			if (r.doctype === "Stock Entry" || (r.doctype === "Task Expense" && r.status === "Consumable"))
+				return "materials";
+			if (r.doctype === "Task Work Log" || r.doctype === "Timesheet") return "people";
+			if (r.doctype === "Task Expense") return "extra";
+			return "invoices";
+		};
+		const groups = [
+			["materials", __("Consumable materials")],
+			["people", __("Employee pay")],
+			["invoices", __("Purchase invoices and payments")],
+			["extra", __("Additional expenses (not booked)")],
+		];
+		const date_col = (footer) => ({
+			key: "date",
+			label: __("Date"),
+			pin: true,
+			html: (r) => pb_esc(r.date ? frappe.datetime.str_to_user(r.date) : ""),
+			footer,
+		});
+		const doc_col = {
+			key: "name",
+			label: __("Document"),
+			html: (r) => {
+				if (r.doctype === "Task Work Log")
+					return `<span class="text-muted">${__("Work time")}</span>`;
+				if (r.doctype === "Task Expense") {
+					const item = r.item_code
+						? `<a href="${pb_esc(frappe.utils.get_form_link("Item", r.item_code))}">${pb_esc(
+								r.item_code
+						  )}</a>`
+						: `<span class="text-muted">—</span>`;
+					const remove = on_remove
+						? ` <button class="btn btn-xs btn-link pb-exp-remove" data-row="${pb_esc(r.name)}"
+							data-task="${pb_esc(r.task)}" title="${__("Remove")}"><i class="fa fa-trash-o"></i></button>`
+						: "";
+					return item + remove;
+				}
+				return r.name
+					? `<a href="${pb_esc(frappe.utils.get_form_link(r.doctype, r.name))}">${pb_esc(
+							r.name
+					  )}</a>`
+					: `<span class="text-muted">${__("No access")}</span>`;
+			},
+		};
+		const task_col = {
+			key: "task",
+			label: __("Task"),
+			html: (r) => pb_esc((this.nodes[r.task] && this.nodes[r.task].subject) || r.task),
+		};
+		const money_col = (list) => ({
 			key: "amount",
 			label: __("Amount"),
 			align: "right",
 			value: (r) => flt(r.amount),
 			html: (r) => format_currency(r.amount, cur),
-			footer: format_currency(total, cur),
+			footer: format_currency(sum(list), cur),
 		});
-		if (!rows.length) {
-			$wrap.html(`<div class="text-muted">${__("Nothing spent yet")}</div>`);
-			return;
-		}
-		new erpnext.DataTable({
-			parent: $wrap,
-			storage_key: "project-board-ledger",
-			max_height: "60vh",
-			rows,
-			columns,
+		const table = (list, key, columns) => {
+			const $t = $(`<div class="pb-dt"></div>`).appendTo($wrap);
+			new erpnext.DataTable({
+				parent: $t,
+				storage_key: `project-board-ledger-${key}`,
+				max_height: "40vh",
+				rows: list,
+				columns,
+			});
+		};
+		const head = (text, list, cls) =>
+			$(`<div class="pb-led-head ${cls || ""}"><span>${pb_esc(text)}</span>
+				<b>${format_currency(sum(list), cur)}</b></div>`).appendTo($wrap);
+
+		$wrap.empty();
+		groups.forEach(([key, label]) => {
+			const list = rows.filter((r) => kind_of(r) === key);
+			if (!list.length) return;
+			head(label, list);
+			if (key === "people") {
+				const people = {};
+				list.forEach((r) => {
+					const who = r.user || r.title || "—";
+					(people[who] ||= { user: r.user, name: r.title, rows: [] }).rows.push(r);
+				});
+				Object.values(people)
+					.sort((a, b) => sum(b.rows) - sum(a.rows))
+					.forEach((p) => {
+						const hours = p.rows.reduce((s, r) => s + flt(r.hours), 0);
+						$(`<div class="pb-led-person">
+							${p.user ? erpnext.entity.user(p.user, { size: 20 }) : `<b>${pb_esc(p.name || "—")}</b>`}
+							<span class="text-muted">${hours ? pb_esc(erpnext.task_work.duration(hours)) : ""}</span>
+							<b>${format_currency(sum(p.rows), cur)}</b></div>`).appendTo($wrap);
+						table(p.rows, `${key}-person`, [
+							date_col(__("Total")),
+							{ key: "doctype", label: __("Type"), html: (r) => pb_esc(__(r.doctype)) },
+							{
+								key: "hours",
+								label: __("Time"),
+								align: "right",
+								value: (r) => flt(r.hours),
+								html: (r) => (r.hours ? pb_esc(erpnext.task_work.duration(r.hours)) : ""),
+								footer: hours ? pb_esc(erpnext.task_work.duration(hours)) : "",
+							},
+							doc_col,
+							...(with_task ? [task_col] : []),
+							money_col(p.rows),
+						]);
+					});
+				return;
+			}
+			table(list, key, [
+				date_col(__("Total")),
+				{ key: "doctype", label: __("Type"), html: (r) => pb_esc(__(r.doctype)) },
+				doc_col,
+				{ key: "title", label: __("Details"), html: (r) => pb_esc(r.title) },
+				{ key: "status", label: __("Status"), html: (r) => pb_esc(r.status ? __(r.status) : "") },
+				...(with_task ? [task_col] : []),
+				money_col(list),
+			]);
 		});
+		$(`<div class="pb-led-head pb-led-total"><span>${__("Total")}</span>
+			<b>${format_currency(sum(rows), cur)}</b></div>`).appendTo($wrap);
 		if (on_remove) {
 			$wrap.off("click.pbexp").on("click.pbexp", ".pb-exp-remove", (e) => {
 				const $b = $(e.currentTarget);
@@ -2103,6 +2177,12 @@ class ProjectBoard {
 					description: __("Can start only when that task is completed"),
 					get_query: () => ({ filters: { project: this.project, name: ["!=", t.name] } }),
 				},
+				{
+					fieldname: "custom_is_billable",
+					label: __("Billable"),
+					fieldtype: "Check",
+					description: __("Salary of the time people log on the task counts as its cost"),
+				},
 				{ fieldtype: "Section Break" },
 				this.assignee_field(),
 				{ fieldname: "description", label: __("Description"), fieldtype: "Text Editor" },
@@ -2118,6 +2198,7 @@ class ProjectBoard {
 			exp_start_date: detail.exp_start_date,
 			exp_end_date: detail.exp_end_date,
 			custom_after_task: detail.custom_after_task,
+			custom_is_billable: detail.custom_is_billable,
 			assignees: detail.assignees,
 			description: detail.description,
 		});
@@ -2141,6 +2222,7 @@ class ProjectBoard {
 							exp_start_date: values.exp_start_date || null,
 							exp_end_date: values.exp_end_date || null,
 							custom_after_task: values.custom_after_task || null,
+							custom_is_billable: values.custom_is_billable ? 1 : 0,
 							description: values.description,
 						},
 						assignees: values.assignees || [],

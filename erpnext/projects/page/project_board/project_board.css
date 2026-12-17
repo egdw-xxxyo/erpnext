@@ -999,3 +999,36 @@ body.pb-dragging * {
 .pb-dr-work:empty {
 	display: none;
 }
+
+.pb-led-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	margin: 18px 0 6px;
+	padding-bottom: 4px;
+	border-bottom: 2px solid var(--border-color);
+	font-size: var(--text-md);
+	font-weight: 600;
+}
+
+.pb-led-head:first-child {
+	margin-top: 0;
+}
+
+.pb-led-total {
+	border-bottom: 0;
+	border-top: 2px solid var(--border-color);
+	padding-top: 8px;
+}
+
+.pb-led-person {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 10px 0 4px;
+	font-size: var(--text-sm);
+}
+
+.pb-led-person b:last-child {
+	margin-left: auto;
+}

@@ -2,12 +2,14 @@
 
 Sources: submitted Purchase Invoices, Payment Requests that do not pay one of those invoices
 (advances, direct payments — an invoice and its request are never counted twice), Timesheet
-costing, Expense Claims and material issued from stock with the task set.
+costing, Expense Claims, material issued from stock with the task set and the salary of the time
+people logged on billable tasks (see `salary_cost`).
 """
 
 import frappe
 from frappe.utils import flt
 
+from erpnext.projects.board import salary_cost
 from erpnext.projects.task_payments import _request_company_amount
 
 
@@ -142,6 +144,8 @@ def ledger(tasks):
 			row["item_code"] = ex.item_code
 			rows.append(row)
 
+	rows.extend(salary_cost.rows(tasks))
+
 	rows.sort(key=lambda r: (str(r["date"] or ""), r["name"] or ""), reverse=True)
 	return rows
 
@@ -164,7 +168,7 @@ def mask(rows):
 	readable = {}
 	for row in rows:
 		doctype = row["doctype"]
-		if doctype == "Task Expense":
+		if doctype in ("Task Expense", "Task Work Log"):
 			continue
 		if doctype not in readable:
 			readable[doctype] = bool(frappe.has_permission(doctype, "read"))

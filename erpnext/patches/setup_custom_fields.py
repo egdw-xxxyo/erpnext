@@ -6137,6 +6137,23 @@ def create_project_board_fields():
 			"description": "Consumables and other costs written off to the task. The price is fixed when the row is added.",
 		},
 		{
+			"dt": "Project",
+			"fieldname": "custom_is_billable",
+			"fieldtype": "Check",
+			"label": "Billable",
+			"insert_after": "is_active",
+			"description": "Salary of the time people log on the tasks is counted as the project's cost. New tasks of the project start with the same mark.",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_is_billable",
+			"fieldtype": "Check",
+			"label": "Billable",
+			"insert_after": "priority",
+			"in_standard_filter": 1,
+			"description": "Salary of the time people log on this task is counted as its cost.",
+		},
+		{
 			"dt": "Task",
 			"fieldname": "custom_work_section",
 			"fieldtype": "Section Break",

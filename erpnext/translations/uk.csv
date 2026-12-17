@@ -20091,3 +20091,12 @@ You are not working on this task,Ви не працюєте над цією за
 Task Work Log,Журнал роботи над задачею
 Ended By,Як завершено
 "Time a person worked on a task, written by the Start / Pause / Stop work buttons. Read only.","Час, який людина працювала над задачею; записується кнопками «Почати», «Призупинити» й «Завершити роботу». Лише для читання."
+Billable,Враховувати зарплату
+Consumable materials,Витратні матеріали
+Employee pay,Оплата працівників
+Purchase invoices and payments,Вхідні рахунки-фактури та платежі
+Additional expenses (not booked),Додаткові витрати (не облікові)
+Work time,Робочий час
+Salary of the time people log on the task counts as its cost,Зарплата за час, який люди записують на задачу, входить у її вартість
+Salary of the time people log on this task is counted as its cost.,Зарплата за час, який люди записують на цю задачу, входить у її вартість.
+"Salary of the time people log on the tasks is counted as the project's cost. New tasks of the project start with the same mark.","Зарплата за час, який люди записують на задачі, входить у вартість проєкту. Нові задачі проєкту отримують таку саму позначку."
