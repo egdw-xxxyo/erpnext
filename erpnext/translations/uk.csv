@@ -20074,3 +20074,17 @@ Save the spreadsheet with calculated formula values before uploading it.,Пер�
 "new dates","нові дати"
 "start {0} d, end {1} d","початок {0} дн., кінець {1} дн."
 Shift,Зсув,Date shift
+Procurement Approvals,Погодження
+Consolidated Orders,Зведені замовлення
+Requests for Payment,Запити про оплату
+Recurring Purchases,Регулярні закупівлі
+New to review,Нове
+Reject,Відхилити
+Approve,Погодити
+Return for Rework,На доопрацювання
+Nothing to approve,Немає документів для погодження
+Decision recorded,Рішення збережено
+Could not load approvals.,Не вдалося завантажити погодження.
+Could not load approval items.,Не вдалося завантажити позиції документа.
+This approval is no longer pending. Refresh the list.,Документ більше не очікує погодження. Оновіть список.
+This action is not available for the current approval.,Ця дія недоступна на поточному етапі погодження.
