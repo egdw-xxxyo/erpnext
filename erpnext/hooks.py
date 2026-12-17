@@ -1035,6 +1035,7 @@ doc_events = {
 	"Task": {
 		# Definition of Done drives completion; pauses close when the task is finished
 		"validate": [
+			"erpnext.projects.board.holds.validate_task",
 			"erpnext.projects.board.dod.validate_task",
 			"erpnext.projects.board.expenses.validate_task",
 		],
@@ -1043,6 +1044,7 @@ doc_events = {
 			"erpnext.projects.board.dod.on_task_update",
 			"erpnext.projects.board.work.stop_unless_in_progress",
 			"erpnext.projects.board.expected.on_task_update",
+			"erpnext.projects.board.holds.on_task_update",
 			"erpnext.projects.page.project_board.project_board.publish_update",
 		],
 		"on_trash": "erpnext.projects.board.dod.on_task_trash",

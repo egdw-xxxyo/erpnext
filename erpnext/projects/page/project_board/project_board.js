@@ -510,6 +510,11 @@ class ProjectBoard {
 		return PB_CLOSED.includes(t.status);
 	}
 
+	// Paused by hand, held by status (Awaiting Info / Blocked) or with every assignee away.
+	is_held(t) {
+		return !!t.custom_is_paused || (t.unavailable || []).length > 0;
+	}
+
 	is_overdue(t) {
 		return !this.is_done(t) && t.exp_end_date && pb_utc(t.exp_end_date) < this.today;
 	}
@@ -533,7 +538,7 @@ class ProjectBoard {
 		if (f.q && !`${t.subject} ${t.name}`.toLowerCase().includes(f.q)) return false;
 		if (f.status === "open" && this.is_done(t)) return false;
 		if (f.status === "overdue" && !this.is_overdue(t)) return false;
-		if (f.status === "paused" && !t.custom_is_paused) return false;
+		if (f.status === "paused" && !this.is_held(t)) return false;
 		if (f.status === "completed" && t.status !== "Completed") return false;
 		if (f.assignee && !(t.assignees || []).includes(f.assignee)) return false;
 		if (f.hide_done && this.is_done(t)) return false;
@@ -710,7 +715,7 @@ class ProjectBoard {
 			"pb-row",
 			this.is_past_done(t) ? "pb-past-done" : "",
 			this.is_overdue(t) ? "pb-overdue" : "",
-			t.custom_is_paused ? "pb-is-paused" : "",
+			this.is_held(t) ? "pb-is-paused" : "",
 			t.name === this.current ? "pb-open" : "",
 		].join(" ");
 		const caret = kids.length
@@ -760,7 +765,7 @@ class ProjectBoard {
 				)}"></i>`
 			);
 		}
-		if (t.custom_is_paused)
+		if (this.is_held(t))
 			badges.push(`<i class="fa fa-pause-circle pb-ic-paused pb-why" data-act="why"
 				title="${__("Paused")}"></i>`);
 		if (t.overrun && !this.is_overdue(t)) {
@@ -905,6 +910,14 @@ class ProjectBoard {
 				),
 			});
 		}
+		if ((t.unavailable || []).length) {
+			out.push({
+				icon: "fa-user-times pb-ic-paused",
+				title: __("Nobody is available"),
+				text: this.away_lines(t).join("<br>"),
+				html: true,
+			});
+		}
 		if (t.custom_is_paused) {
 			const open = (this.pauses_by[t.name] || []).filter((p) => !p.resumed_on);
 			const lines = open.map((p) =>
@@ -924,6 +937,21 @@ class ProjectBoard {
 			});
 		}
 		return out;
+	}
+
+	// "Person: reason (until date)" for a task whose assignees are all on leave or sick.
+	away_lines(t) {
+		return (t.unavailable || []).map((u) =>
+			pb_esc(
+				u.until
+					? __("{0}: {1}, until {2}", [
+							u.employee_name || this.user_name(u.user),
+							__(u.reason),
+							frappe.datetime.str_to_user(u.until),
+					  ])
+					: __("{0}: {1}", [u.employee_name || this.user_name(u.user), __(u.reason)])
+			)
+		);
 	}
 
 	show_warnings(name) {
@@ -2101,6 +2129,20 @@ class ProjectBoard {
 		}
 
 		const open = rows.filter((p) => !p.resumed_on).sort((a, b) => (a.paused_on < b.paused_on ? -1 : 1));
+		// Tasks whose every assignee is on leave or sick are held up too, without a pause row.
+		scope
+			.map((n) => this.nodes[n])
+			.filter((t) => (t.unavailable || []).length && !this.is_done(t))
+			.forEach((t) =>
+				open.push({
+					parent: t.name,
+					paused_on: null,
+					hours: 0,
+					reason_type: __("Nobody is available"),
+					comment: this.away_lines(t).join("; "),
+					paused_by: null,
+				})
+			);
 		const $o = d.fields_dict.open.$wrapper.html(heading(__("Paused right now")));
 		if (open.length) {
 			new erpnext.DataTable({
@@ -2120,14 +2162,16 @@ class ProjectBoard {
 						key: "paused_on",
 						label: __("Since"),
 						html: (r) =>
-							`${pb_esc(frappe.datetime.str_to_user(r.paused_on))} · ${pb_days(r.hours)}`,
+							r.paused_on
+								? `${pb_esc(frappe.datetime.str_to_user(r.paused_on))} · ${pb_days(r.hours)}`
+								: pb_esc(__("Today")),
 					},
 					{ key: "reason_type", label: __("Reason"), html: (r) => pb_esc(r.reason_type) },
 					{ key: "comment", label: __("Comment"), html: (r) => pb_esc(r.comment) },
 					{
 						key: "paused_by",
 						label: __("Paused By"),
-						html: (r) => erpnext.entity.user(r.paused_by, { size: 18 }),
+						html: (r) => (r.paused_by ? erpnext.entity.user(r.paused_by, { size: 18 }) : ""),
 					},
 				],
 			});
@@ -2304,6 +2348,29 @@ class ProjectBoard {
 				{ fieldname: "subject", label: __("Subject"), fieldtype: "Data", reqd: 1 },
 				{ fieldname: "status", label: __("Status"), fieldtype: "Select", options: PB_STATUSES },
 				{
+					fieldname: "custom_hold_reason",
+					label: __("Reason"),
+					fieldtype: "Link",
+					options: "Task Pause Reason",
+					depends_on: `eval:["Awaiting Info","Blocked"].includes(doc.status) && doc.status != ${JSON.stringify(
+						detail.status
+					)}`,
+				},
+				{
+					fieldname: "custom_hold_comment",
+					label: __("Why is the task held up?"),
+					fieldtype: "Small Text",
+					depends_on: `eval:["Awaiting Info","Blocked"].includes(doc.status) && doc.status != ${JSON.stringify(
+						detail.status
+					)}`,
+					mandatory_depends_on: `eval:["Awaiting Info","Blocked"].includes(doc.status) && doc.status != ${JSON.stringify(
+						detail.status
+					)}`,
+					description: __(
+						"Posted to the task chat. The task shows as paused until the status changes."
+					),
+				},
+				{
 					fieldname: "priority",
 					label: __("Priority"),
 					fieldtype: "Select",
@@ -2365,6 +2432,8 @@ class ProjectBoard {
 						values: {
 							subject: values.subject,
 							status: values.status,
+							custom_hold_reason: values.custom_hold_reason || null,
+							custom_hold_comment: values.custom_hold_comment || null,
 							priority: values.priority,
 							...(detail.dod.length
 								? {}
@@ -2768,6 +2837,12 @@ class ProjectBoard {
 				<span>${__("Pause")}: <b>${pb_days(t.pause_hours)}</b></span>
 				<span>${paused ? `<b class="pb-ic-paused"><i class="fa fa-pause-circle"></i> ${__("Paused")}</b>` : ""}</span>
 			</div>
+			${
+				(t.unavailable || []).length
+					? `<div class="pb-alert"><i class="fa fa-user-times"></i>
+						<b>${__("Nobody is available")}</b><br>${this.away_lines(t).join("<br>")}</div>`
+					: ""
+			}
 			<div class="pb-dr-actions"></div>
 			<div class="pb-pause-table"></div>`);
 		if (detail.can_write && !this.is_done(t)) {

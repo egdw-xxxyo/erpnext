@@ -7,7 +7,7 @@ from frappe import _
 from frappe.desk.form import assign_to
 from frappe.utils import add_days, cint, getdate
 
-from erpnext.projects.board import expenses, pauses, spend, timing, work
+from erpnext.projects.board import availability, expenses, pauses, spend, timing, work
 
 TASK_FIELDS = [
 	"name",
@@ -43,6 +43,8 @@ EDITABLE = (
 	"description",
 	"custom_after_task",
 	"custom_is_billable",
+	"custom_hold_reason",
+	"custom_hold_comment",
 )
 
 
@@ -111,7 +113,9 @@ def get_board(project: str):
 		else set()
 	)
 
+	away = availability.unavailable(tasks)
 	for task in tasks:
+		task.unavailable = away.get(task.name, [])
 		task.update(times.get(task.name) or {"work_hours": 0, "pause_hours": 0})
 		task.spent = spent.get(task.name, 0)
 		task.chat = unread.get(task.name) or {"total": 0, "unread": 0}
@@ -504,6 +508,7 @@ def _pause_rows(names):
 			"paused_by",
 			"resumed_by",
 			"source_task",
+			"kind",
 		],
 		order_by="paused_on asc",
 	)

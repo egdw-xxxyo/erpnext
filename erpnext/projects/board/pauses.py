@@ -47,6 +47,13 @@ def resume(task):
 	own = _open_rows(task)
 	if not own:
 		frappe.throw(_("Task is not paused"))
+	if any(row.kind == "Status" for row in own):
+		# Awaiting Info / Blocked: the hold ends with the status, and the save closes its row.
+		doc.status = "In Progress"
+		doc.save()
+		own = _open_rows(task)
+		if not own:
+			return {"resumed": 1}
 	cascaded = frappe.get_all(
 		"Task Pause",
 		filters={"parenttype": "Task", "source_task": task, "resumed_on": ["is", "not set"]},
@@ -75,7 +82,7 @@ def _open_rows(task):
 	return frappe.get_all(
 		"Task Pause",
 		filters={"parenttype": "Task", "parent": task, "resumed_on": ["is", "not set"]},
-		fields=["name", "parent"],
+		fields=["name", "parent", "kind"],
 	)
 
 

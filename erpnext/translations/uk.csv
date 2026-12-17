@@ -20119,3 +20119,15 @@ Only a task in New status can have planned expenses,Заплановані ви�
 "An estimate for planning: shown as expected, not counted as spent","Оцінка для планування: показується як очікувана, у витрачене не входить"
 An estimate made while the task was New. It is not money spent.,Оцінка, зроблена, поки задача була новою. Це не витрачені гроші.
 "Worked out once while the task is New, from the people assigned and the task dates. Never recalculated.","Рахується один раз, поки задача нова, з призначених людей і дат задачі. Більше не перераховується."
+Nobody is available,Ніхто з виконавців не доступний
+"{0}: {1}, until {2}","{0}: {1}, до {2}"
+"{0}: {1}","{0}: {1}"
+Why is the task held up?,Чому задачу зупинено?
+"Posted to the task chat. The task shows as paused until the status changes.","Публікується в чаті задачі. Доки статус не зміниться, задача показується призупиненою."
+"Say why the status is {0}: fill in the reason before saving","Поясніть, чому статус «{0}»: заповніть причину перед збереженням"
+Reason required,Потрібна причина
+Status changed to {0}. {1}{2},Статус змінено на «{0}». {1}{2}
+Status changed to {0}: the task is no longer on hold,Статус змінено на «{0}»: задачу більше не призупинено
+Hold Comment,Коментар до зупинки
+"Why the task is Awaiting Info or Blocked. Asked when the status is changed.","Чому задача очікує інформацію або заблокована. Питається під час зміни статусу."
+"Status: opened by moving the task to Awaiting Info or Blocked. Empty: paused by hand.","Статус: відкрито переведенням задачі в «Очікує інформацію» чи «Заблокована». Порожньо: призупинено вручну."

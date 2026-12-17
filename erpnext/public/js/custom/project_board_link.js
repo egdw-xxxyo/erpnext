@@ -16,7 +16,15 @@ frappe.ui.form.on("Task", {
 		const r = await frappe.db.get_value("Project", frm.doc.project, "custom_is_billable");
 		frm.set_value("custom_is_billable", cint(r.message && r.message.custom_is_billable));
 	},
+	// Awaiting Info and Blocked hold the whole task: ask why, the task then shows as paused.
+	status(frm) {
+		const hold = ["Awaiting Info", "Blocked"].includes(frm.doc.status);
+		frm.toggle_display(["custom_hold_reason", "custom_hold_comment"], hold);
+		frm.toggle_reqd("custom_hold_comment", hold);
+	},
 	refresh(frm) {
+		frm.toggle_display(["custom_hold_reason", "custom_hold_comment"], false);
+		frm.toggle_reqd("custom_hold_comment", false);
 		if (frm.is_new()) return;
 		if (frm.doc.project) {
 			frm.add_custom_button(__("Project Board"), () =>
