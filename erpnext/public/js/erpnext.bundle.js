@@ -39,6 +39,7 @@ import "./utils/attendance_details";
 import "./utils/leave_pay";
 import "./utils/package_list_table";
 import "./utils/data_table";
+import "./utils/task_work";
 import "./telephony";
 import "./templates/call_link.html";
 import "./bulk_transaction_processing";
@@ -83,5 +84,6 @@ import "./access_control/role_change.js";
 import "./access_control/sensitive_data.js";
 import "./access_control/permission_log.js";
 import "./ai_helper/ai_error_helper.js";
+import "./utils/message_log.js";
 
 // import { sum } from 'frappe/public/utils/util.js'

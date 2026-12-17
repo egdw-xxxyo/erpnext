@@ -7,7 +7,7 @@ from frappe import _
 from frappe.desk.form import assign_to
 from frappe.utils import add_days, cint, getdate
 
-from erpnext.projects.board import expenses, pauses, spend, timing
+from erpnext.projects.board import availability, expenses, pauses, spend, timing, work
 
 TASK_FIELDS = [
 	"name",
@@ -28,6 +28,7 @@ TASK_FIELDS = [
 	"custom_dod_total",
 	"custom_dod_done",
 	"custom_is_paused",
+	"custom_is_billable",
 	"custom_deadline",
 	"custom_after_task",
 	"_assign",
@@ -41,6 +42,9 @@ EDITABLE = (
 	"progress",
 	"description",
 	"custom_after_task",
+	"custom_is_billable",
+	"custom_hold_reason",
+	"custom_hold_comment",
 )
 
 
@@ -58,6 +62,7 @@ def get_board(project: str):
 			"expected_start_date",
 			"expected_end_date",
 			"percent_complete",
+			"custom_is_billable",
 		],
 		as_dict=True,
 	)
@@ -91,6 +96,7 @@ def get_board(project: str):
 	project_time = times.pop("__project__", None)
 	spent = spend.totals(names)
 	unread = _unread(names)
+	working = work.working_now(names)
 	parent_of = {t.name: t.parent_task for t in tasks}
 	# Subtasks the parent's Definition of Done waits for: they decide when the parent is complete.
 	required = (
@@ -107,11 +113,14 @@ def get_board(project: str):
 		else set()
 	)
 
+	away = availability.unavailable(tasks)
 	for task in tasks:
+		task.unavailable = away.get(task.name, [])
 		task.update(times.get(task.name) or {"work_hours": 0, "pause_hours": 0})
 		task.spent = spent.get(task.name, 0)
 		task.chat = unread.get(task.name) or {"total": 0, "unread": 0}
 		task.in_parent_dod = 1 if task.name in required else 0
+		task.working = working.get(task.name, [])
 
 	dates = [getdate(d) for t in tasks for d in (t.exp_start_date, t.exp_end_date, t.act_start_date) if d]
 	first = min([*dates, getdate()])
@@ -121,6 +130,7 @@ def get_board(project: str):
 	)
 	for task in tasks:
 		team.update(task.assignees)
+		team.update(task.working)
 
 	return {
 		"project": proj,
@@ -146,6 +156,45 @@ def get_board(project: str):
 
 
 @frappe.whitelist()
+def get_projects():
+	"""Every project the user can read, with its task and chat counts for the project list."""
+	projects = frappe.get_list(
+		"Project",
+		fields=[
+			"name",
+			"project_name",
+			"status",
+			"percent_complete",
+			"expected_start_date",
+			"expected_end_date",
+		],
+		order_by="modified desc",
+		limit_page_length=0,
+	)
+	if not projects:
+		return []
+	tasks = frappe.get_list(
+		"Task",
+		filters={"project": ["in", [p.name for p in projects]], "is_template": 0},
+		fields=["name", "project", "status"],
+		limit_page_length=0,
+	)
+	chats = _unread([t.name for t in tasks])
+	stats = {}
+	for t in tasks:
+		s = stats.setdefault(t.project, {"tasks": 0, "open_tasks": 0, "chat_total": 0, "chat_unread": 0})
+		s["tasks"] += 1
+		s["open_tasks"] += 0 if t.status in ("Completed", "Cancelled") else 1
+		c = chats.get(t.name) or {}
+		s["chat_total"] += c.get("total", 0)
+		s["chat_unread"] += c.get("unread", 0)
+	empty = {"tasks": 0, "open_tasks": 0, "chat_total": 0, "chat_unread": 0}
+	for p in projects:
+		p.update(stats.get(p.name, empty))
+	return projects
+
+
+@frappe.whitelist()
 def get_task(task: str):
 	doc = frappe.get_doc("Task", task)
 	doc.check_permission("read")
@@ -160,6 +209,7 @@ def get_task(task: str):
 		"exp_end_date": getdate(doc.exp_end_date) if doc.exp_end_date else None,
 		"custom_deadline": doc.get("custom_deadline"),
 		"custom_after_task": doc.get("custom_after_task"),
+		"custom_is_billable": cint(doc.get("custom_is_billable")),
 		"is_group": doc.is_group,
 		"parent_task": doc.parent_task,
 		"project": doc.project,
@@ -178,6 +228,7 @@ def get_task(task: str):
 			for row in doc.get("custom_dod") or []
 		],
 		"can_write": doc.has_permission("write"),
+		"work": work.summary(doc.name),
 	}
 
 
@@ -188,7 +239,7 @@ def get_ledger(tasks: str | list):
 	allowed = frappe.get_list(
 		"Task", filters={"name": ["in", tasks or []]}, pluck="name", limit_page_length=0
 	)
-	return spend.mask(spend.ledger(allowed))
+	return spend.mask(spend.ledger(allowed, expected=True))
 
 
 @frappe.whitelist()
@@ -202,6 +253,7 @@ def create_task(
 	description: str | None = None,
 	after_previous: int = 0,
 	after_task: str | None = None,
+	billable: int | None = None,
 ):
 	frappe.has_permission("Project", "read", project, throw=True)
 	if after_task:
@@ -231,6 +283,9 @@ def create_task(
 			"exp_end_date": exp_end_date or exp_start_date or None,
 			"description": description,
 			"custom_after_task": previous,
+			"custom_is_billable": cint(frappe.db.get_value("Project", project, "custom_is_billable"))
+			if billable is None or billable == ""
+			else cint(billable),
 		}
 	)
 	doc.insert()
@@ -367,8 +422,9 @@ def add_expense(
 	rate: float | None = None,
 	item_code: str | None = None,
 	description: str | None = None,
+	planned: int = 0,
 ):
-	expenses.add(task, kind, qty, rate, item_code, description)
+	expenses.add(task, kind, qty, rate, item_code, description, cint(planned))
 	return {"ok": 1}
 
 
@@ -452,6 +508,7 @@ def _pause_rows(names):
 			"paused_by",
 			"resumed_by",
 			"source_task",
+			"kind",
 		],
 		order_by="paused_on asc",
 	)

@@ -62,6 +62,7 @@ def execute():
 	create_ai_helper_user_fields()
 	create_salary_split_fields()
 	create_salary_tax_components()
+	sort_quality_inspections_newest_first()
 	create_disability_fields()
 	create_average_pay_fields()
 	create_identity_fields()
@@ -6037,6 +6038,20 @@ def create_production_tabs():
 	)
 
 
+def sort_quality_inspections_newest_first():
+	"""The list opened with the oldest inspection on top; a Property Setter keeps the stock JSON intact."""
+	frappe.make_property_setter(
+		{
+			"doctype": "Quality Inspection",
+			"doctype_or_field": "DocType",
+			"property": "sort_order",
+			"value": "DESC",
+			"property_type": "Data",
+		},
+		validate_fields_for_doctype=False,
+	)
+
+
 def create_project_board_fields():
 	"""Definition of Done and pause log on Task, task link on Stock Entry (Project Board)."""
 	fields = [
@@ -6121,11 +6136,31 @@ def create_project_board_fields():
 		},
 		{
 			"dt": "Task",
+			"fieldname": "custom_hold_reason",
+			"fieldtype": "Link",
+			"options": "Task Pause Reason",
+			"label": "Hold Reason",
+			"hidden": 1,
+			"no_copy": 1,
+			"insert_after": "custom_pauses",
+			"description": "Why the task is Awaiting Info or Blocked. Asked when the status is changed.",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_hold_comment",
+			"fieldtype": "Small Text",
+			"label": "Hold Comment",
+			"hidden": 1,
+			"no_copy": 1,
+			"insert_after": "custom_hold_reason",
+		},
+		{
+			"dt": "Task",
 			"fieldname": "custom_expense_section",
 			"fieldtype": "Section Break",
 			"label": "Expenses",
 			"collapsible": 1,
-			"insert_after": "custom_pauses",
+			"insert_after": "custom_hold_comment",
 		},
 		{
 			"dt": "Task",
@@ -6135,6 +6170,74 @@ def create_project_board_fields():
 			"label": "Expenses",
 			"insert_after": "custom_expense_section",
 			"description": "Consumables and other costs written off to the task. The price is fixed when the row is added.",
+		},
+		{
+			"dt": "Project",
+			"fieldname": "custom_is_billable",
+			"fieldtype": "Check",
+			"label": "Billable",
+			"insert_after": "is_active",
+			"description": "Salary of the time people log on the tasks is counted as the project's cost. New tasks of the project start with the same mark.",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_is_billable",
+			"fieldtype": "Check",
+			"label": "Billable",
+			"insert_after": "priority",
+			"in_standard_filter": 1,
+			"description": "Salary of the time people log on this task is counted as its cost.",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_expected_section",
+			"fieldtype": "Section Break",
+			"label": "Expected Salary",
+			"collapsible": 1,
+			"insert_after": "custom_expenses",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_expected_salary",
+			"fieldtype": "Currency",
+			"label": "Expected Salary",
+			"read_only": 1,
+			"no_copy": 1,
+			"insert_after": "custom_expected_section",
+			"description": "Worked out once while the task is New, from the people assigned and the task dates. Never recalculated.",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_expected_on",
+			"fieldtype": "Datetime",
+			"label": "Expected Salary Calculated On",
+			"read_only": 1,
+			"no_copy": 1,
+			"insert_after": "custom_expected_salary",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_expected_cost",
+			"fieldtype": "Table",
+			"options": "Task Expected Cost",
+			"label": "Expected Salary by Person",
+			"read_only": 1,
+			"no_copy": 1,
+			"insert_after": "custom_expected_on",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_work_section",
+			"fieldtype": "Section Break",
+			"label": "Work Time",
+			"insert_after": "custom_expected_cost",
+		},
+		{
+			"dt": "Task",
+			"fieldname": "custom_work_html",
+			"fieldtype": "HTML",
+			"label": "Work Time",
+			"insert_after": "custom_work_section",
 		},
 		{
 			"dt": "Stock Entry",

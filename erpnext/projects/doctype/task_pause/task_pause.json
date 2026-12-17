@@ -11,7 +11,8 @@
   "comment",
   "paused_by",
   "resumed_by",
-  "source_task"
+  "source_task",
+  "kind"
  ],
  "fields": [
   {
@@ -65,6 +66,14 @@
    "label": "Paused With Group",
    "options": "Task",
    "read_only": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "\nStatus",
+   "read_only": 1,
+   "description": "Status: opened by moving the task to Awaiting Info or Blocked. Empty: paused by hand."
   }
  ],
  "istable": 1,

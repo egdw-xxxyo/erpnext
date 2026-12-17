@@ -1,0 +1,171 @@
+from erpnext.manufacturing.packing import unpack_to_staging
+
+# Розпакування коробок: вироби їдуть на склад, який обрав оператор (поле «Склад» у застосунку або
+# скан назви складу). Без складу розпакування не завершується.
+
+
+def on_scan(e):
+	fs = scripts.дисплей.fs
+	compact = scripts.дисплей.compact
+
+	TYPE_LABEL = {
+		"workplace": "робоче місце",
+		"employee": "картка прац.",
+		"job_card": "карта завдань",
+		"serial_no": "серійний №",
+		"command": "команда",
+		"packing_template": "шаблон",
+		"item": "товар",
+		"unknown": "невідомий код",
+	}
+
+	ctx = e.state.context or {}
+	pkgs = list(ctx.get("packages", []))
+	warehouse = ctx.get("warehouse")
+
+	def _total_sn():
+		return sum(int(p.get("sn") or 0) for p in pkgs)
+
+	def _save():
+		e.state.set("unpacking", {"packages": pkgs, "warehouse": warehouse})
+
+	def _view(*msg):
+		idx = len(pkgs)
+		last = pkgs[-3:]
+		lines = [
+			f"Розпак. ({idx}) SN:{_total_sn()}",
+			f"→{compact(warehouse, width=18)}" if warehouse else "→ склад не обрано",
+		]
+		if idx > len(last):
+			lines.append(f"... ще {idx - len(last)}")
+		for i, p in enumerate(last):
+			num = idx - len(last) + i + 1
+			prefix = ">" if i == len(last) - 1 else " "
+			lines.append(f"{prefix}{num:02d} {compact(p.get('name', ''), width=12)} x{p.get('sn') or 0}")
+		tail = [x for x in msg if x]
+		if not tail:
+			tail = ["Пакет/CMD-PKG-FINISH"] if idx else ["Скануйте пакет"]
+		lines += tail
+		return fs("\n".join(lines))
+
+	if e.scan_type == "command" and e.doc.barcode_id == "CMD-RESET":
+		e.state.clear()
+		return fs(
+			"\n".join(
+				[
+					"Розпакування",
+					f"✓ Скинуто ({len(pkgs)})",
+					"пакети НЕ розпаковано",
+					"Скануйте:",
+					"• CMD-PKG-UNPACK",
+				]
+			)
+		)
+
+	# Same scan that entered this subflow is replayed here — greet, don't reject.
+	if e.scan_type == "command" and e.doc.barcode_id == "CMD-PKG-UNPACK":
+		return _view("✓ Розпакування коробок")
+
+	if e.scan_type == "workplace":
+		e.set_workplace(e.doc.name)
+		return _view(f"✓ Місце: {compact(e.doc.name, width=11)}")
+
+	if e.scan_type == "employee":
+		e.set_employee(e.doc.name)
+		return _view(f"✓ Вітаю, {compact(e.doc.employee_name, width=11)}")
+
+	if e.scan_type == "command" and e.doc.barcode_id == "CMD-PKG-FINISH":
+		if not pkgs:
+			return _view("✗ CMD-PKG-FINISH", "список порожній")
+		if not warehouse:
+			return _view("✗ Оберіть склад", "у застосунку")
+		try:
+			res = unpack_to_staging([p["name"] for p in pkgs], employee=e.employee, warehouse=warehouse)
+		except frappe.ValidationError as ex:
+			return _view("✗ Не розпаковано", compact(str(ex), width=38))
+		unpacked = res.get("unpacked") or []
+		back = res.get("returned") or {}
+		errors = list(res.get("errors") or []) + list(back.get("errors") or [])
+		lines = [
+			"✓ Розпаковано",
+			f"Пакетів: {len(unpacked)}/{len(pkgs)}",
+			f"Звільнено SN: {res.get('serial_count', 0)}",
+			f"→{compact(warehouse, width=18)}",
+		]
+		if res.get("without_serial"):
+			lines.append(f"! Без SN: {res['without_serial']} на місці")
+		if errors:
+			lines.append("✗ Помилки:")
+			lines.append(compact(errors[0], width=38))
+		lines.append("Далі:")
+		lines.append("• CMD-PKG-UNPACK")
+		e.state.clear()
+		out = fs("\n".join(lines))
+		if unpacked:
+			out = {
+				**out,
+				"target_doctype": "Package",
+				"target_document": unpacked[0]["package"],
+			}
+		return out
+
+	scanned = (
+		frappe.db.get_value("Warehouse", {"name": e.data, "is_group": 0, "disabled": 0}, "name")
+		if isinstance(e.data, str)
+		else None
+	)
+	if scanned:
+		warehouse = scanned
+		_save()
+		return _view("✓ Склад обрано")
+
+	pkg_name = None
+	via_sn = None
+	if frappe.db.exists("Package", e.data):
+		pkg_name = e.data
+	else:
+		pkg_name = frappe.db.get_value("Package", {"box_barcode": e.data}, "name")
+
+	if not pkg_name and e.scan_type == "serial_no":
+		row = frappe.db.sql(
+			"""
+            SELECT pi.parent FROM `tabPackage Item` pi
+            JOIN `tabPackage` p ON p.name = pi.parent
+            WHERE pi.serial_no = %s AND p.docstatus = 1
+            ORDER BY p.modified DESC LIMIT 1
+        """,
+			e.doc.name,
+		)
+		if row:
+			pkg_name = row[0][0]
+			via_sn = e.doc.name
+		else:
+			return _view("✗ SN не в пакеті", compact(e.doc.name, width=19))
+
+	if not pkg_name:
+		return _view(
+			f"✗ {compact(e.data, width=18)}",
+			f"тип: {TYPE_LABEL.get(e.scan_type, e.scan_type)}",
+			"не пакет",
+		)
+
+	info = frappe.db.get_value(
+		"Package", pkg_name, ["docstatus", "status", "sales_order", "shipment"], as_dict=True
+	)
+	if info.docstatus == 2:
+		return _view(f"✗ {compact(pkg_name, width=17)}", "вже розпаковано", "або скасовано")
+	if info.docstatus != 1:
+		return _view(f"✗ {compact(pkg_name, width=17)}", "чернетка, не подано")
+	if any(p.get("name") == pkg_name for p in pkgs):
+		return _view("✗ Дублікат", compact(pkg_name, width=19))
+
+	sn_count = frappe.db.count("Package Item", {"parent": pkg_name, "parenttype": "Package"})
+	pkgs.append({"name": pkg_name, "sn": sn_count})
+	_save()
+
+	head = []
+	if via_sn:
+		head.append(f"SN→{compact(pkg_name, width=12)}")
+	if info.shipment:
+		head.append(f"! у Shipment {compact(info.shipment, width=7)}")
+	return _view(*head)

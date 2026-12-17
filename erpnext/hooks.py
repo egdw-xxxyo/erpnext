@@ -1028,18 +1028,23 @@ doc_events = {
 			"erpnext.support.repair_units.sync_assignee",
 			# an assignee always belongs to the chat of the record they are assigned to
 			"erpnext.crm.chat_members.on_todo_change",
+			"erpnext.projects.board.expected.on_todo_update",
 		],
 		"on_trash": "erpnext.buying.procurement_automation.sync_current_assignees",
 	},
 	"Task": {
 		# Definition of Done drives completion; pauses close when the task is finished
 		"validate": [
+			"erpnext.projects.board.holds.validate_task",
 			"erpnext.projects.board.dod.validate_task",
 			"erpnext.projects.board.expenses.validate_task",
 		],
 		"on_update": [
 			"erpnext.projects.task_payments.sync_task_hierarchy_summary",
 			"erpnext.projects.board.dod.on_task_update",
+			"erpnext.projects.board.work.stop_unless_in_progress",
+			"erpnext.projects.board.expected.on_task_update",
+			"erpnext.projects.board.holds.on_task_update",
 			"erpnext.projects.page.project_board.project_board.publish_update",
 		],
 		"on_trash": "erpnext.projects.board.dod.on_task_trash",

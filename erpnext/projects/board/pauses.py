@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, now_datetime
 
+from erpnext.projects.board import work
 from erpnext.projects.board.dod import CLOSED
 
 
@@ -29,6 +30,7 @@ def pause(task, reason_type=None, comment=None):
 	for name in targets:
 		_insert_row(name, now, reason_type, comment, user, None if name == task else task)
 		frappe.db.set_value("Task", name, "custom_is_paused", 1, update_modified=False)
+		work.stop_all(name, "Paused")
 
 	reason = f"{reason_type}: " if reason_type else ""
 	text = _("Task paused. {0}{1}").format(reason, comment)
@@ -45,6 +47,13 @@ def resume(task):
 	own = _open_rows(task)
 	if not own:
 		frappe.throw(_("Task is not paused"))
+	if any(row.kind == "Status" for row in own):
+		# Awaiting Info / Blocked: the hold ends with the status, and the save closes its row.
+		doc.status = "In Progress"
+		doc.save()
+		own = _open_rows(task)
+		if not own:
+			return {"resumed": 1}
 	cascaded = frappe.get_all(
 		"Task Pause",
 		filters={"parenttype": "Task", "source_task": task, "resumed_on": ["is", "not set"]},
@@ -73,7 +82,7 @@ def _open_rows(task):
 	return frappe.get_all(
 		"Task Pause",
 		filters={"parenttype": "Task", "parent": task, "resumed_on": ["is", "not set"]},
-		fields=["name", "parent"],
+		fields=["name", "parent", "kind"],
 	)
 
 

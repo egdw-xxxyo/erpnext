@@ -1,0 +1,25 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": ["user", "employee_name", "hours", "rate", "amount"],
+ "fields": [
+  {"fieldname": "user", "fieldtype": "Link", "label": "User", "options": "User", "read_only": 1, "in_list_view": 1, "columns": 3},
+  {"fieldname": "employee_name", "fieldtype": "Data", "label": "Employee Name", "read_only": 1, "in_list_view": 1, "columns": 3},
+  {"fieldname": "hours", "fieldtype": "Float", "label": "Hours", "precision": "2", "read_only": 1, "in_list_view": 1, "columns": 1},
+  {"fieldname": "rate", "fieldtype": "Currency", "label": "Hourly Rate", "read_only": 1, "in_list_view": 1, "columns": 1},
+  {"fieldname": "amount", "fieldtype": "Currency", "label": "Amount", "read_only": 1, "in_list_view": 1, "columns": 1}
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Projects",
+ "name": "Task Expected Cost",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "ASC",
+ "states": []
+}

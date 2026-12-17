@@ -9,7 +9,7 @@ completion is refused while a row is open.
 import frappe
 from frappe import _
 from frappe.desk.form.assign_to import close_all_assignments
-from frappe.utils import add_days, date_diff, getdate, now_datetime, today
+from frappe.utils import add_days, cint, date_diff, getdate, now_datetime, today
 
 CLOSED = ("Completed", "Cancelled")
 SUBJECT_LENGTH = 140
@@ -168,6 +168,7 @@ def _create_subtasks(doc):
 				"exp_start_date": start,
 				"exp_end_date": end,
 				"company": doc.get("company"),
+				"custom_is_billable": cint(frappe.db.get_value("Project", doc.project, "custom_is_billable")),
 			}
 		).insert()
 		frappe.db.set_value("Task DoD Item", row.name, "task", child.name, update_modified=False)

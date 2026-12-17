@@ -56,7 +56,7 @@ def item_rate(item_code, company=None):
 	return flt(price[0].price_list_rate) if price else 0
 
 
-def add(task, kind, qty, rate=None, item_code=None, description=None):
+def add(task, kind, qty, rate=None, item_code=None, description=None, planned=0):
 	if kind not in KINDS:
 		frappe.throw(_("Unknown kind {0}").format(kind))
 	qty = flt(qty)
@@ -64,7 +64,9 @@ def add(task, kind, qty, rate=None, item_code=None, description=None):
 		frappe.throw(_("Quantity must be greater than zero"))
 	doc = frappe.get_doc("Task", task)
 	doc.check_permission("write")
-	row = {"kind": kind, "qty": qty}
+	if planned and doc.status != "New":
+		frappe.throw(_("Only a task in New status can have planned expenses"))
+	row = {"kind": kind, "qty": qty, "planned": 1 if planned else 0}
 	if kind == "Consumable":
 		if not item_code:
 			frappe.throw(_("Pick an item"))

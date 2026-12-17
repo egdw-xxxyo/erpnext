@@ -2,16 +2,19 @@
 
 Sources: submitted Purchase Invoices, Payment Requests that do not pay one of those invoices
 (advances, direct payments — an invoice and its request are never counted twice), Timesheet
-costing, Expense Claims and material issued from stock with the task set.
+costing, Expense Claims, material issued from stock with the task set and the salary of the time
+people logged on billable tasks (see `salary_cost`).
 """
 
 import frappe
 from frappe.utils import flt
 
+from erpnext.projects.board import expected as expected_cost
+from erpnext.projects.board import salary_cost
 from erpnext.projects.task_payments import _request_company_amount
 
 
-def ledger(tasks):
+def ledger(tasks, expected=False):
 	tasks = list(dict.fromkeys(t for t in tasks or [] if t))
 	if not tasks:
 		return []
@@ -116,7 +119,12 @@ def ledger(tasks):
 	if frappe.db.table_exists("Task Expense"):
 		for ex in frappe.get_all(
 			"Task Expense",
-			filters={"parent": ["in", tasks], "parenttype": "Task", "parentfield": "custom_expenses"},
+			filters={
+				"parent": ["in", tasks],
+				"parenttype": "Task",
+				"parentfield": "custom_expenses",
+				"planned": 0,
+			},
 			fields=[
 				"name",
 				"parent",
@@ -142,8 +150,53 @@ def ledger(tasks):
 			row["item_code"] = ex.item_code
 			rows.append(row)
 
+	rows.extend(salary_cost.rows(tasks))
+	if expected:
+		rows.extend(_planned_expenses(tasks))
+		rows.extend(expected_cost.rows(tasks))
+
 	rows.sort(key=lambda r: (str(r["date"] or ""), r["name"] or ""), reverse=True)
 	return rows
+
+
+def _planned_expenses(tasks):
+	"""Estimates added while the task was New: shown next to the actual spending, never summed in it."""
+	out = []
+	if not frappe.db.table_exists("Task Expense"):
+		return out
+	for ex in frappe.get_all(
+		"Task Expense",
+		filters={
+			"parent": ["in", tasks],
+			"parenttype": "Task",
+			"parentfield": "custom_expenses",
+			"planned": 1,
+		},
+		fields=[
+			"name",
+			"parent",
+			"kind",
+			"item_code",
+			"description",
+			"qty",
+			"uom",
+			"rate",
+			"amount",
+			"added_on",
+		],
+	):
+		row = _row(
+			ex.parent,
+			"Task Expense",
+			ex.name,
+			ex.added_on.date() if ex.added_on else None,
+			ex.amount,
+			ex.kind,
+			_expense_title(ex),
+		)
+		row.update({"item_code": ex.item_code, "expected": 1})
+		out.append(row)
+	return out
 
 
 def _expense_title(ex):
@@ -164,7 +217,7 @@ def mask(rows):
 	readable = {}
 	for row in rows:
 		doctype = row["doctype"]
-		if doctype == "Task Expense":
+		if doctype in ("Task Expense", "Task Work Log"):
 			continue
 		if doctype not in readable:
 			readable[doctype] = bool(frappe.has_permission(doctype, "read"))

@@ -73,22 +73,19 @@ class ProjectBoard {
 
 	make() {
 		const page = this.page;
-		this.f_project = page.add_field({
-			fieldname: "project",
-			label: __("Project"),
-			fieldtype: "Link",
-			options: "Project",
-			change: () => {
-				const value = this.f_project.get_value();
-				if (value && value !== this.project) frappe.set_route("project-board", value);
-			},
+		this.f_projects = page.add_field({
+			fieldname: "projects",
+			label: __("Show projects"),
+			fieldtype: "Button",
+			click: () => this.show_projects(),
 		});
 		this.f_search = page.add_field({ fieldname: "q", label: __("Search"), fieldtype: "Data" });
 		this.f_search.$input.on(
 			"input",
 			frappe.utils.debounce(() => {
 				this.filters.q = (this.f_search.get_value() || "").trim().toLowerCase();
-				this.render();
+				if (this.view === "projects") this.render_projects();
+				else this.render();
 			}, 250)
 		);
 		this.f_status = page.add_field({
@@ -138,7 +135,9 @@ class ProjectBoard {
 		// Appended, not html(): the page fields above (project picker, filters) live in page.main too.
 		page.main.append(`
 			<div class="pb">
+				<div class="pb-projhead"></div>
 				<div class="pb-alerts"></div>
+				<div class="pb-projects"></div>
 				<div class="pb-toolbar">
 					<div class="btn-group pb-zoom">
 						${["2W", "3M", "1Y", "Fit"]
@@ -370,10 +369,11 @@ class ProjectBoard {
 		const route = frappe.get_route();
 		const project = route[1] ? decodeURIComponent(route[1]) : null;
 		const last = this.stored("pb-project");
-		if (!project && last) {
+		if (!project && last && this.view !== "projects") {
 			frappe.set_route("project-board", last);
 			return;
 		}
+		if (project) this.hide_projects();
 		if (project) this.store("pb-project", project);
 		const task = frappe.utils.get_query_params().task;
 		if (project !== this.project) {
@@ -385,7 +385,6 @@ class ProjectBoard {
 			this.range = null;
 			this.close_drawer();
 			this.collapsed = new Set(JSON.parse(this.stored(`pb-collapsed:${project}`) || "[]"));
-			this.f_project.set_value(project || "");
 			this.load(true).then(() => task && this.open(task));
 		} else if (task) {
 			this.open(task);
@@ -414,7 +413,8 @@ class ProjectBoard {
 		if (!this.project) {
 			this.data = null;
 			this.$grid.html(`<div class="pb-empty">${__("Pick a project")}</div>`);
-			this.$root.find(".pb-alerts, .pb-foot").empty();
+			this.$root.find(".pb-alerts, .pb-foot, .pb-projhead").empty();
+			this.show_projects();
 			return;
 		}
 		const token = ++this.req;
@@ -510,6 +510,11 @@ class ProjectBoard {
 		return PB_CLOSED.includes(t.status);
 	}
 
+	// Paused by hand, held by status (Awaiting Info / Blocked) or with every assignee away.
+	is_held(t) {
+		return !!t.custom_is_paused || (t.unavailable || []).length > 0;
+	}
+
 	is_overdue(t) {
 		return !this.is_done(t) && t.exp_end_date && pb_utc(t.exp_end_date) < this.today;
 	}
@@ -533,7 +538,7 @@ class ProjectBoard {
 		if (f.q && !`${t.subject} ${t.name}`.toLowerCase().includes(f.q)) return false;
 		if (f.status === "open" && this.is_done(t)) return false;
 		if (f.status === "overdue" && !this.is_overdue(t)) return false;
-		if (f.status === "paused" && !t.custom_is_paused) return false;
+		if (f.status === "paused" && !this.is_held(t)) return false;
 		if (f.status === "completed" && t.status !== "Completed") return false;
 		if (f.assignee && !(t.assignees || []).includes(f.assignee)) return false;
 		if (f.hide_done && this.is_done(t)) return false;
@@ -710,7 +715,7 @@ class ProjectBoard {
 			"pb-row",
 			this.is_past_done(t) ? "pb-past-done" : "",
 			this.is_overdue(t) ? "pb-overdue" : "",
-			t.custom_is_paused ? "pb-is-paused" : "",
+			this.is_held(t) ? "pb-is-paused" : "",
 			t.name === this.current ? "pb-open" : "",
 		].join(" ");
 		const caret = kids.length
@@ -744,14 +749,23 @@ class ProjectBoard {
 			)}">
 				<i class="fa fa-check-square-o"></i> ${t.custom_dod_done}/${t.custom_dod_total}</span>`);
 		}
+		// Its own fixed-width cell, so the counts line up down the tree and "99+" always fits.
+		let chat = "";
 		if (t.chat.unread) {
-			badges.push(`<span class="pb-badge pb-unread" data-act="chat" title="${__("Unread messages")}">
-				<i class="fa fa-comment"></i> ${t.chat.unread > 99 ? "99+" : t.chat.unread}</span>`);
+			chat = `<span class="pb-badge pb-unread" data-act="chat" title="${__("Unread messages")}">
+				<i class="fa fa-comment"></i> ${t.chat.unread > 99 ? "99+" : t.chat.unread}</span>`;
 		} else if (t.chat.total) {
-			badges.push(`<span class="pb-badge pb-chat" data-act="chat" title="${__("Chat")}">
-				<i class="fa fa-comment-o"></i> ${t.chat.total}</span>`);
+			chat = `<span class="pb-badge pb-chat" data-act="chat" title="${__("Chat")}">
+				<i class="fa fa-comment-o"></i> ${t.chat.total > 99 ? "99+" : t.chat.total}</span>`;
 		}
-		if (t.custom_is_paused)
+		if ((t.working || []).length) {
+			badges.push(
+				`<i class="fa fa-play-circle pb-ic-working" title="${pb_esc(
+					__("Working now: {0}", [t.working.map((u) => this.user_name(u)).join(", ")])
+				)}"></i>`
+			);
+		}
+		if (this.is_held(t))
 			badges.push(`<i class="fa fa-pause-circle pb-ic-paused pb-why" data-act="why"
 				title="${__("Paused")}"></i>`);
 		if (t.overrun && !this.is_overdue(t)) {
@@ -792,6 +806,7 @@ class ProjectBoard {
 					${caret}
 					<span class="pb-dot pb-st-${pb_slug(t.status)}" title="${pb_esc(__(t.status))}"></span>
 					<span class="pb-subj" data-act="info" title="${pb_esc(t.subject)}">${pb_esc(t.subject)}</span>
+					<span class="pb-chatcol">${chat}</span>
 					<span class="pb-badges">${badges.join("")}</span>
 					<span class="pb-people">${people}</span>
 					${add}
@@ -895,6 +910,14 @@ class ProjectBoard {
 				),
 			});
 		}
+		if ((t.unavailable || []).length) {
+			out.push({
+				icon: "fa-user-times pb-ic-paused",
+				title: __("Nobody is available"),
+				text: this.away_lines(t).join("<br>"),
+				html: true,
+			});
+		}
 		if (t.custom_is_paused) {
 			const open = (this.pauses_by[t.name] || []).filter((p) => !p.resumed_on);
 			const lines = open.map((p) =>
@@ -914,6 +937,21 @@ class ProjectBoard {
 			});
 		}
 		return out;
+	}
+
+	// "Person: reason (until date)" for a task whose assignees are all on leave or sick.
+	away_lines(t) {
+		return (t.unavailable || []).map((u) =>
+			pb_esc(
+				u.until
+					? __("{0}: {1}, until {2}", [
+							u.employee_name || this.user_name(u.user),
+							__(u.reason),
+							frappe.datetime.str_to_user(u.until),
+					  ])
+					: __("{0}: {1}", [u.employee_name || this.user_name(u.user), __(u.reason)])
+			)
+		);
 	}
 
 	show_warnings(name) {
@@ -1127,8 +1165,116 @@ class ProjectBoard {
 		this.draw_links();
 	}
 
+	// The list of projects instead of the task list: search, unread chats first.
+	async show_projects() {
+		this.view = "projects";
+		this.close_drawer();
+		this.$root.addClass("pb-view-projects");
+		this.$root.find(".pb-projects").html(`<div class="text-muted">${__("Loading")}...</div>`);
+		this.project_list = await frappe.xcall(`${PB_API}.get_projects`);
+		if (this.view === "projects") this.render_projects();
+	}
+
+	hide_projects() {
+		this.view = "board";
+		this.$root.removeClass("pb-view-projects");
+	}
+
+	render_projects() {
+		const $p = this.$root.find(".pb-projects");
+		const opts = this.project_opts || (this.project_opts = { unread: false, closed: false });
+		const q = this.filters.q;
+		const rows = (this.project_list || [])
+			.filter((r) => (opts.closed ? true : !["Completed", "Cancelled"].includes(r.status)))
+			.filter((r) => (opts.unread ? r.chat_unread > 0 : true))
+			.filter((r) => !q || `${r.name} ${r.project_name || ""}`.toLowerCase().includes(q))
+			.sort((a, b) => b.chat_unread - a.chat_unread);
+		$p.html(`<div class="pb-projects-bar">
+			<label class="pb-toggle"><input type="checkbox" data-popt="unread" ${opts.unread ? "checked" : ""}>
+				${__("With unread messages")}</label>
+			<label class="pb-toggle"><input type="checkbox" data-popt="closed" ${opts.closed ? "checked" : ""}>
+				${__("Show closed")}</label>
+			<span class="text-muted small">${__("{0} projects", [rows.length])}</span>
+		</div><div class="pb-projects-table"></div>`);
+		$p.find("[data-popt]").on("change", (e) => {
+			opts[$(e.currentTarget).attr("data-popt")] = e.currentTarget.checked;
+			this.render_projects();
+		});
+		const chat = (r) => {
+			if (r.chat_unread)
+				return `<span class="pb-badge pb-unread"><i class="fa fa-comment"></i> ${
+					r.chat_unread > 99 ? "99+" : r.chat_unread
+				}</span>`;
+			if (r.chat_total)
+				return `<span class="pb-badge pb-chat"><i class="fa fa-comment-o"></i> ${
+					r.chat_total > 99 ? "99+" : r.chat_total
+				}</span>`;
+			return "";
+		};
+		if (!rows.length) {
+			$p.find(".pb-projects-table").html(`<div class="pb-empty">${__("No projects")}</div>`);
+			return;
+		}
+		new erpnext.DataTable({
+			parent: $p.find(".pb-projects-table"),
+			storage_key: "project-board-projects",
+			max_height: "70vh",
+			rows,
+			on_row_click: (r) => {
+				this.hide_projects();
+				if (r.name !== this.project) frappe.set_route("project-board", r.name);
+				else this.load();
+			},
+			columns: [
+				{
+					key: "project_name",
+					label: __("Project"),
+					pin: true,
+					html: (r) =>
+						`<b>${pb_esc(r.project_name || r.name)}</b> <span class="text-muted small">${pb_esc(
+							r.name
+						)}</span>`,
+				},
+				{
+					key: "chat_unread",
+					label: __("Chat"),
+					value: (r) => r.chat_unread * 1000 + r.chat_total,
+					html: chat,
+				},
+				{ key: "status", label: __("Status"), html: (r) => pb_esc(__(r.status)) },
+				{
+					key: "percent_complete",
+					label: __("% Complete"),
+					align: "right",
+					value: (r) => flt(r.percent_complete),
+					html: (r) => `${Math.round(flt(r.percent_complete))}%`,
+				},
+				{
+					key: "open_tasks",
+					label: __("Open tasks"),
+					align: "right",
+					value: (r) => r.open_tasks,
+					html: (r) => `${r.open_tasks} / ${r.tasks}`,
+				},
+				{
+					key: "expected_end_date",
+					label: __("Expected End Date"),
+					value: (r) => r.expected_end_date || "",
+					html: (r) =>
+						pb_esc(r.expected_end_date ? frappe.datetime.str_to_user(r.expected_end_date) : ""),
+				},
+			],
+		});
+	}
+
 	render_alerts() {
 		const d = this.data;
+		this.$root.find(".pb-projhead").html(
+			`<span class="pb-projname">${pb_esc(d.project.project_name || d.project.name)}</span>
+			<a class="text-muted small" href="${pb_esc(frappe.utils.get_form_link("Project", d.project.name))}">${pb_esc(
+				d.project.name
+			)}</a>`
+		);
 		const link = (doctype, name, label) =>
 			`<a href="${pb_esc(
 				name ? frappe.utils.get_form_link(doctype, name) : `/app/${frappe.router.slug(doctype)}`
@@ -1517,6 +1663,13 @@ class ProjectBoard {
 				{ fieldtype: "Section Break" },
 				this.assignee_field(),
 				{ fieldname: "description", label: __("Description"), fieldtype: "Small Text" },
+				{
+					fieldname: "custom_is_billable",
+					label: __("Billable"),
+					fieldtype: "Check",
+					default: cint(this.data?.project?.custom_is_billable),
+					description: __("Salary of the time people log on the task counts as its cost"),
+				},
 			],
 			primary_action_label: __("Create"),
 			primary_action: async (values) => {
@@ -1546,6 +1699,7 @@ class ProjectBoard {
 						assignees: values.assignees || [],
 						description: values.description,
 						after_task: after,
+						billable: values.custom_is_billable ? 1 : 0,
 					});
 					d.hide();
 					if (parent_task) {
@@ -1687,70 +1841,156 @@ class ProjectBoard {
 		this.ledger_table($wrap, rows, names.length > 1);
 	}
 
+	// Spending in blocks, as an estimate is laid out: materials, pay of people (a list per
+	// person), incoming invoices and payments, and extra costs that are not booked anywhere.
 	ledger_table($wrap, rows, with_task, on_remove) {
 		const cur = this.data.currency;
-		const total = rows.reduce((s, r) => s + flt(r.amount), 0);
-		const columns = [
-			{
-				key: "date",
-				label: __("Date"),
-				pin: true,
-				html: (r) => pb_esc(r.date ? frappe.datetime.str_to_user(r.date) : ""),
-				footer: __("Total"),
-			},
-			{ key: "doctype", label: __("Type"), html: (r) => pb_esc(__(r.doctype)) },
-			{
-				key: "name",
-				label: __("Document"),
-				html: (r) => {
-					if (r.doctype === "Task Expense") {
-						const item = r.item_code
-							? `<a href="${pb_esc(frappe.utils.get_form_link("Item", r.item_code))}">${pb_esc(
-									r.item_code
-							  )}</a>`
-							: `<span class="text-muted">—</span>`;
-						const remove = on_remove
-							? ` <button class="btn btn-xs btn-link pb-exp-remove" data-row="${pb_esc(r.name)}"
-								data-task="${pb_esc(r.task)}" title="${__("Remove")}"><i class="fa fa-trash-o"></i></button>`
-							: "";
-						return item + remove;
-					}
-					return r.name
-						? `<a href="${pb_esc(frappe.utils.get_form_link(r.doctype, r.name))}">${pb_esc(
-								r.name
-						  )}</a>`
-						: `<span class="text-muted">${__("No access")}</span>`;
-				},
-			},
-			{ key: "title", label: __("Details"), html: (r) => pb_esc(r.title) },
-			{ key: "status", label: __("Status"), html: (r) => pb_esc(r.status ? __(r.status) : "") },
-		];
-		if (with_task) {
-			columns.push({
-				key: "task",
-				label: __("Task"),
-				html: (r) => pb_esc((this.nodes[r.task] && this.nodes[r.task].subject) || r.task),
-			});
+		const sum = (list) => list.reduce((s, r) => s + flt(r.amount), 0);
+		// Estimates made while a task was New come marked `expected`: shown beside the actual
+		// spending, never added to it.
+		const planned = rows.filter((r) => r.expected);
+		rows = rows.filter((r) => !r.expected);
+		if (!rows.length && !planned.length) {
+			$wrap.html(`<div class="text-muted">${__("Nothing spent yet")}</div>`);
+			return;
 		}
-		columns.push({
+		const kind_of = (r) => {
+			if (r.doctype === "Stock Entry" || (r.doctype === "Task Expense" && r.item_code))
+				return "materials";
+			if (r.doctype === "Task Work Log" || r.doctype === "Timesheet") return "people";
+			if (r.doctype === "Task Expense") return "extra";
+			return "invoices";
+		};
+		const groups = [
+			["materials", __("Consumable materials")],
+			["people", __("Employee pay")],
+			["invoices", __("Purchase invoices and payments")],
+			["extra", __("Additional expenses (not booked)")],
+		];
+		const date_col = (footer) => ({
+			key: "date",
+			label: __("Date"),
+			pin: true,
+			html: (r) => pb_esc(r.date ? frappe.datetime.str_to_user(r.date) : ""),
+			footer,
+		});
+		const doc_col = {
+			key: "name",
+			label: __("Document"),
+			html: (r) => {
+				if (r.doctype === "Task Work Log")
+					return `<span class="text-muted">${__("Work time")}</span>`;
+				if (r.doctype === "Task Expense") {
+					const item = r.item_code
+						? `<a href="${pb_esc(frappe.utils.get_form_link("Item", r.item_code))}">${pb_esc(
+								r.item_code
+						  )}</a>`
+						: `<span class="text-muted">—</span>`;
+					const remove = on_remove
+						? ` <button class="btn btn-xs btn-link pb-exp-remove" data-row="${pb_esc(r.name)}"
+							data-task="${pb_esc(r.task)}" title="${__("Remove")}"><i class="fa fa-trash-o"></i></button>`
+						: "";
+					return item + remove;
+				}
+				return r.name
+					? `<a href="${pb_esc(frappe.utils.get_form_link(r.doctype, r.name))}">${pb_esc(
+							r.name
+					  )}</a>`
+					: `<span class="text-muted">${__("No access")}</span>`;
+			},
+		};
+		const task_col = {
+			key: "task",
+			label: __("Task"),
+			html: (r) => pb_esc((this.nodes[r.task] && this.nodes[r.task].subject) || r.task),
+		};
+		const money_col = (list) => ({
 			key: "amount",
 			label: __("Amount"),
 			align: "right",
 			value: (r) => flt(r.amount),
 			html: (r) => format_currency(r.amount, cur),
-			footer: format_currency(total, cur),
+			footer: format_currency(sum(list), cur),
 		});
-		if (!rows.length) {
-			$wrap.html(`<div class="text-muted">${__("Nothing spent yet")}</div>`);
-			return;
-		}
-		new erpnext.DataTable({
-			parent: $wrap,
-			storage_key: "project-board-ledger",
-			max_height: "60vh",
-			rows,
-			columns,
+		const table = (list, key, columns) => {
+			const $t = $(`<div class="pb-dt"></div>`).appendTo($wrap);
+			new erpnext.DataTable({
+				parent: $t,
+				storage_key: `project-board-ledger-${key}`,
+				max_height: "40vh",
+				rows: list,
+				columns,
+			});
+		};
+		const both = (actual, plan) =>
+			plan.length
+				? `<span class="pb-led-exp">${__("Expected", null, "Spending amount")} ${format_currency(
+						sum(plan),
+						cur
+				  )}</span>
+					${__("Actual", null, "Spending amount")} <b>${format_currency(sum(actual), cur)}</b>`
+				: `<b>${format_currency(sum(actual), cur)}</b>`;
+		const head = (text, list, plan, cls) =>
+			$(`<div class="pb-led-head ${cls || ""}"><span>${pb_esc(text)}</span>
+				<span>${both(list, plan)}</span></div>`).appendTo($wrap);
+
+		$wrap.empty();
+		groups.forEach(([key, label]) => {
+			const list = rows.filter((r) => kind_of(r) === key);
+			const plan = planned.filter((r) => kind_of(r) === key);
+			if (!list.length && !plan.length) return;
+			head(label, list, plan);
+			if (key === "people") {
+				const people = {};
+				[...list, ...plan].forEach((r) => {
+					const who = r.user || r.title || "—";
+					const p = (people[who] ||= { user: r.user, name: r.title, rows: [], plan: [] });
+					(r.expected ? p.plan : p.rows).push(r);
+				});
+				Object.values(people)
+					.sort((a, b) => sum(b.rows) - sum(a.rows) || sum(b.plan) - sum(a.plan))
+					.forEach((p) => {
+						const hours = p.rows.reduce((s, r) => s + flt(r.hours), 0);
+						$(`<div class="pb-led-person">
+							${p.user ? erpnext.entity.user(p.user, { size: 20 }) : `<b>${pb_esc(p.name || "—")}</b>`}
+							<span class="text-muted">${hours ? pb_esc(erpnext.task_work.duration(hours)) : ""}</span>
+							<span>${both(p.rows, p.plan)}</span></div>`).appendTo($wrap);
+						if (!p.rows.length) return;
+						table(p.rows, `${key}-person`, [
+							date_col(__("Total")),
+							{ key: "doctype", label: __("Type"), html: (r) => pb_esc(__(r.doctype)) },
+							{
+								key: "hours",
+								label: __("Time"),
+								align: "right",
+								value: (r) => flt(r.hours),
+								html: (r) => (r.hours ? pb_esc(erpnext.task_work.duration(r.hours)) : ""),
+								footer: hours ? pb_esc(erpnext.task_work.duration(hours)) : "",
+							},
+							doc_col,
+							...(with_task ? [task_col] : []),
+							money_col(p.rows),
+						]);
+					});
+				return;
+			}
+			const cols = (rs) => [
+				date_col(__("Total")),
+				{ key: "doctype", label: __("Type"), html: (r) => pb_esc(__(r.doctype)) },
+				doc_col,
+				{ key: "title", label: __("Details"), html: (r) => pb_esc(r.title) },
+				{ key: "status", label: __("Status"), html: (r) => pb_esc(r.status ? __(r.status) : "") },
+				...(with_task ? [task_col] : []),
+				money_col(rs),
+			];
+			if (list.length) table(list, key, cols(list));
+			if (plan.length) {
+				$(`<div class="pb-led-person text-muted">${__("Planned")}</div>`).appendTo($wrap);
+				table(plan, `${key}-planned`, cols(plan));
+			}
 		});
+		$(`<div class="pb-led-head pb-led-total"><span>${__("Total")}</span>
+			<span>${both(rows, planned)}</span></div>`).appendTo($wrap);
 		if (on_remove) {
 			$wrap.off("click.pbexp").on("click.pbexp", ".pb-exp-remove", (e) => {
 				const $b = $(e.currentTarget);
@@ -1832,9 +2072,10 @@ class ProjectBoard {
 		const by_reason = {};
 		rows.forEach((p) => {
 			const key = p.reason_type || __("No reason");
-			const r = (by_reason[key] ||= { reason: key, hours: 0, count: 0 });
+			const r = (by_reason[key] ||= { reason: key, hours: 0, count: 0, tasks: {} });
 			r.hours += flt(p.hours);
 			r.count += 1;
+			r.tasks[p.parent] = (r.tasks[p.parent] || 0) + flt(p.hours);
 		});
 		const reasons = Object.values(by_reason).sort((a, b) => b.hours - a.hours);
 		const max = reasons.length ? reasons[0].hours || 1 : 1;
@@ -1863,13 +2104,45 @@ class ProjectBoard {
 						value: (r) => r.count,
 						html: (r) => r.count,
 					},
+					{
+						key: "tasks",
+						label: __("Tasks"),
+						sortable: false,
+						html: (r) =>
+							Object.entries(r.tasks)
+								.sort((a, b) => b[1] - a[1])
+								.map(
+									([n, h]) =>
+										`<a class="pb-task-chip" data-task="${pb_esc(n)}" title="${pb_esc(
+											pb_days(h)
+										)}">${pb_esc(this.nodes[n] ? this.nodes[n].subject : n)}</a>`
+								)
+								.join(" "),
+					},
 				],
 			});
+			$r.off("click.pbchip").on("click.pbchip", ".pb-task-chip", (e) =>
+				open_task($(e.currentTarget).attr("data-task"))
+			);
 		} else {
 			$r.find(".pb-dt").html(`<div class="text-muted">${__("No pauses")}</div>`);
 		}
 
 		const open = rows.filter((p) => !p.resumed_on).sort((a, b) => (a.paused_on < b.paused_on ? -1 : 1));
+		// Tasks whose every assignee is on leave or sick are held up too, without a pause row.
+		scope
+			.map((n) => this.nodes[n])
+			.filter((t) => (t.unavailable || []).length && !this.is_done(t))
+			.forEach((t) =>
+				open.push({
+					parent: t.name,
+					paused_on: null,
+					hours: 0,
+					reason_type: __("Nobody is available"),
+					comment: this.away_lines(t).join("; "),
+					paused_by: null,
+				})
+			);
 		const $o = d.fields_dict.open.$wrapper.html(heading(__("Paused right now")));
 		if (open.length) {
 			new erpnext.DataTable({
@@ -1889,14 +2162,16 @@ class ProjectBoard {
 						key: "paused_on",
 						label: __("Since"),
 						html: (r) =>
-							`${pb_esc(frappe.datetime.str_to_user(r.paused_on))} · ${pb_days(r.hours)}`,
+							r.paused_on
+								? `${pb_esc(frappe.datetime.str_to_user(r.paused_on))} · ${pb_days(r.hours)}`
+								: pb_esc(__("Today")),
 					},
 					{ key: "reason_type", label: __("Reason"), html: (r) => pb_esc(r.reason_type) },
 					{ key: "comment", label: __("Comment"), html: (r) => pb_esc(r.comment) },
 					{
 						key: "paused_by",
 						label: __("Paused By"),
-						html: (r) => erpnext.entity.user(r.paused_by, { size: 18 }),
+						html: (r) => (r.paused_by ? erpnext.entity.user(r.paused_by, { size: 18 }) : ""),
 					},
 				],
 			});
@@ -1922,12 +2197,14 @@ class ProjectBoard {
 			["details", "fa fa-pencil", __("Details")],
 			["dod", "fa fa-check-square-o", __("Definition of Done")],
 			["spend", "fa fa-money", __("Spending")],
+			["work", "fa fa-clock-o", __("Work Time")],
 			["pauses", "fa fa-pause", __("Pauses")],
 			["chat", "fa fa-comments", __("Chat")],
 		];
 		this.$drawer.html(`
 			<div class="pb-dr-head">
 				<div class="pb-dr-title"></div>
+				<div class="pb-dr-work"></div>
 				<a class="btn btn-xs btn-default pb-dr-form" title="${__(
 					"Open form"
 				)}"><i class="fa fa-external-link"></i></a>
@@ -2036,6 +2313,16 @@ class ProjectBoard {
 			.text(t.custom_dod_total ? `${t.custom_dod_done}/${t.custom_dod_total}` : "")
 			.toggle(!!t.custom_dod_total);
 
+		const $work = this.$drawer.find(".pb-dr-work");
+		if (detail.work && (!this.is_done(t) || detail.work.working_since)) {
+			erpnext.task_work.controls($work, t.name, detail.work, (next) => {
+				if (this.current !== t.name || !this.detail) return;
+				this.detail.work = next;
+				if (this.drawer_tab === "work") this.render_drawer();
+				this.reload_soon();
+			});
+		} else $work.empty();
+
 		const $body = this.$drawer.find(".pb-dr-body");
 		const $chat = this.$drawer.find(".pb-dr-chat");
 		const chat = this.drawer_tab === "chat";
@@ -2051,6 +2338,7 @@ class ProjectBoard {
 		else if (this.drawer_tab === "dod") this.render_dod($body, t, detail);
 		else if (this.drawer_tab === "spend") this.render_spend($body, t);
 		else if (this.drawer_tab === "pauses") this.render_pauses($body, t, detail);
+		else if (this.drawer_tab === "work") erpnext.task_work.table($body, detail.work || {});
 	}
 
 	render_details($body, t, detail) {
@@ -2059,6 +2347,29 @@ class ProjectBoard {
 			fields: [
 				{ fieldname: "subject", label: __("Subject"), fieldtype: "Data", reqd: 1 },
 				{ fieldname: "status", label: __("Status"), fieldtype: "Select", options: PB_STATUSES },
+				{
+					fieldname: "custom_hold_reason",
+					label: __("Reason"),
+					fieldtype: "Link",
+					options: "Task Pause Reason",
+					depends_on: `eval:["Awaiting Info","Blocked"].includes(doc.status) && doc.status != ${JSON.stringify(
+						detail.status
+					)}`,
+				},
+				{
+					fieldname: "custom_hold_comment",
+					label: __("Why is the task held up?"),
+					fieldtype: "Small Text",
+					depends_on: `eval:["Awaiting Info","Blocked"].includes(doc.status) && doc.status != ${JSON.stringify(
+						detail.status
+					)}`,
+					mandatory_depends_on: `eval:["Awaiting Info","Blocked"].includes(doc.status) && doc.status != ${JSON.stringify(
+						detail.status
+					)}`,
+					description: __(
+						"Posted to the task chat. The task shows as paused until the status changes."
+					),
+				},
 				{
 					fieldname: "priority",
 					label: __("Priority"),
@@ -2083,6 +2394,12 @@ class ProjectBoard {
 					description: __("Can start only when that task is completed"),
 					get_query: () => ({ filters: { project: this.project, name: ["!=", t.name] } }),
 				},
+				{
+					fieldname: "custom_is_billable",
+					label: __("Billable"),
+					fieldtype: "Check",
+					description: __("Salary of the time people log on the task counts as its cost"),
+				},
 				{ fieldtype: "Section Break" },
 				this.assignee_field(),
 				{ fieldname: "description", label: __("Description"), fieldtype: "Text Editor" },
@@ -2098,6 +2415,7 @@ class ProjectBoard {
 			exp_start_date: detail.exp_start_date,
 			exp_end_date: detail.exp_end_date,
 			custom_after_task: detail.custom_after_task,
+			custom_is_billable: detail.custom_is_billable,
 			assignees: detail.assignees,
 			description: detail.description,
 		});
@@ -2114,6 +2432,8 @@ class ProjectBoard {
 						values: {
 							subject: values.subject,
 							status: values.status,
+							custom_hold_reason: values.custom_hold_reason || null,
+							custom_hold_comment: values.custom_hold_comment || null,
 							priority: values.priority,
 							...(detail.dod.length
 								? {}
@@ -2121,6 +2441,7 @@ class ProjectBoard {
 							exp_start_date: values.exp_start_date || null,
 							exp_end_date: values.exp_end_date || null,
 							custom_after_task: values.custom_after_task || null,
+							custom_is_billable: values.custom_is_billable ? 1 : 0,
 							description: values.description,
 						},
 						assignees: values.assignees || [],
@@ -2466,6 +2787,18 @@ class ProjectBoard {
 					change: () => total(d),
 				},
 				{ fieldname: "amount", label: __("Total"), fieldtype: "Currency", read_only: 1 },
+				...(t.status === "New"
+					? [
+							{
+								fieldname: "planned",
+								label: __("Planned"),
+								fieldtype: "Check",
+								description: __(
+									"An estimate for planning: shown as expected, not counted as spent"
+								),
+							},
+					  ]
+					: []),
 				{ fieldname: "currency", fieldtype: "Data", hidden: 1, default: cur },
 			],
 			primary_action_label: __("Add"),
@@ -2483,6 +2816,7 @@ class ProjectBoard {
 						rate: v.rate,
 						item_code: v.item_code,
 						description: v.description,
+						planned: v.planned ? 1 : 0,
 					});
 					d.hide();
 					this.after_expense(t);
@@ -2503,6 +2837,12 @@ class ProjectBoard {
 				<span>${__("Pause")}: <b>${pb_days(t.pause_hours)}</b></span>
 				<span>${paused ? `<b class="pb-ic-paused"><i class="fa fa-pause-circle"></i> ${__("Paused")}</b>` : ""}</span>
 			</div>
+			${
+				(t.unavailable || []).length
+					? `<div class="pb-alert"><i class="fa fa-user-times"></i>
+						<b>${__("Nobody is available")}</b><br>${this.away_lines(t).join("<br>")}</div>`
+					: ""
+			}
 			<div class="pb-dr-actions"></div>
 			<div class="pb-pause-table"></div>`);
 		if (detail.can_write && !this.is_done(t)) {
