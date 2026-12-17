@@ -235,7 +235,7 @@ def get_ledger(tasks: str | list):
 	allowed = frappe.get_list(
 		"Task", filters={"name": ["in", tasks or []]}, pluck="name", limit_page_length=0
 	)
-	return spend.mask(spend.ledger(allowed))
+	return spend.mask(spend.ledger(allowed, expected=True))
 
 
 @frappe.whitelist()
@@ -418,8 +418,9 @@ def add_expense(
 	rate: float | None = None,
 	item_code: str | None = None,
 	description: str | None = None,
+	planned: int = 0,
 ):
-	expenses.add(task, kind, qty, rate, item_code, description)
+	expenses.add(task, kind, qty, rate, item_code, description, cint(planned))
 	return {"ok": 1}
 
 

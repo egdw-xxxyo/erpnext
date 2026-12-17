@@ -13,7 +13,8 @@
   "rate",
   "amount",
   "added_by",
-  "added_on"
+  "added_on",
+  "planned"
  ],
  "fields": [
   {
@@ -90,6 +91,14 @@
    "label": "Added On",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "planned",
+   "fieldtype": "Check",
+   "label": "Planned",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "An estimate made while the task was New. It is not money spent."
   }
  ],
  "istable": 1,

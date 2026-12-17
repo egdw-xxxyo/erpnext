@@ -1094,3 +1094,9 @@ body.pb-dragging * {
 	cursor: pointer;
 	white-space: nowrap;
 }
+
+.pb-led-exp {
+	margin-right: 10px;
+	font-weight: 400;
+	color: var(--text-muted);
+}

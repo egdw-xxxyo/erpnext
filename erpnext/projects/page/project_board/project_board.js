@@ -1818,12 +1818,16 @@ class ProjectBoard {
 	ledger_table($wrap, rows, with_task, on_remove) {
 		const cur = this.data.currency;
 		const sum = (list) => list.reduce((s, r) => s + flt(r.amount), 0);
-		if (!rows.length) {
+		// Estimates made while a task was New come marked `expected`: shown beside the actual
+		// spending, never added to it.
+		const planned = rows.filter((r) => r.expected);
+		rows = rows.filter((r) => !r.expected);
+		if (!rows.length && !planned.length) {
 			$wrap.html(`<div class="text-muted">${__("Nothing spent yet")}</div>`);
 			return;
 		}
 		const kind_of = (r) => {
-			if (r.doctype === "Stock Entry" || (r.doctype === "Task Expense" && r.status === "Consumable"))
+			if (r.doctype === "Stock Entry" || (r.doctype === "Task Expense" && r.item_code))
 				return "materials";
 			if (r.doctype === "Task Work Log" || r.doctype === "Timesheet") return "people";
 			if (r.doctype === "Task Expense") return "extra";
@@ -1890,29 +1894,40 @@ class ProjectBoard {
 				columns,
 			});
 		};
-		const head = (text, list, cls) =>
+		const both = (actual, plan) =>
+			plan.length
+				? `<span class="pb-led-exp">${__("Expected", null, "Spending amount")} ${format_currency(
+						sum(plan),
+						cur
+				  )}</span>
+					${__("Actual", null, "Spending amount")} <b>${format_currency(sum(actual), cur)}</b>`
+				: `<b>${format_currency(sum(actual), cur)}</b>`;
+		const head = (text, list, plan, cls) =>
 			$(`<div class="pb-led-head ${cls || ""}"><span>${pb_esc(text)}</span>
-				<b>${format_currency(sum(list), cur)}</b></div>`).appendTo($wrap);
+				<span>${both(list, plan)}</span></div>`).appendTo($wrap);
 
 		$wrap.empty();
 		groups.forEach(([key, label]) => {
 			const list = rows.filter((r) => kind_of(r) === key);
-			if (!list.length) return;
-			head(label, list);
+			const plan = planned.filter((r) => kind_of(r) === key);
+			if (!list.length && !plan.length) return;
+			head(label, list, plan);
 			if (key === "people") {
 				const people = {};
-				list.forEach((r) => {
+				[...list, ...plan].forEach((r) => {
 					const who = r.user || r.title || "—";
-					(people[who] ||= { user: r.user, name: r.title, rows: [] }).rows.push(r);
+					const p = (people[who] ||= { user: r.user, name: r.title, rows: [], plan: [] });
+					(r.expected ? p.plan : p.rows).push(r);
 				});
 				Object.values(people)
-					.sort((a, b) => sum(b.rows) - sum(a.rows))
+					.sort((a, b) => sum(b.rows) - sum(a.rows) || sum(b.plan) - sum(a.plan))
 					.forEach((p) => {
 						const hours = p.rows.reduce((s, r) => s + flt(r.hours), 0);
 						$(`<div class="pb-led-person">
 							${p.user ? erpnext.entity.user(p.user, { size: 20 }) : `<b>${pb_esc(p.name || "—")}</b>`}
 							<span class="text-muted">${hours ? pb_esc(erpnext.task_work.duration(hours)) : ""}</span>
-							<b>${format_currency(sum(p.rows), cur)}</b></div>`).appendTo($wrap);
+							<span>${both(p.rows, p.plan)}</span></div>`).appendTo($wrap);
+						if (!p.rows.length) return;
 						table(p.rows, `${key}-person`, [
 							date_col(__("Total")),
 							{ key: "doctype", label: __("Type"), html: (r) => pb_esc(__(r.doctype)) },
@@ -1931,18 +1946,23 @@ class ProjectBoard {
 					});
 				return;
 			}
-			table(list, key, [
+			const cols = (rs) => [
 				date_col(__("Total")),
 				{ key: "doctype", label: __("Type"), html: (r) => pb_esc(__(r.doctype)) },
 				doc_col,
 				{ key: "title", label: __("Details"), html: (r) => pb_esc(r.title) },
 				{ key: "status", label: __("Status"), html: (r) => pb_esc(r.status ? __(r.status) : "") },
 				...(with_task ? [task_col] : []),
-				money_col(list),
-			]);
+				money_col(rs),
+			];
+			if (list.length) table(list, key, cols(list));
+			if (plan.length) {
+				$(`<div class="pb-led-person text-muted">${__("Planned")}</div>`).appendTo($wrap);
+				table(plan, `${key}-planned`, cols(plan));
+			}
 		});
 		$(`<div class="pb-led-head pb-led-total"><span>${__("Total")}</span>
-			<b>${format_currency(sum(rows), cur)}</b></div>`).appendTo($wrap);
+			<span>${both(rows, planned)}</span></div>`).appendTo($wrap);
 		if (on_remove) {
 			$wrap.off("click.pbexp").on("click.pbexp", ".pb-exp-remove", (e) => {
 				const $b = $(e.currentTarget);
@@ -2698,6 +2718,18 @@ class ProjectBoard {
 					change: () => total(d),
 				},
 				{ fieldname: "amount", label: __("Total"), fieldtype: "Currency", read_only: 1 },
+				...(t.status === "New"
+					? [
+							{
+								fieldname: "planned",
+								label: __("Planned"),
+								fieldtype: "Check",
+								description: __(
+									"An estimate for planning: shown as expected, not counted as spent"
+								),
+							},
+					  ]
+					: []),
 				{ fieldname: "currency", fieldtype: "Data", hidden: 1, default: cur },
 			],
 			primary_action_label: __("Add"),
@@ -2715,6 +2747,7 @@ class ProjectBoard {
 						rate: v.rate,
 						item_code: v.item_code,
 						description: v.description,
+						planned: v.planned ? 1 : 0,
 					});
 					d.hide();
 					this.after_expense(t);

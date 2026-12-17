@@ -20108,3 +20108,14 @@ No projects,Немає проєктів
 % Complete,% виконання
 Open tasks,Відкриті задачі
 Status changed to {0}: work started,"Статус змінено на «{0}»: роботу розпочато"
+Expected,Очікувано,Spending amount
+Actual,Фактично,Spending amount
+Expected Salary,Очікувана зарплата
+Expected Salary Calculated On,Очікувану зарплату пораховано
+Expected Salary by Person,Очікувана зарплата по людях
+Hourly Rate,Годинна ставка
+Task Expected Cost,Очікувана вартість задачі
+Only a task in New status can have planned expenses,Заплановані витрати може мати лише задача зі статусом «Нова»
+"An estimate for planning: shown as expected, not counted as spent","Оцінка для планування: показується як очікувана, у витрачене не входить"
+An estimate made while the task was New. It is not money spent.,Оцінка, зроблена, поки задача була новою. Це не витрачені гроші.
+"Worked out once while the task is New, from the people assigned and the task dates. Never recalculated.","Рахується один раз, поки задача нова, з призначених людей і дат задачі. Більше не перераховується."
