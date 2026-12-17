@@ -598,3 +598,4 @@ erpnext.patches.v16_0.backfill_reel_measured_km
 erpnext.patches.v16_0.sync_fo_workplace_scripts #2026-12-15 nominal length
 erpnext.patches.v16_0.flag_unmeasured_reels
 erpnext.patches.v16_0.sync_fo_workplace_scripts #2026-12-15 receiving without measurement
+erpnext.patches.v16_0.add_procurement_approvals_sidebar_item

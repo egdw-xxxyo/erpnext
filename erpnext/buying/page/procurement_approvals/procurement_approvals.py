@@ -1,0 +1,250 @@
+import frappe
+from frappe import _
+from frappe.model.workflow import get_transitions, has_approval_access
+
+from erpnext.accounts import payment_request_approval
+from erpnext.accounts.payment_workflow_reason import REASON_FIELD as PAYMENT_REASON_FIELD
+from erpnext.accounts.payment_workflow_reason import apply_workflow
+from erpnext.buying.order_justification import FIELD as JUSTIFICATION_FIELD
+from erpnext.buying.procurement_final_approval import (
+	FINAL_APPROVAL_STATE,
+	FINAL_APPROVER_ROLE,
+	get_document_approved_users,
+	get_document_final_approvers,
+	has_administrator_approval,
+)
+from erpnext.buying.procurement_workflow import DEPARTMENT_HEAD_ROLE
+from erpnext.buying.procurement_workflow_reason import REASON_FIELD, REJECT_ACTION, RETURN_ACTION
+
+CPO = "Consolidated Purchase Order"
+PAYMENT_REQUEST = "Payment Request"
+RECURRING = "Recurring Purchase"
+DOCTYPES = (CPO, PAYMENT_REQUEST, RECURRING)
+DEPARTMENT_STATE = "Перевірка підрозділу"
+STAGE_ROLES = {DEPARTMENT_STATE: DEPARTMENT_HEAD_ROLE, FINAL_APPROVAL_STATE: FINAL_APPROVER_ROLE}
+DECISIONS = (REJECT_ACTION, RETURN_ACTION, "Погодити")
+ACTION_DOCTYPE = "Workflow Action"
+
+
+@frappe.whitelist(methods=["GET"])
+def get_queue():
+	user = frappe.session.user
+	roles = _check_access()
+	actions = frappe.get_all(
+		ACTION_DOCTYPE,
+		filters={
+			"status": "Open",
+			"reference_doctype": ["in", DOCTYPES],
+			"workflow_state": ["in", tuple(STAGE_ROLES)],
+		},
+		fields=["name", "reference_doctype", "reference_name", "workflow_state"],
+		order_by="creation desc, name desc",
+	)
+	if not actions:
+		return []
+	viewed = set(
+		frappe.get_all(
+			"View Log",
+			filters={
+				"reference_doctype": ACTION_DOCTYPE,
+				"reference_name": ["in", [action.name for action in actions]],
+				"viewed_by": user,
+			},
+			pluck="reference_name",
+		)
+	)
+	queue = []
+	listed = set()
+	for action in actions:
+		key = (action.reference_doctype, action.reference_name)
+		if key in listed or STAGE_ROLES[action.workflow_state] not in roles and user != "Administrator":
+			continue
+		doc = _read_doc(*key)
+		if not doc or doc.workflow_state != action.workflow_state:
+			continue
+		allowed = _decisions(doc, roles)
+		if not allowed:
+			continue
+		listed.add(key)
+		doc.apply_fieldlevel_read_permissions()
+		queue.append(_card(doc, action.name, action.name not in viewed, allowed))
+	return queue
+
+
+@frappe.whitelist(methods=["POST"])
+def view_approval(approval: str, with_items: bool = True):
+	# Lock the pending event before checking the log, so two tabs record a single view.
+	action, doc, _allowed = _get_pending(approval, for_update=True)
+	view = {
+		"reference_doctype": ACTION_DOCTYPE,
+		"reference_name": action.name,
+		"viewed_by": frappe.session.user,
+	}
+	if not frappe.db.exists("View Log", view):
+		frappe.get_doc({"doctype": "View Log", **view}).insert(ignore_permissions=True)
+	if not with_items:
+		return
+	doc.apply_fieldlevel_read_permissions()
+	return _items(doc)
+
+
+@frappe.whitelist(methods=["POST"])
+def decide(approval: str, action: str, reason: str = ""):
+	_event, doc, allowed = _get_pending(approval, for_update=True)
+	if action not in allowed:
+		frappe.throw(_("This action is not available for the current approval."), frappe.PermissionError)
+	reason_field = PAYMENT_REASON_FIELD if doc.doctype == PAYMENT_REQUEST else REASON_FIELD
+	apply_workflow({"doctype": doc.doctype, "name": doc.name, reason_field: reason}, action)
+
+
+def _check_access():
+	roles = set(frappe.get_roles())
+	if frappe.session.user != "Administrator" and roles.isdisjoint(STAGE_ROLES.values()):
+		raise frappe.PermissionError
+	return roles
+
+
+def _read_doc(doctype, name):
+	if not name:
+		return None
+	try:
+		return frappe.get_doc(doctype, name, check_permission="read")
+	except (frappe.DoesNotExistError, frappe.PermissionError):
+		frappe.clear_last_message()
+		return None
+
+
+def _get_pending(approval, for_update=False):
+	roles = _check_access()
+	filters = {"name": approval, "status": "Open", "reference_doctype": ["in", DOCTYPES]}
+	action = frappe.db.get_value(
+		ACTION_DOCTYPE,
+		filters,
+		["name", "reference_doctype", "reference_name", "workflow_state"],
+		as_dict=True,
+	)
+	if not action:
+		frappe.throw(_("This approval is no longer pending. Refresh the list."))
+	doc = frappe.get_doc(action.reference_doctype, action.reference_name, for_update=for_update)
+	doc.check_permission("read")
+	# A returned and resubmitted document can have the same state and a different approval event.
+	latest = frappe.db.get_value(
+		ACTION_DOCTYPE,
+		{
+			"reference_doctype": doc.doctype,
+			"reference_name": doc.name,
+			"workflow_state": doc.workflow_state,
+			"status": "Open",
+		},
+		"name",
+		order_by="creation desc, name desc",
+		for_update=for_update,
+	)
+	if action.name != latest or action.workflow_state != doc.workflow_state:
+		frappe.throw(_("This approval is no longer pending. Refresh the list."))
+	allowed = _decisions(doc, roles)
+	if not allowed:
+		raise frappe.PermissionError
+	return action, doc, allowed
+
+
+def _decisions(doc, roles):
+	user = frappe.session.user
+	role = STAGE_ROLES.get(doc.workflow_state)
+	if doc.docstatus != 0 or not role or user != "Administrator" and role not in roles:
+		return []
+	if doc.workflow_state == FINAL_APPROVAL_STATE and not _needs_final_decision(doc, user):
+		return []
+	return [
+		transition.action
+		for transition in get_transitions(doc)
+		if transition.action in DECISIONS and has_approval_access(user, doc, transition)
+	]
+
+
+def _needs_final_decision(doc, user):
+	if user == "Administrator":
+		return True
+	if doc.doctype == PAYMENT_REQUEST:
+		if not payment_request_approval.uses_invoice_route(doc):
+			return True
+		approvers = payment_request_approval.approvers(doc)
+		return (
+			(not approvers or user in approvers)
+			and user not in payment_request_approval.votes(doc)
+			and not has_administrator_approval(doc, payment_request_approval.VOTES)
+		)
+	return (
+		user in get_document_final_approvers(doc)
+		and user not in get_document_approved_users(doc)
+		and not has_administrator_approval(doc)
+	)
+
+
+def _card(doc, approval, unseen, allowed):
+	initiator = doc.owner
+	buyer = None
+	justification = doc.get(JUSTIFICATION_FIELD)
+	if doc.doctype == CPO:
+		initiator = doc.get("request_initiator_user") or initiator
+		buyer = doc.get("initiator_user")
+	elif doc.doctype == PAYMENT_REQUEST:
+		initiator = doc.get("custom_initiator_user") or initiator
+		source = _payment_source(doc)
+		order = source and _read_doc(CPO, source.get("custom_consolidated_purchase_order"))
+		if order:
+			order.apply_fieldlevel_read_permissions()
+			buyer = order.get("initiator_user")
+	else:
+		justification = doc.get("notes")
+	return {
+		"approval": approval,
+		"doctype": doc.doctype,
+		"name": doc.name,
+		"initiator": _full_name(initiator),
+		"buyer": _full_name(buyer),
+		"justification": justification,
+		"total": doc.get("grand_total"),
+		"currency": doc.get("currency"),
+		"unseen": unseen,
+		"actions": allowed,
+	}
+
+
+def _full_name(user):
+	return (frappe.get_cached_value("User", user, "full_name") or user) if user else None
+
+
+def _payment_source(doc):
+	if doc.get("reference_doctype") not in ("Purchase Invoice", "Purchase Order"):
+		return None
+	source = _read_doc(doc.reference_doctype, doc.get("reference_name"))
+	if source:
+		source.apply_fieldlevel_read_permissions()
+	return source
+
+
+def _items(doc):
+	source = _payment_source(doc) if doc.doctype == PAYMENT_REQUEST else doc
+	if not source:
+		return {"rows": []}
+	return {
+		"currency": source.get("currency"),
+		"rows": [
+			{
+				"item": row.get("item_name") or row.get("item_code"),
+				"supplier": _supplier_name(
+					row.get("supplier") if source.doctype == CPO else source.get("supplier")
+				),
+				"qty": row.get("qty"),
+				"uom": row.get("uom"),
+				"rate": row.get("rate"),
+				"amount": row.get("amount"),
+			}
+			for row in source.get("items") or []
+		],
+	}
+
+
+def _supplier_name(name):
+	return (frappe.get_cached_value("Supplier", name, "supplier_name") or name) if name else None

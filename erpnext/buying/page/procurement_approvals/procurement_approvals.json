@@ -1,0 +1,18 @@
+{
+ "doctype": "Page",
+ "modified": "2026-12-17 12:00:00.000000",
+ "module": "Buying",
+ "name": "procurement-approvals",
+ "page_name": "procurement-approvals",
+ "roles": [
+  {
+   "role": "Payments: Керівник підрозділу"
+  },
+  {
+   "role": "Payments: Фінальний погоджувач"
+  }
+ ],
+ "standard": "Yes",
+ "system_page": 0,
+ "title": "Procurement Approvals"
+}
