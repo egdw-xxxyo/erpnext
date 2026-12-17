@@ -173,6 +173,11 @@ frappe.ui.form.on("Scanner", {
 	refresh(frm) {
 		if (frm.is_new()) return;
 
+		// Newest scan first: the table is read only and stored oldest first, so flip the display.
+		const logs = frm.fields_dict.scan_logs?.grid?.wrapper;
+		if (logs)
+			$(logs).find(".grid-body .rows").css({ display: "flex", "flex-direction": "column-reverse" });
+
 		frm.add_custom_button(__("Scan Code"), () => open_scan_dialog(frm));
 
 		if (frm.doc.scanner_configuration) {
