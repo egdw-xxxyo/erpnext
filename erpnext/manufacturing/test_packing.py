@@ -150,3 +150,46 @@ class TestReturnToStaging(ERPNextTestSuite):
 			result = packing.return_units_to_staging(["SN-1", "SN-2"])
 		get_doc.assert_not_called()
 		self.assertEqual(result["cancelled"], [])
+
+	def test_a_chosen_warehouse_receives_units_of_a_cancelled_job(self):
+		entry = frappe._dict(name="STE-1", flags=frappe._dict(), cancel=lambda: None)
+		row = frappe._dict(item_code="ITEM", warehouse="Wip - X")
+
+		def get_all(doctype, *args, **kwargs):
+			return ["SN-1", "SN-2"] if doctype == "Packing Job Serial" else []
+
+		with (
+			patch.object(
+				packing, "_packing_job_of", return_value=frappe._dict(name="PJ-1", stock_entry="STE-1")
+			),
+			patch.object(packing.frappe, "get_all", side_effect=get_all),
+			patch.object(packing.frappe, "get_doc", return_value=entry),
+			patch.object(packing.frappe.db, "get_value", return_value=row),
+			patch.object(packing, "_transfer") as transfer,
+		):
+			result = packing.return_units_to_staging(["SN-1", "SN-2"], warehouse="Parts - X")
+		self.assertEqual(result, {"cancelled": ["STE-1"], "moved": 2, "errors": []})
+		self.assertEqual(transfer.call_args.args[0], ["SN-1", "SN-2"])
+		self.assertEqual(transfer.call_args.args[2], "Parts - X")
+
+	def test_a_unit_already_in_the_chosen_warehouse_is_not_moved(self):
+		row = frappe._dict(item_code="ITEM", warehouse="Parts - X")
+		with (
+			patch.object(packing, "_packing_job_of", return_value=None),
+			patch.object(packing.frappe.db, "get_value", return_value=row),
+			patch.object(packing, "_transfer") as transfer,
+		):
+			result = packing.return_units_to_staging(["SN-1"], warehouse="Parts - X")
+		self.assertEqual(result, {"cancelled": [], "moved": 0, "errors": []})
+		transfer.assert_not_called()
+
+	def test_a_group_warehouse_is_refused_before_unpacking(self):
+		info = frappe._dict(is_group=1, disabled=0, company="X")
+		with (
+			patch.object(packing.frappe.db, "get_value", return_value=info),
+			patch("erpnext.stock.doctype.package.package.unpack_packages") as unpack,
+		):
+			self.assertRaises(
+				frappe.ValidationError, packing.unpack_to_staging, ["PKG-1"], warehouse="Group - X"
+			)
+		unpack.assert_not_called()

@@ -20131,3 +20131,7 @@ Status changed to {0}: the task is no longer on hold,Статус змінено
 Hold Comment,Коментар до зупинки
 "Why the task is Awaiting Info or Blocked. Asked when the status is changed.","Чому задача очікує інформацію або заблокована. Питається під час зміни статусу."
 "Status: opened by moving the task to Awaiting Info or Blocked. Empty: paused by hand.","Статус: відкрито переведенням задачі в «Очікує інформацію» чи «Заблокована». Порожньо: призупинено вручну."
+Warehouse {0} not found,Склад {0} не знайдено
+Warehouse {0} cannot hold stock: it is a group or disabled,Склад {0} не може містити запаси: це група або він вимкнений
+Warehouse {0} belongs to another company than: {1},"Склад {0} належить іншій компанії, ніж: {1}"
+{0} is not in stock and was not moved,"{0} немає на складі, не переміщено"

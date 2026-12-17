@@ -530,7 +530,35 @@ def _packing_job_of(serial):
 	return None
 
 
-def return_units_to_staging(serials):
+def _check_return_warehouse(warehouse, package_names):
+	"""Refuse a warehouse the units cannot go to, before any box is opened."""
+	info = frappe.db.get_value("Warehouse", warehouse, ["is_group", "disabled", "company"], as_dict=True)
+	if not info:
+		frappe.throw(_("Warehouse {0} not found").format(warehouse))
+	if info.is_group or info.disabled:
+		frappe.throw(_("Warehouse {0} cannot hold stock: it is a group or disabled").format(warehouse))
+
+	serials = frappe.get_all(
+		"Package Item",
+		filters={"parent": ["in", package_names], "parenttype": "Package", "serial_no": ["is", "set"]},
+		pluck="serial_no",
+	)
+	foreign = [
+		row.name
+		for row in frappe.get_all(
+			"Serial No", filters={"name": ["in", serials or [""]]}, fields=["name", "company"]
+		)
+		if row.company and row.company != info.company
+	]
+	if foreign:
+		frappe.throw(
+			_("Warehouse {0} belongs to another company than: {1}").format(
+				warehouse, ", ".join(sorted(foreign))
+			)
+		)
+
+
+def return_units_to_staging(serials, warehouse=None):
 	"""Put the units of an unpacked box back where they waited for packing.
 
 	A unit packed through a Packing Job goes back by cancelling that job's transfer: the
@@ -538,6 +566,9 @@ def return_units_to_staging(serials):
 	so the box can be packed again as if it never was. The transfer is cancelled only when the
 	job held no other units than these. A unit with no such job (packed before the jobs
 	existed) is moved back with a transfer of its own and its note is removed.
+
+	With `warehouse` every unit ends up there instead: the packing is undone the same way, then
+	whatever does not stand in that warehouse yet is transferred to it.
 
 	Returns `{"cancelled": [entries], "moved": n, "errors": [messages]}`.
 	"""
@@ -554,6 +585,7 @@ def return_units_to_staging(serials):
 		held = set(frappe.get_all("Packing Job Serial", filters={"parent": job.name}, pluck="serial_no"))
 		if not held <= set(serials):
 			continue
+		frappe.db.savepoint("cancel_packing")
 		try:
 			entry = frappe.get_doc("Stock Entry", job.stock_entry)
 			entry.flags.ignore_permissions = True
@@ -561,39 +593,56 @@ def return_units_to_staging(serials):
 			result["cancelled"].append(entry.name)
 			left -= held
 		except Exception as e:
+			frappe.db.rollback(save_point="cancel_packing")
 			result["errors"].append(f"{job.name}: {e}")
 
 	by_target = {}
-	for serial in sorted(left):
-		target = return_target(serial)
+	for serial in sorted(serials if warehouse else left):
+		target = warehouse or return_target(serial)
 		row = frappe.db.get_value("Serial No", serial, ["item_code", "warehouse"], as_dict=True)
+		if warehouse and (not row or not row.warehouse):
+			result["errors"].append(_("{0} is not in stock and was not moved").format(serial))
 		if not target or not row or not row.warehouse or row.warehouse == target:
 			continue
 		by_target.setdefault(target, {})[serial] = row
 	for target, by_name in by_target.items():
+		frappe.db.savepoint("return_units")
 		try:
 			_transfer(list(by_name), by_name, target)
-			result["moved"] += len(by_name)
 			for name in frappe.get_all(
 				ROW_DOCTYPE,
 				filters={"parenttype": "Serial No", "parent": ["in", list(by_name)], "attribute": ATTRIBUTE},
 				pluck="name",
 			):
 				frappe.delete_doc(ROW_DOCTYPE, name, ignore_permissions=True, force=True)
+			result["moved"] += len(by_name)
 		except Exception as e:
+			frappe.db.rollback(save_point="return_units")
 			result["errors"].append(f"{target}: {e}")
 	return result
 
 
-def unpack_to_staging(package_names, employee=None):
-	"""Unpack boxes and return their units to the line's staging warehouse.
+def unpack_to_staging(package_names, employee=None, warehouse=None):
+	"""Unpack boxes and return their units to the line's staging warehouse, or to `warehouse`.
 
 	`unpack_packages` frees the serials from the box; the units then go back where they
-	waited for packing, so they can be packed again at the completion workplace.
+	waited for packing, so they can be packed again at the completion workplace. A chosen
+	`warehouse` wins over the line's one and is checked before any box is opened.
+
+	`without_serial` counts the rows of the boxes that carry no serial: nothing says where that
+	stock stands, so it is never moved.
 	"""
 	from erpnext.stock.doctype.package.package import unpack_packages
 
+	if warehouse:
+		_check_return_warehouse(warehouse, package_names)
+
 	result = unpack_packages(package_names, employee=employee)
 	serials = [s for done in result["unpacked"] for s in done["serials"]]
-	back = return_units_to_staging(serials) if serials else {"cancelled": [], "moved": 0, "errors": []}
-	return {**result, "returned": back}
+	back = (
+		return_units_to_staging(serials, warehouse=warehouse)
+		if serials
+		else {"cancelled": [], "moved": 0, "errors": []}
+	)
+	without_serial = sum(done["item_count"] - len(done["serials"]) for done in result["unpacked"])
+	return {**result, "returned": back, "without_serial": without_serial}
