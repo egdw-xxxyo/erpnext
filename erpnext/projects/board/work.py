@@ -1,9 +1,8 @@
 """Who worked on a task and for how long: Start / Pause / Stop work buttons.
 
 Every stretch of work is a `Task Work Log` record (user, start, end, hours). Records are written
-only here and nobody can edit them. Start assigns the task to the user; a user works on one task
-at a time, so starting another task pauses the one they were on. Finishing or cancelling a task
-stops everyone still working on it.
+only here and nobody can edit them. Start assigns the task to the user; a user may work on several
+tasks at once. Finishing or cancelling a task stops everyone still working on it.
 """
 
 import frappe
@@ -29,9 +28,6 @@ def start(task: str):
 		frappe.throw(_("You are already working on this task"))
 
 	now = now_datetime()
-	for row in frappe.get_all(DOCTYPE, filters={"user": user, "ended_on": ["is", "not set"]}, pluck="name"):
-		_close(row, now, "Auto-paused")
-
 	if user not in (frappe.parse_json(doc.get("_assign") or "[]") or []):
 		assign_to._add({"assign_to": [user], "doctype": "Task", "name": task}, ignore_permissions=True)
 	if doc.status == "New":
