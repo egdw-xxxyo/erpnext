@@ -11,6 +11,7 @@ from erpnext.projects.board import availability, expenses, pauses, spend, timing
 
 TASK_FIELDS = [
 	"name",
+	"project",
 	"subject",
 	"parent_task",
 	"is_group",
@@ -153,6 +154,32 @@ def get_board(project: str):
 			"Task Pause Reason", filters={"is_active": 1}, pluck="name", order_by="creation asc"
 		),
 	}
+
+
+@frappe.whitelist()
+def get_person_projects(user: str):
+	"""Projects where the person has open assigned tasks, for the "all projects of this person" view."""
+	rows = frappe.db.sql(
+		"""
+		select t.project, count(*) as tasks
+		from `tabToDo` td join `tabTask` t on t.name = td.reference_name
+		where td.reference_type = 'Task' and td.allocated_to = %(user)s and td.status = 'Open'
+			and td.docstatus < 2 and t.project is not null and t.project != ''
+			and t.status not in ('Completed', 'Cancelled') and t.is_template = 0
+		group by t.project
+		""",
+		{"user": user},
+		as_dict=True,
+	)
+	counts = {r.project: r.tasks for r in rows}
+	if not counts:
+		return []
+	projects = frappe.get_list(
+		"Project",
+		filters={"name": ["in", list(counts)], "status": ["not in", ["Completed", "Cancelled"]]},
+		fields=["name", "project_name"],
+	)
+	return sorted(({**p, "tasks": counts[p.name]} for p in projects), key=lambda p: p["name"])
 
 
 @frappe.whitelist()

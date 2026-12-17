@@ -53,6 +53,9 @@ class ProjectBoard {
 	constructor(page) {
 		this.page = page;
 		this.project = undefined;
+		this.projects = [];
+		this.picked = new Set();
+		this.person_cache = {};
 		this.data = null;
 		this.req = 0;
 		this.collapsed = new Set();
@@ -112,6 +115,7 @@ class ProjectBoard {
 			change: () => {
 				this.filters.assignee = this.f_assignee.get_value();
 				this.render();
+				this.render_person();
 			},
 		});
 		this.f_hide_done = page.add_field({
@@ -129,7 +133,7 @@ class ProjectBoard {
 		page.add_inner_button(__("Refresh"), () => this.load());
 		page.add_menu_item(
 			__("Open Project"),
-			() => this.project && frappe.set_route("Form", "Project", this.project)
+			() => this.project && !this.multi && frappe.set_route("Form", "Project", this.project)
 		);
 
 		// Appended, not html(): the page fields above (project picker, filters) live in page.main too.
@@ -204,8 +208,9 @@ class ProjectBoard {
 		this.bind_grid();
 
 		frappe.realtime.on("project_board_update", (d) => {
-			if (d && d.project === this.project) this.reload_soon();
+			if (d && this.projects.includes(d.project)) this.reload_soon();
 		});
+		$(window).on("scroll resize", () => this.stick_header());
 		this.reload_soon = frappe.utils.debounce(() => this.load(), 800);
 		setInterval(() => {
 			if (
@@ -215,6 +220,19 @@ class ProjectBoard {
 			)
 				this.load();
 		}, 60000);
+	}
+
+	// The chart is as tall as its tasks, so the page scrolls, not the chart: keep the header in view.
+	stick_header() {
+		const hdr = this.$grid && this.$grid.find(".pb-hdr").get(0);
+		if (!hdr || this.view === "projects") return;
+		const box = this.$scroll.get(0).getBoundingClientRect();
+		const head = document.querySelector(".page-head");
+		const limit = head ? head.getBoundingClientRect().bottom : 48;
+		const room = box.height - hdr.offsetHeight - PB_ROW;
+		hdr.style.transform = `translateY(${Math.round(
+			Math.min(Math.max(limit - box.top, 0), Math.max(room, 0))
+		)}px)`;
 	}
 
 	show_legend() {
@@ -378,6 +396,7 @@ class ProjectBoard {
 		const task = frappe.utils.get_query_params().task;
 		if (project !== this.project) {
 			this.project = project;
+			this.projects = project ? project.split(",").filter(Boolean) : [];
 			this.edit = false;
 			this.pending = {};
 			this.show_edit();
@@ -420,7 +439,10 @@ class ProjectBoard {
 		const token = ++this.req;
 		let data;
 		try {
-			data = await frappe.xcall(`${PB_API}.get_board`, { project: this.project });
+			const parts = await Promise.all(
+				this.projects.map((project) => frappe.xcall(`${PB_API}.get_board`, { project }))
+			);
+			data = parts.length > 1 ? this.merge(parts) : parts[0];
 		} catch (e) {
 			// A remembered project that is gone or closed to the user must not reopen every time.
 			if (this.stored("pb-project") === this.project) this.store("pb-project", "");
@@ -428,11 +450,52 @@ class ProjectBoard {
 		}
 		if (token !== this.req) return;
 		this.data = data;
-		this.page.set_title(data.project.project_name || data.project.name);
+		this.page.set_title(
+			this.multi
+				? __("{0} projects", [this.projects.length])
+				: data.project.project_name || data.project.name
+		);
 		this.index();
 		this.render();
 		if (first) this.scroll_today();
 		if (this.current && this.nodes[this.current]) this.refresh_drawer();
+	}
+
+	get multi() {
+		return this.projects.length > 1;
+	}
+
+	// Several projects on one board: tasks are keyed by name, so the lists simply join.
+	merge(parts) {
+		const base = parts[0];
+		const by_date = {};
+		const users = {};
+		const team = new Set();
+		parts.forEach((p) => {
+			p.holidays.forEach((h) => (by_date[h.date] ||= h));
+			Object.assign(users, p.users);
+			p.team.forEach((u) => team.add(u));
+			p.tasks.forEach((t) => (t.project ||= p.project.name));
+		});
+		return {
+			...base,
+			project: {
+				name: this.project,
+				project_name: __("{0} projects", [parts.length]),
+				company: base.project.company,
+			},
+			projects: parts.map((p) => p.project),
+			tasks: parts.flatMap((p) => p.tasks),
+			dependencies: parts.flatMap((p) => p.dependencies),
+			pauses: parts.flatMap((p) => p.pauses),
+			users,
+			team: [...team].sort(),
+			holidays: Object.values(by_date),
+			holiday_list: parts.map((p) => p.holiday_list).find(Boolean) || null,
+			missing_holiday_years: [...new Set(parts.flatMap((p) => p.missing_holiday_years))],
+			can_create: parts.some((p) => p.can_create),
+			project_time: null,
+		};
 	}
 
 	index() {
@@ -565,7 +628,26 @@ class ProjectBoard {
 			if (this.collapsed.has(name) && !f.q) return;
 			(this.kids[name] || []).forEach(walk);
 		};
-		this.roots.forEach(walk);
+		if (!this.multi) {
+			this.roots.forEach(walk);
+			return rows;
+		}
+		// One block per project, with its own header row.
+		this.data.projects.forEach((p) => {
+			const roots = this.roots.filter((r) => this.nodes[r].project === p.name && keep[r]);
+			if (!roots.length && filtering) return;
+			const group = `__grp:${p.name}`;
+			const open = !this.collapsed.has(group) || f.q;
+			rows.push({
+				group: true,
+				name: group,
+				project: p.name,
+				project_name: p.project_name || p.name,
+				open: !this.collapsed.has(group),
+				count: this.data.tasks.filter((t) => t.project === p.name && !this.is_done(t)).length,
+			});
+			if (open) roots.forEach(walk);
+		});
 		return rows;
 	}
 
@@ -607,6 +689,7 @@ class ProjectBoard {
 		this.render_selection();
 		this.render_alerts();
 		this.render_footer();
+		this.stick_header();
 	}
 
 	header_html(LEFT, W) {
@@ -708,7 +791,21 @@ class ProjectBoard {
 		return html;
 	}
 
+	group_html(g, W) {
+		return `
+			<div class="pb-row pb-grp" data-grp="${pb_esc(g.name)}">
+				<div class="pb-tree" style="width:${this.LEFT}px">
+					<span class="pb-caret"><i class="fa fa-caret-${g.open ? "down" : "right"}"></i></span>
+					<b class="pb-subj">${pb_esc(g.project_name)}</b>
+					<span class="text-muted small">${pb_esc(g.project)}</span>
+					<span class="pb-badge" title="${pb_esc(__("Open tasks"))}">${g.count}</span>
+				</div>
+				<div class="pb-time" style="width:${W}px"></div>
+			</div>`;
+	}
+
 	row_html(t, W) {
+		if (t.group) return this.group_html(t, W);
 		const kids = this.kids[t.name] || [];
 		const collapsed = this.collapsed.has(t.name);
 		const cls = [
@@ -1195,7 +1292,25 @@ class ProjectBoard {
 			<label class="pb-toggle"><input type="checkbox" data-popt="closed" ${opts.closed ? "checked" : ""}>
 				${__("Show closed")}</label>
 			<span class="text-muted small">${__("{0} projects", [rows.length])}</span>
+			<button class="btn btn-xs btn-primary pb-open-picked"></button>
 		</div><div class="pb-projects-table"></div>`);
+		const picked_btn = () => {
+			const n = this.picked.size;
+			$p.find(".pb-open-picked")
+				.toggle(n > 0)
+				.html(`<i class="fa fa-object-group"></i> ${pb_esc(__("Show selected: {0}", [n]))}`);
+		};
+		picked_btn();
+		$p.find(".pb-open-picked").on("click", () => {
+			this.hide_projects();
+			frappe.set_route("project-board", [...this.picked].join(","));
+		});
+		$p.off("change.pick").on("change.pick", "[data-pick]", (e) => {
+			const name = $(e.currentTarget).attr("data-pick");
+			if (e.currentTarget.checked) this.picked.add(name);
+			else this.picked.delete(name);
+			picked_btn();
+		});
 		$p.find("[data-popt]").on("change", (e) => {
 			opts[$(e.currentTarget).attr("data-popt")] = e.currentTarget.checked;
 			this.render_projects();
@@ -1226,6 +1341,15 @@ class ProjectBoard {
 				else this.load();
 			},
 			columns: [
+				{
+					key: "picked",
+					label: "",
+					sortable: false,
+					html: (r) =>
+						`<input type="checkbox" data-pick="${pb_esc(r.name)}" ${
+							this.picked.has(r.name) ? "checked" : ""
+						} title="${pb_esc(__("Select several projects"))}">`,
+				},
 				{
 					key: "project_name",
 					label: __("Project"),
@@ -1270,11 +1394,21 @@ class ProjectBoard {
 	render_alerts() {
 		const d = this.data;
 		this.$root.find(".pb-projhead").html(
-			`<span class="pb-projname">${pb_esc(d.project.project_name || d.project.name)}</span>
+			this.multi
+				? `<span class="pb-projname">${pb_esc(d.project.project_name)}</span>
+				${d.projects
+					.map(
+						(p) =>
+							`<a class="pb-task-chip" href="/desk/project-board/${encodeURIComponent(p.name)}"
+								title="${pb_esc(p.name)}">${pb_esc(p.project_name || p.name)}</a>`
+					)
+					.join("")}`
+				: `<span class="pb-projname">${pb_esc(d.project.project_name || d.project.name)}</span>
 			<a class="text-muted small" href="${pb_esc(frappe.utils.get_form_link("Project", d.project.name))}">${pb_esc(
-				d.project.name
-			)}</a>`
+						d.project.name
+				  )}</a>`
 		);
+		this.render_person();
 		const link = (doctype, name, label) =>
 			`<a href="${pb_esc(
 				name ? frappe.utils.get_form_link(doctype, name) : `/app/${frappe.router.slug(doctype)}`
@@ -1318,19 +1452,42 @@ class ProjectBoard {
 			);
 	}
 
+	// With a person picked: a button that opens every project they work in on one board.
+	async render_person() {
+		const user = this.filters.assignee;
+		const $head = this.$root.find(".pb-projhead");
+		$head.find(".pb-person-btn").remove();
+		if (!user || this.multi || !this.data) return;
+		const cache = this.person_cache;
+		const list = await (cache[user] ||= frappe.xcall(`${PB_API}.get_person_projects`, { user }));
+		if (this.filters.assignee !== user || this.multi) return;
+		const names = list.map((p) => p.name);
+		if (!this.projects.every((p) => names.includes(p)) && this.projects.length)
+			names.push(...this.projects);
+		const all = [...new Set(names)];
+		if (all.length < 2) return;
+		$head.find(".pb-person-btn").remove();
+		$(`<button class="btn btn-xs btn-default pb-person-btn"><i class="fa fa-object-group"></i>
+			${pb_esc(__("All projects of {0}: {1}", [this.user_name(user), all.length]))}</button>`)
+			.on("click", () => frappe.set_route("project-board", all.join(",")))
+			.appendTo($head);
+	}
+
 	render_footer() {
 		const cur = this.data.currency;
 		const money = (v) => format_currency(v, cur, 0);
 		const sum = (names) => names.reduce((s, n) => s + flt(this.nodes[n] && this.nodes[n].spent), 0);
 		const all = this.data.tasks.map((t) => t.name);
-		const visible = this.visible.map((t) => t.name);
+		const visible = this.visible.filter((t) => !t.group).map((t) => t.name);
 		this.sum_sets = {
 			visible: { names: visible, title: __("Visible tasks") },
-			project: { names: all, title: __("Project") },
+			project: { names: all, title: this.multi ? __("All projects") : __("Project") },
 		};
 		const parts = [
 			`<span class="pb-sum" data-key="visible">${__("Visible")}: <b>${money(sum(visible))}</b></span>`,
-			`<span class="pb-sum" data-key="project">${__("Project")}: <b>${money(sum(all))}</b></span>`,
+			`<span class="pb-sum" data-key="project">${
+				this.multi ? __("All projects") : __("Project")
+			}: <b>${money(sum(all))}</b></span>`,
 		];
 		const a = this.sel.a && this.nodes[this.sel.a];
 		if (a) {
@@ -1392,6 +1549,9 @@ class ProjectBoard {
 				this.scroll_to_task(name);
 			}
 		});
+		this.$grid.on("click", ".pb-grp .pb-tree", (e) => {
+			this.toggle($(e.currentTarget).closest(".pb-row").attr("data-grp"));
+		});
 		this.$grid.on("mouseenter", ".pb-row[data-name]", (e) => {
 			if (!document.body.classList.contains("pb-panning")) {
 				this.highlight($(e.currentTarget).attr("data-name"));
@@ -1429,7 +1589,7 @@ class ProjectBoard {
 		const x0 = e.pageX;
 		const y0 = e.pageY;
 		const left0 = this.$scroll.scrollLeft();
-		const top0 = this.$scroll.scrollTop();
+		const top0 = $(window).scrollTop();
 		let moved = false;
 		$(document)
 			.on("mousemove.pbpan", (ev) => {
@@ -1440,7 +1600,8 @@ class ProjectBoard {
 					moved = true;
 					$("body").addClass("pb-panning");
 				}
-				this.$scroll.scrollLeft(left0 - dx).scrollTop(top0 - dy);
+				this.$scroll.scrollLeft(left0 - dx);
+				$(window).scrollTop(top0 - dy);
 			})
 			.on("mouseup.pbpan", () => {
 				$(document).off("mousemove.pbpan mouseup.pbpan");
@@ -1605,6 +1766,8 @@ class ProjectBoard {
 	task_dialog(defaults) {
 		if (!this.project) return;
 		const locked = defaults.parent_task && this.nodes[defaults.parent_task];
+		const project_of = () =>
+			this.multi ? (locked && locked.project) || (d && d.get_value("project")) || null : this.project;
 		const kinds = [
 			...(locked ? [] : [{ value: "task", label: __("Task") }]),
 			{ value: "subtask", label: __("Subtask") },
@@ -1614,6 +1777,26 @@ class ProjectBoard {
 		const d = new frappe.ui.Dialog({
 			title: locked ? __("New subtask of {0}", [locked.subject]) : __("New Task"),
 			fields: [
+				...(this.multi
+					? [
+							{
+								fieldname: "project",
+								label: __("Project"),
+								fieldtype: "Link",
+								options: "Project",
+								reqd: 1,
+								default: (locked && locked.project) || this.projects[0],
+								read_only: locked ? 1 : 0,
+								get_query: () => ({ filters: { name: ["in", this.projects] } }),
+								change: () => {
+									const p = this.data.projects.find(
+										(x) => x.name === d.get_value("project")
+									);
+									if (p) d.set_value("custom_is_billable", cint(p.custom_is_billable));
+								},
+							},
+					  ]
+					: []),
 				{
 					fieldname: "kind",
 					label: __("Type"),
@@ -1632,7 +1815,7 @@ class ProjectBoard {
 					read_only: locked ? 1 : 0,
 					depends_on: locked ? "" : "eval:doc.kind=='subtask'",
 					mandatory_depends_on: locked ? "" : "eval:doc.kind=='subtask'",
-					get_query: () => ({ filters: { project: this.project } }),
+					get_query: () => ({ filters: { project: project_of() } }),
 				},
 				{
 					fieldname: "after_task",
@@ -1644,8 +1827,8 @@ class ProjectBoard {
 					description: __("The new task can start only when this task is completed"),
 					get_query: () => ({
 						filters: locked
-							? { project: this.project, parent_task: locked.name }
-							: { project: this.project },
+							? { project: project_of(), parent_task: locked.name }
+							: { project: project_of() },
 					}),
 					change: () => apply_after(),
 				},
@@ -1691,7 +1874,7 @@ class ProjectBoard {
 				d.disable_primary_action();
 				try {
 					const name = await frappe.xcall(`${PB_API}.create_task`, {
-						project: this.project,
+						project: values.project || this.project,
 						subject: values.subject,
 						parent_task,
 						exp_start_date: values.exp_start_date,
@@ -2392,7 +2575,9 @@ class ProjectBoard {
 					fieldtype: "Link",
 					options: "Task",
 					description: __("Can start only when that task is completed"),
-					get_query: () => ({ filters: { project: this.project, name: ["!=", t.name] } }),
+					get_query: () => ({
+						filters: { project: t.project || this.project, name: ["!=", t.name] },
+					}),
 				},
 				{
 					fieldname: "custom_is_billable",
@@ -2726,7 +2911,10 @@ class ProjectBoard {
 				secondary_action_label: __("New Purchase Invoice"),
 				secondary_action: () => {
 					d.hide();
-					frappe.new_doc("Purchase Invoice", { custom_task: t.name, project: this.project });
+					frappe.new_doc("Purchase Invoice", {
+						custom_task: t.name,
+						project: t.project || this.project,
+					});
 				},
 			});
 			d.show();

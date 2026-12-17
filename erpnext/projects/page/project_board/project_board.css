@@ -73,8 +73,8 @@
 
 .pb-scroll {
 	position: relative;
-	overflow: auto;
-	height: calc(100vh - 330px);
+	overflow-x: auto;
+	overflow-y: hidden;
 	min-height: 320px;
 	border: 1px solid var(--border-color);
 	border-radius: var(--border-radius-md);
@@ -1099,4 +1099,22 @@ body.pb-dragging * {
 	margin-right: 10px;
 	font-weight: 400;
 	color: var(--text-muted);
+}
+
+/* The chart grows with the page; its header follows the page scroll (see ProjectBoard.stick_header). */
+.pb-hdr {
+	will-change: transform;
+}
+
+.pb-row.pb-grp {
+	background: var(--bg-light-gray, #f3f3f3);
+	font-weight: 600;
+}
+
+.pb-row.pb-grp .pb-tree {
+	background: var(--bg-light-gray, #f3f3f3);
+}
+
+.pb-person-btn {
+	margin-left: 12px;
 }

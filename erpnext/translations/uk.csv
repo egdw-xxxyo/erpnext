@@ -20147,3 +20147,7 @@ Could not load approvals.,Не вдалося завантажити погод�
 Could not load approval items.,Не вдалося завантажити позиції документа.
 This approval is no longer pending. Refresh the list.,Документ більше не очікує погодження. Оновіть список.
 This action is not available for the current approval.,Ця дія недоступна на поточному етапі погодження.
+All projects,Усі проєкти
+All projects of {0}: {1},Усі проєкти: {0} ({1})
+Show selected: {0},Показати вибрані: {0}
+Select several projects,Вибрати кілька проєктів
