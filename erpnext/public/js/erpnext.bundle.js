@@ -84,5 +84,6 @@ import "./access_control/role_change.js";
 import "./access_control/sensitive_data.js";
 import "./access_control/permission_log.js";
 import "./ai_helper/ai_error_helper.js";
+import "./utils/message_log.js";
 
 // import { sum } from 'frappe/public/utils/util.js'
