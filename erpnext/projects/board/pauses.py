@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, now_datetime
 
+from erpnext.projects.board import work
 from erpnext.projects.board.dod import CLOSED
 
 
@@ -29,6 +30,7 @@ def pause(task, reason_type=None, comment=None):
 	for name in targets:
 		_insert_row(name, now, reason_type, comment, user, None if name == task else task)
 		frappe.db.set_value("Task", name, "custom_is_paused", 1, update_modified=False)
+		work.stop_all(name, "Paused")
 
 	reason = f"{reason_type}: " if reason_type else ""
 	text = _("Task paused. {0}{1}").format(reason, comment)

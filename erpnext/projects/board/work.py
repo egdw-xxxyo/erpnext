@@ -1,8 +1,9 @@
 """Who worked on a task and for how long: Start / Pause / Stop work buttons.
 
 Every stretch of work is a `Task Work Log` record (user, start, end, hours). Records are written
-only here and nobody can edit them. Start assigns the task to the user; a user may work on several
-tasks at once. Finishing or cancelling a task stops everyone still working on it.
+only here and nobody can edit them. Start assigns the task to the user and moves it to In Progress;
+a user may work on several tasks at once. Time runs only while the task is In Progress: the moment
+its status changes to anything else, or it is paused, every open session is closed and logged.
 """
 
 import frappe
@@ -13,6 +14,7 @@ from frappe.utils import flt, get_datetime, now_datetime, time_diff_in_seconds
 from erpnext.projects.board.dod import CLOSED
 
 DOCTYPE = "Task Work Log"
+IN_PROGRESS = "In Progress"
 
 
 @frappe.whitelist()
@@ -30,8 +32,9 @@ def start(task: str):
 	now = now_datetime()
 	if user not in (frappe.parse_json(doc.get("_assign") or "[]") or []):
 		assign_to._add({"assign_to": [user], "doctype": "Task", "name": task}, ignore_permissions=True)
-	if doc.status == "New":
-		frappe.db.set_value("Task", task, "status", "In Progress")
+	if doc.status != IN_PROGRESS:
+		frappe.db.set_value("Task", task, "status", IN_PROGRESS)
+		doc.add_comment("Info", _("Status changed to {0}: work started").format(_(IN_PROGRESS)))
 
 	frappe.get_doc(
 		{
@@ -127,14 +130,16 @@ def working_now(tasks):
 	return result
 
 
-def stop_when_finished(doc, method=None):
-	if doc.status not in CLOSED:
-		return
+def stop_unless_in_progress(doc, method=None):
+	"""Only an In Progress task takes time: any other status closes the open sessions."""
+	if doc.status != IN_PROGRESS:
+		stop_all(doc.name, "Stopped")
+
+
+def stop_all(task, how="Stopped"):
 	now = now_datetime()
-	for row in frappe.get_all(
-		DOCTYPE, filters={"task": doc.name, "ended_on": ["is", "not set"]}, pluck="name"
-	):
-		_close(row, now, "Stopped")
+	for row in frappe.get_all(DOCTYPE, filters={"task": task, "ended_on": ["is", "not set"]}, pluck="name"):
+		_close(row, now, how)
 
 
 def _end(task, how):

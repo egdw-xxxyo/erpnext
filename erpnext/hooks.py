@@ -1040,7 +1040,7 @@ doc_events = {
 		"on_update": [
 			"erpnext.projects.task_payments.sync_task_hierarchy_summary",
 			"erpnext.projects.board.dod.on_task_update",
-			"erpnext.projects.board.work.stop_when_finished",
+			"erpnext.projects.board.work.stop_unless_in_progress",
 			"erpnext.projects.page.project_board.project_board.publish_update",
 		],
 		"on_trash": "erpnext.projects.board.dod.on_task_trash",
