@@ -1148,3 +1148,87 @@ body.pb-dragging * {
 .pb-person-btn {
 	margin-left: 12px;
 }
+
+.pb-people {
+	cursor: pointer;
+}
+
+.pb-inv-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 10px;
+}
+
+.pb-inv-who {
+	display: flex;
+	flex-direction: column;
+	flex: none;
+	width: 170px;
+}
+
+.pb-inv-line {
+	flex: 1;
+	min-width: 0;
+}
+
+.pb-inv-track {
+	position: relative;
+	height: 22px;
+	border-radius: 4px;
+	background: var(--bg-light-gray, #f3f3f3);
+	overflow: hidden;
+}
+
+.pb-inv-seg {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+}
+
+.pb-inv-stops {
+	position: relative;
+	height: 6px;
+	margin-top: 2px;
+}
+
+.pb-inv-pause {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	border-radius: 3px;
+	background: var(--red-400, #e8706f);
+}
+
+.pb-inv-axis {
+	position: relative;
+	flex: 1;
+	height: 16px;
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.pb-inv-axis span {
+	position: absolute;
+	white-space: nowrap;
+}
+
+.pb-inv-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	margin-top: 8px;
+}
+
+.pb-inv-key {
+	display: inline-block;
+	width: 22px;
+	height: 10px;
+	margin-right: 4px;
+	border-radius: 2px;
+	vertical-align: middle;
+}
+
+.pb-inv-key-stop {
+	background: var(--red-400, #e8706f);
+}

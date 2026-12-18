@@ -7,7 +7,7 @@ from frappe import _
 from frappe.desk.form import assign_to
 from frappe.utils import add_days, cint, getdate
 
-from erpnext.projects.board import availability, expenses, pauses, spend, timing, work
+from erpnext.projects.board import availability, expenses, involvement, pauses, spend, timing, work
 
 TASK_FIELDS = [
 	"name",
@@ -155,6 +155,12 @@ def get_board(project: str):
 			"Task Pause Reason", filters={"is_active": 1}, pluck="name", order_by="creation asc"
 		),
 	}
+
+
+@frappe.whitelist()
+def get_involvement(task: str):
+	"""Per person: when they worked on the task, with what share of their time, and their pauses."""
+	return involvement.for_task(task)
 
 
 @frappe.whitelist()

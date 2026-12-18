@@ -20162,3 +20162,9 @@ Keep In Progress,Залишити «В роботі»
 "You are the last one working on this task. If it cannot go on, mark it Blocked or Awaiting Info.","Ви останній, хто працює над цією задачею. Якщо вона не може продовжуватись, позначте її «Заблокована» або «Очікує інформацію»."
 The task can only be moved to Blocked or Awaiting Info,Задачу можна перевести лише в «Заблокована» або «Очікує інформацію»
 Other people are still working on the task,Інші люди ще працюють над задачею
+Who works on it and how much,Хто працює і скільки
+Involvement: {0},Залученість: {0}
+"{0} tasks at once, {1}% of time","{0} задач одночасно, {1}% часу"
+100% of time,100% часу
+All their time,Весь їхній час
+"Shared with other tasks (50%, 33%...)","Ділять час з іншими задачами (50%, 33%...)"

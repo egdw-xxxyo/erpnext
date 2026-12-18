@@ -905,7 +905,9 @@ class ProjectBoard {
 					<span class="pb-subj" data-act="info" title="${pb_esc(t.subject)}">${pb_esc(t.subject)}</span>
 					<span class="pb-chatcol">${chat}</span>
 					<span class="pb-badges">${badges.join("")}</span>
-					<span class="pb-people">${people}</span>
+					<span class="pb-people" data-act="people" title="${pb_esc(
+						__("Who works on it and how much")
+					)}">${people}</span>
 					${add}
 					<span class="pb-cols">${cols}</span>
 				</div>
@@ -1534,6 +1536,7 @@ class ProjectBoard {
 			else if (act === "new") this.task_dialog({});
 			else if (act === "chat") this.open(name, "chat");
 			else if (act === "why") this.show_warnings(name);
+			else if (act === "people") this.involvement_dialog(name);
 			else if (act === "info") this.toggle_open(name);
 			else if (act === "expand-all") this.set_all_collapsed(false);
 			else if (act === "collapse-all") this.set_all_collapsed(true);
@@ -2196,6 +2199,104 @@ class ProjectBoard {
 				on_remove($b.attr("data-task"), $b.attr("data-row"));
 			});
 		}
+	}
+
+	// One line per person over time: solid while the task had all their time, striped when they
+	// shared it with other tasks (half, a third...), red for the stretches they stopped.
+	async involvement_dialog(name) {
+		const t = this.nodes[name];
+		const d = new frappe.ui.Dialog({
+			title: __("Involvement: {0}", [t.subject]),
+			size: "extra-large",
+			fields: [{ fieldtype: "HTML", fieldname: "chart" }],
+		});
+		d.show();
+		const $c = d.fields_dict.chart.$wrapper.html(`<div class="text-muted">${__("Loading")}...</div>`);
+		const r = await frappe.xcall(`${PB_API}.get_involvement`, { task: name });
+		const people = r.people.filter((p) => p.segments.length || p.pauses.length);
+		if (!r.from || !people.length) {
+			$c.html(`<div class="text-muted">${__("Nobody has logged work on this task yet")}</div>`);
+			return;
+		}
+		let lo = pb_wall(r.from);
+		let hi = Math.max(pb_wall(r.to), lo + 3600000);
+		const pad = (hi - lo) * 0.02;
+		lo -= pad;
+		hi += pad;
+		const pos = (s) => (((pb_wall(s) - lo) / (hi - lo)) * 100).toFixed(3);
+		const wide = (a, b) => Math.max(((pb_wall(b) - pb_wall(a)) / (hi - lo)) * 100, 0.25).toFixed(3);
+		const short = hi - lo < 2 * 86400000;
+		const fmt = (s) =>
+			frappe.datetime.str_to_user(String(s).slice(0, short ? 19 : 10)).replace(/:\d\d$/, "");
+		const ticks = Array.from({ length: 6 }, (_v, i) => lo + ((hi - lo) * i) / 5)
+			.map(
+				(ms, i) =>
+					`<span style="left:${(i * 20).toFixed(1)}%">${pb_esc(
+						fmt(new Date(ms).toISOString().replace("T", " "))
+					)}</span>`
+			)
+			.join("");
+		const color = "var(--green-500, #2f9d58)";
+		const fill = (share) =>
+			share >= 0.999
+				? color
+				: `repeating-linear-gradient(90deg, ${color} 0 ${(share * 8).toFixed(1)}px, transparent ${(
+						share * 8
+				  ).toFixed(1)}px 8px)`;
+		const rows = people
+			.map((p) => {
+				const segs = p.segments
+					.map(
+						(s) =>
+							`<div class="pb-inv-seg" style="left:${pos(s.from)}%;width:${wide(
+								s.from,
+								s.to
+							)}%;background:${fill(s.share)}" title="${pb_esc(
+								`${fmt(s.from)} – ${fmt(s.to)}: ${
+									s.tasks > 1
+										? __("{0} tasks at once, {1}% of time", [
+												s.tasks,
+												Math.round(s.share * 100),
+										  ])
+										: __("100% of time")
+								} · ${erpnext.task_work.duration(s.hours)}`
+							)}"></div>`
+					)
+					.join("");
+				const stops = p.pauses
+					.map(
+						(x) =>
+							`<div class="pb-inv-pause" style="left:${pos(x.from)}%;width:${wide(
+								x.from,
+								x.to
+							)}%" title="${pb_esc(
+								`${fmt(x.from)} – ${x.open ? __("now") : fmt(x.to)}: ${x.reason || ""} ${
+									x.comment || ""
+								}`
+							)}"></div>`
+					)
+					.join("");
+				return `<div class="pb-inv-row">
+					<div class="pb-inv-who">${erpnext.entity.user(
+						{ user: p.user, full_name: p.full_name, user_image: p.user_image },
+						{ size: 20 }
+					)}<span class="text-muted small">${pb_esc(
+					erpnext.task_work.duration(p.hours)
+				)}</span></div>
+					<div class="pb-inv-line"><div class="pb-inv-track">${segs}</div><div class="pb-inv-stops">${stops}</div></div>
+				</div>`;
+			})
+			.join("");
+		$c.html(`<div class="pb-inv">
+			${rows}
+			<div class="pb-inv-row"><div class="pb-inv-who"></div><div class="pb-inv-axis">${ticks}</div></div>
+			<div class="pb-inv-legend text-muted small">
+				<span><i class="pb-inv-key" style="background:${color}"></i> ${__("All their time")}</span>
+				<span><i class="pb-inv-key" style="background:${fill(0.5)}"></i> ${__(
+			"Shared with other tasks (50%, 33%...)"
+		)}</span>
+				<span><i class="pb-inv-key pb-inv-key-stop"></i> ${__("Stopped working")}</span>
+			</div></div>`);
 	}
 
 	bottlenecks() {
