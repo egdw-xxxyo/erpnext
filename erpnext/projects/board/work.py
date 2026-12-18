@@ -15,6 +15,7 @@ from erpnext.projects.board.dod import CLOSED
 
 DOCTYPE = "Task Work Log"
 IN_PROGRESS = "In Progress"
+STARTABLE = ("New", IN_PROGRESS)
 
 
 @frappe.whitelist()
@@ -23,6 +24,10 @@ def start(task: str):
 	doc.check_permission("read")
 	if doc.status in CLOSED:
 		frappe.throw(_("A completed or cancelled task cannot be worked on"))
+	if doc.status not in STARTABLE:
+		frappe.throw(
+			_("Work can only be done on a task that is In Progress. Change the status of the task first")
+		)
 	if doc.get("custom_is_paused"):
 		frappe.throw(_("The task is paused. Resume it first"))
 	user = frappe.session.user
@@ -51,13 +56,13 @@ def start(task: str):
 
 
 @frappe.whitelist()
-def pause(task: str, reason_type: str | None = None, comment: str | None = None):
-	return _end(task, "Paused", reason_type, comment)
+def pause(task: str, reason_type: str | None = None, comment: str | None = None, move_to: str | None = None):
+	return _end(task, "Paused", reason_type, comment, move_to)
 
 
 @frappe.whitelist()
-def stop(task: str, reason_type: str | None = None, comment: str | None = None):
-	return _end(task, "Stopped", reason_type, comment)
+def stop(task: str, reason_type: str | None = None, comment: str | None = None, move_to: str | None = None):
+	return _end(task, "Stopped", reason_type, comment, move_to)
 
 
 @frappe.whitelist()
@@ -143,7 +148,7 @@ def stop_all(task, how="Stopped"):
 		_close(row, now, how)
 
 
-def _end(task, how, reason_type=None, comment=None):
+def _end(task, how, reason_type=None, comment=None, move_to=None):
 	"""Close the user's sessions and record why in the task's pauses (kind Person)."""
 	frappe.has_permission("Task", "read", task, throw=True)
 	comment = (comment or "").strip()
@@ -157,9 +162,23 @@ def _end(task, how, reason_type=None, comment=None):
 	for row in rows:
 		_close(row, now, how)
 	from erpnext.projects.board import pauses
+	from erpnext.projects.board.holds import HOLD
 
 	_end_person_pauses(task, user, now)
-	pauses._insert_row(task, now, reason_type, comment, user, None, kind="Person")
+	if move_to:
+		# The last one to stop may hold the whole task: its hold row carries the reason.
+		if move_to not in HOLD:
+			frappe.throw(_("The task can only be moved to Blocked or Awaiting Info"))
+		if frappe.db.exists(DOCTYPE, {"task": task, "ended_on": ["is", "not set"]}):
+			frappe.throw(_("Other people are still working on the task"))
+		doc = frappe.get_doc("Task", task)
+		doc.check_permission("write")
+		doc.status = move_to
+		doc.custom_hold_reason = reason_type
+		doc.custom_hold_comment = comment
+		doc.save()
+	else:
+		pauses._insert_row(task, now, reason_type, comment, user, None, kind="Person")
 	reason = f"{reason_type}: " if reason_type else ""
 	frappe.get_doc("Task", task).add_comment(
 		"Info",

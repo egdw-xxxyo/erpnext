@@ -20156,3 +20156,9 @@ Why do you stop working on the task? It is recorded in the task's pauses.,Чом
 Say why you stop working on the task,Вкажіть, чому ви припиняєте роботу над задачею
 {0} stopped work on the task. {1}{2},{0} припинив(ла) роботу над задачею. {1}{2}
 Rate per hour,Ставка за годину
+Work can only be done on a task that is In Progress. Change the status of the task first,Працювати можна лише над задачею у статусі «В роботі». Спершу змініть статус задачі
+Change the task status,Змінити статус задачі
+Keep In Progress,Залишити «В роботі»
+"You are the last one working on this task. If it cannot go on, mark it Blocked or Awaiting Info.","Ви останній, хто працює над цією задачею. Якщо вона не може продовжуватись, позначте її «Заблокована» або «Очікує інформацію»."
+The task can only be moved to Blocked or Awaiting Info,Задачу можна перевести лише в «Заблокована» або «Очікує інформацію»
+Other people are still working on the task,Інші люди ще працюють над задачею

@@ -67,7 +67,7 @@ frappe.provide("erpnext.task_work");
 			const action = $b.attr("data-tw");
 			try {
 				// Stopping always says why: the reason lands in the task's Pauses.
-				const why = action === "start" ? {} : await W.ask_reason(action);
+				const why = action === "start" ? {} : await W.ask_reason(action, state);
 				if (!why) return;
 				const next = await frappe.xcall(`${API}.${action}`, { task, ...why });
 				W.controls($wrap, task, next, on_change);
@@ -79,7 +79,14 @@ frappe.provide("erpnext.task_work");
 	};
 
 	// Resolves with {reason_type, comment}, or null when the dialog is closed.
-	W.ask_reason = (action) =>
+	W.ask_reason = (action, state) => {
+		// The last one working may also hold the whole task.
+		const me = frappe.session.user;
+		const last = !((state && state.people) || []).some((p) => p.working_since && p.user !== me);
+		return W.reason_dialog(action, last);
+	};
+
+	W.reason_dialog = (action, last) =>
 		new Promise((resolve) => {
 			let done = false;
 			const d = new frappe.ui.Dialog({
@@ -102,12 +109,33 @@ frappe.provide("erpnext.task_work");
 							"Why do you stop working on the task? It is recorded in the task's pauses."
 						),
 					},
+					...(last
+						? [
+								{
+									fieldname: "move_to",
+									label: __("Change the task status"),
+									fieldtype: "Select",
+									options: [
+										{ value: "", label: __("Keep In Progress") },
+										{ value: "Blocked", label: __("Blocked") },
+										{ value: "Awaiting Info", label: __("Awaiting Info") },
+									],
+									description: __(
+										"You are the last one working on this task. If it cannot go on, mark it Blocked or Awaiting Info."
+									),
+								},
+						  ]
+						: []),
 				],
 				primary_action_label: action === "stop" ? __("Stop work") : __("Pause work"),
 				primary_action: (values) => {
 					done = true;
 					d.hide();
-					resolve({ reason_type: values.reason_type, comment: values.comment });
+					resolve({
+						reason_type: values.reason_type,
+						comment: values.comment,
+						...(values.move_to ? { move_to: values.move_to } : {}),
+					});
 				},
 			});
 			d.onhide = () => !done && resolve(null);
