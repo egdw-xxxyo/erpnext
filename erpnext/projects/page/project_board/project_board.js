@@ -2605,9 +2605,8 @@ class ProjectBoard {
 		const detail = this.detail;
 		if (!t || !detail || detail.name !== t.name) return;
 		this.$drawer.find(".pb-dr-title").html(`
-			<span class="pb-dot pb-st-${pb_slug(t.status)}"></span>
-			<span class="pb-dr-subject">${pb_esc(t.subject)}</span>
-			<span class="text-muted small pb-dr-status">${pb_esc(__(t.status))}</span>`);
+			<span class="pb-dr-stbadge pb-st-${pb_slug(t.status)}">${pb_esc(__(t.status))}</span>
+			<span class="pb-dr-subject">${pb_esc(t.subject)}</span>`);
 		this.$drawer
 			.find(".pb-dr-save")
 			.toggle(!!detail.can_write && ["description", "details"].includes(this.drawer_tab));
