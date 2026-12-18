@@ -14,6 +14,7 @@ from frappe import _
 from frappe.utils import cint, cstr, flt, formatdate, getdate
 from hrms.utils import get_date_range
 
+from erpnext.hr.holiday_lists import lists_for
 from erpnext.payroll_ua import attendance_notes, sick_marking, sick_rules
 from erpnext.payroll_ua.attendance_marks import get_leave_abbreviations, get_unpaid_leave_types
 from erpnext.payroll_ua.doctype.attendance_sheet_approval.attendance_sheet_approval import (
@@ -428,7 +429,7 @@ def get_holiday_map(employees: dict, company: str, from_date, to_date) -> dict:
 		holidays = frappe.get_all(
 			"Holiday",
 			filters={
-				"parent": holiday_list,
+				"parent": ["in", lists_for(holiday_list)],
 				"holiday_date": ("between", [from_date, to_date]),
 			},
 			fields=["holiday_date", "weekly_off"],

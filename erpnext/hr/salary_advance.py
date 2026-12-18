@@ -27,6 +27,7 @@ from frappe import _
 from frappe.utils import add_days, cint, date_diff, flt, get_last_day, getdate
 
 from erpnext.hr import average_pay, payroll_tax
+from erpnext.hr.holiday_lists import lists_for
 from erpnext.hr.salary_split import employment_rate_on, salary_parts_on
 
 ADVANCE_COMPONENT = "Аванс"
@@ -720,7 +721,10 @@ def _holiday_dates(holiday_list, start, end, cache) -> set:
 				getdate(row.holiday_date)
 				for row in frappe.get_all(
 					"Holiday",
-					filters={"parent": holiday_list, "holiday_date": ["between", [start, end]]},
+					filters={
+						"parent": ["in", lists_for(holiday_list)],
+						"holiday_date": ["between", [start, end]],
+					},
 					fields=["holiday_date"],
 				)
 			}
@@ -768,7 +772,18 @@ def _working_days(start, end, holiday_list):
 	if not holiday_list:
 		return days
 
-	holidays = frappe.db.count("Holiday", {"parent": holiday_list, "holiday_date": ["between", [start, end]]})
+	holidays = len(
+		set(
+			frappe.get_all(
+				"Holiday",
+				filters={
+					"parent": ["in", lists_for(holiday_list)],
+					"holiday_date": ["between", [start, end]],
+				},
+				pluck="holiday_date",
+			)
+		)
+	)
 
 	return days - holidays
 
@@ -924,7 +939,10 @@ def attendance_calendar(employee: str, start: str, end: str, part: str = "offici
 			}
 			for row in frappe.get_all(
 				"Holiday",
-				filters={"parent": holiday_list, "holiday_date": ("between", [start, end])},
+				filters={
+					"parent": ["in", lists_for(holiday_list)],
+					"holiday_date": ("between", [start, end]),
+				},
 				fields=["holiday_date", "description", "weekly_off"],
 			)
 		}

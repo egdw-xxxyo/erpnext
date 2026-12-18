@@ -16,6 +16,8 @@ from datetime import datetime, time, timedelta
 import frappe
 from frappe.utils import get_datetime, getdate, now_datetime
 
+from erpnext.hr.holiday_lists import lists_for
+
 CLOSED = ("Completed", "Cancelled")
 
 
@@ -31,7 +33,7 @@ def holiday_calendar(company):
 		fields.append("is_half_day")
 	rows = frappe.get_all(
 		"Holiday",
-		filters={"parent": holiday_list, "parenttype": "Holiday List"},
+		filters={"parent": ["in", lists_for(holiday_list)], "parenttype": "Holiday List"},
 		fields=fields,
 		order_by="holiday_date asc",
 	)
