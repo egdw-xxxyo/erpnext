@@ -87,11 +87,6 @@ function card_net(official) {
 	return flt(gross - flt(gross * withheld_cached.pit, 2) - flt(gross * withheld_cached.levy, 2), 2);
 }
 
-// Оклад, з якого після податків виходить така сума на картку.
-function gross_from_net(net) {
-	return flt(flt(net) / (1 - withheld_cached.pit - withheld_cached.levy), 2);
-}
-
 function in_hand(official, cash) {
 	return flt(card_net(official) + flt(cash), 2);
 }
@@ -508,6 +503,8 @@ function show_details(frm, row) {
 					"What the employee gets in hand: the amount accrued to the card plus the cash part."
 				),
 				default: flt(row.new_in_hand),
+				// Без готівки платять лише офіційну частину: сума на руки з неї й виходить.
+				read_only: cint(row.official_only),
 				onchange: () => update_dialog_cash(dialog),
 			},
 			{ fieldtype: "Column Break" },
@@ -602,6 +599,12 @@ function show_details(frm, row) {
 
 function update_dialog_cash(dialog) {
 	if (!dialog) return;
+
+	if (dialog.fields_dict.new_in_hand.df.read_only) {
+		dialog.set_value("new_in_hand", card_net(dialog.get_value("new_official")));
+		dialog.set_value("new_cash", 0);
+		return;
+	}
 
 	dialog.set_value(
 		"new_cash",
@@ -831,6 +834,8 @@ function fill_rows(frm, values, minimum) {
 
 	(frm.doc.employees || []).forEach((row) => {
 		if (values.changed_only && !changed(row)) return;
+		// «Разом ЗП» без готівки не править: вона виходить з офіційної частини.
+		if (cint(row.official_only) && values.part === "in_hand" && !to_minimum) return;
 
 		calculate_row(row);
 
@@ -856,10 +861,6 @@ function fill_rows(frm, values, minimum) {
 		// Обидві половини разом рухають і суму на руки; одна з них лише ділить ту саму
 		// «Разом ЗП» по-іншому, як у картці. Готівка нижче нуля не йде: тоді росте сума на руки.
 		if (cint(row.official_only)) {
-			// Без готівки сума на руки — це те, що дійшло з офіційної: «Разом ЗП» міняє оклад.
-			if (values.part === "in_hand" && !to_minimum) {
-				row.new_official = gross_from_net(row.new_in_hand);
-			}
 			row.new_cash = 0;
 		} else if (values.part !== "both" || to_minimum) {
 			cash_from_in_hand(row);

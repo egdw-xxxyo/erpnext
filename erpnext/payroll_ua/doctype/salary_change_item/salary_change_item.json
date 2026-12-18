@@ -158,6 +158,7 @@
    "precision": "2",
    "in_list_view": 1,
    "columns": 2,
+   "read_only_depends_on": "eval:doc.official_only",
    "description": "What the employee gets in hand: the amount accrued to the card plus the cash part."
   },
   {
