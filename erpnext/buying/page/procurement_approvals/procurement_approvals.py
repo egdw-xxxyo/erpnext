@@ -24,24 +24,35 @@ DEPARTMENT_STATE = "Перевірка підрозділу"
 STAGE_ROLES = {DEPARTMENT_STATE: DEPARTMENT_HEAD_ROLE, FINAL_APPROVAL_STATE: FINAL_APPROVER_ROLE}
 DECISIONS = (REJECT_ACTION, RETURN_ACTION, "Погодити")
 ACTION_DOCTYPE = "Workflow Action"
+PREVIEW_LIMIT = 4
 
 
 @frappe.whitelist(methods=["GET"])
 def get_queue():
+	return [_card(doc, approval, unseen, allowed) for doc, approval, unseen, allowed in _pending_approvals()]
+
+
+@frappe.whitelist(methods=["GET"])
+def get_unseen_count():
+	return sum(1 for _ in _pending_approvals(unseen_only=True))
+
+
+def _pending_approvals(unseen_only=False):
 	user = frappe.session.user
 	roles = _check_access()
+	states = [state for state, role in STAGE_ROLES.items() if role in roles or user == "Administrator"]
 	actions = frappe.get_all(
 		ACTION_DOCTYPE,
 		filters={
 			"status": "Open",
 			"reference_doctype": ["in", DOCTYPES],
-			"workflow_state": ["in", tuple(STAGE_ROLES)],
+			"workflow_state": ["in", states],
 		},
 		fields=["name", "reference_doctype", "reference_name", "workflow_state"],
 		order_by="creation desc, name desc",
 	)
 	if not actions:
-		return []
+		return
 	viewed = set(
 		frappe.get_all(
 			"View Log",
@@ -53,22 +64,22 @@ def get_queue():
 			pluck="reference_name",
 		)
 	)
-	queue = []
 	listed = set()
 	for action in actions:
-		key = (action.reference_doctype, action.reference_name)
-		if key in listed or STAGE_ROLES[action.workflow_state] not in roles and user != "Administrator":
+		key = (action.reference_doctype, action.reference_name, action.workflow_state)
+		if key in listed:
 			continue
-		doc = _read_doc(*key)
+		listed.add(key)
+		unseen = action.name not in viewed
+		if unseen_only and not unseen:
+			continue
+		doc = _read_doc(action.reference_doctype, action.reference_name)
 		if not doc or doc.workflow_state != action.workflow_state:
 			continue
 		allowed = _decisions(doc, roles)
 		if not allowed:
 			continue
-		listed.add(key)
-		doc.apply_fieldlevel_read_permissions()
-		queue.append(_card(doc, action.name, action.name not in viewed, allowed))
-	return queue
+		yield doc, action.name, unseen, allowed
 
 
 @frappe.whitelist(methods=["POST"])
@@ -85,7 +96,7 @@ def view_approval(approval: str, with_items: bool = True):
 	if not with_items:
 		return
 	doc.apply_fieldlevel_read_permissions()
-	return _items(doc)
+	return _items(_payment_source(doc) if doc.doctype == PAYMENT_REQUEST else doc)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -182,9 +193,11 @@ def _needs_final_decision(doc, user):
 
 
 def _card(doc, approval, unseen, allowed):
+	doc.apply_fieldlevel_read_permissions()
 	initiator = doc.owner
 	buyer = None
 	justification = doc.get(JUSTIFICATION_FIELD)
+	source = doc
 	if doc.doctype == CPO:
 		initiator = doc.get("request_initiator_user") or initiator
 		buyer = doc.get("initiator_user")
@@ -201,6 +214,7 @@ def _card(doc, approval, unseen, allowed):
 		"approval": approval,
 		"doctype": doc.doctype,
 		"name": doc.name,
+		"creation": doc.creation,
 		"initiator": _full_name(initiator),
 		"buyer": _full_name(buyer),
 		"justification": justification,
@@ -208,6 +222,7 @@ def _card(doc, approval, unseen, allowed):
 		"currency": doc.get("currency"),
 		"unseen": unseen,
 		"actions": allowed,
+		"preview": _items(source, PREVIEW_LIMIT),
 	}
 
 
@@ -224,12 +239,13 @@ def _payment_source(doc):
 	return source
 
 
-def _items(doc):
-	source = _payment_source(doc) if doc.doctype == PAYMENT_REQUEST else doc
+def _items(source, limit=None):
 	if not source:
-		return {"rows": []}
+		return {"rows": [], "row_count": 0}
+	rows = source.get("items") or []
 	return {
 		"currency": source.get("currency"),
+		"row_count": len(rows),
 		"rows": [
 			{
 				"item": row.get("item_name") or row.get("item_code"),
@@ -241,7 +257,7 @@ def _items(doc):
 				"rate": row.get("rate"),
 				"amount": row.get("amount"),
 			}
-			for row in source.get("items") or []
+			for row in rows[:limit]
 		],
 	}
 

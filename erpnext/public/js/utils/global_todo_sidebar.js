@@ -7,6 +7,51 @@ erpnext.GLOBAL_MENU_BUILTINS = {
 	Notifications: ".standard-items-sections .sidebar-notification",
 };
 
+const approvals_count_selector = "[data-procurement-approvals-count]";
+const approvals_refresh_interval = 60_000;
+let approvals_count = 0;
+let approvals_last_refresh = -Infinity;
+let approvals_count_revision = 0;
+
+function render_approvals_count($badge) {
+	const label = __("New documents to approve: {0}", [approvals_count]);
+	$badge
+		.text(approvals_count > 99 ? "99+" : approvals_count)
+		.attr({ "aria-label": label, title: label })
+		.prop("hidden", !approvals_count);
+}
+
+erpnext.set_procurement_approvals_count = function (count) {
+	approvals_count = count;
+	approvals_count_revision += 1;
+	approvals_last_refresh = Date.now();
+	render_approvals_count($(approvals_count_selector));
+};
+
+async function refresh_approvals_count() {
+	if (
+		document.hidden ||
+		!$(approvals_count_selector).length ||
+		Date.now() - approvals_last_refresh < approvals_refresh_interval
+	) {
+		return;
+	}
+	approvals_last_refresh = Date.now();
+	const revision = ++approvals_count_revision;
+	try {
+		const { message } = await frappe.call({
+			method: "erpnext.buying.page.procurement_approvals.procurement_approvals.get_unseen_count",
+			type: "GET",
+			silent: true,
+		});
+		if (revision === approvals_count_revision && Number.isInteger(message)) {
+			erpnext.set_procurement_approvals_count(message);
+		}
+	} catch {
+		// Keep the last count while the page is temporarily unavailable.
+	}
+}
+
 erpnext.mount_global_todo_sidebar = function () {
 	if (frappe.session.user === "Guest") return;
 
@@ -14,6 +59,7 @@ erpnext.mount_global_todo_sidebar = function () {
 	erpnext.mount_global_menu_items();
 	erpnext.apply_global_menu_layout();
 	erpnext.update_global_todo_sidebar_state();
+	refresh_approvals_count();
 };
 
 erpnext.mount_global_tasks_item = function () {
@@ -86,6 +132,7 @@ erpnext.mount_global_menu_items = function () {
 
 		const label = frappe.utils.escape_html(item.label);
 		const is_url = item.link_type === "URL";
+		const approvals = item.link_type === "Page" && item.link_to === "procurement-approvals";
 		const href = is_url
 			? frappe.utils.escape_html(item.link_to)
 			: "/desk/" + erpnext.global_menu_route(item).join("/").toLowerCase();
@@ -99,10 +146,16 @@ erpnext.mount_global_menu_items = function () {
 							${erpnext.global_menu_icon(item)}
 						</span>
 						<span class="sidebar-item-label">${label}</span>
+					${
+						approvals
+							? '<span class="procurement-approvals-menu-count" data-procurement-approvals-count role="img" hidden></span>'
+							: ""
+					}
 					</a>
 				</div>
 			</div>
 		`);
+		if (approvals) render_approvals_count($item.find(approvals_count_selector));
 		if (!is_url) {
 			$item.on("click", "a", (event) => {
 				event.preventDefault();
@@ -161,6 +214,8 @@ $(document).ready(() => {
 	const try_mount = () => erpnext.mount_global_todo_sidebar();
 	try_mount();
 	[500, 1500, 3000].forEach((ms) => setTimeout(try_mount, ms));
+	setInterval(refresh_approvals_count, approvals_refresh_interval);
+	document.addEventListener("visibilitychange", refresh_approvals_count);
 
 	frappe.router.on("change", () => {
 		try_mount();

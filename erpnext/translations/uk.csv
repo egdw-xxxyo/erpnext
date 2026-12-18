@@ -20135,6 +20135,11 @@ Warehouse {0} cannot hold stock: it is a group or disabled,Склад {0} не �
 Warehouse {0} belongs to another company than: {1},"Склад {0} належить іншій компанії, ніж: {1}"
 {0} is not in stock and was not moved,"{0} немає на складі, не переміщено"
 Procurement Approvals,Погодження
+View all items ({0}),Переглянути всі ({0})
+New documents to approve: {0},Нові документи для погодження: {0}
+All approvals are complete!,Усе погоджено!
+Your approval queue is empty.,У вашій черзі більше немає документів для погодження.
+Go to Home,На головну
 Consolidated Orders,Зведені замовлення
 Requests for Payment,Запити про оплату
 Recurring Purchases,Регулярні закупівлі

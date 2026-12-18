@@ -82,6 +82,29 @@
 	color: var(--text-muted);
 }
 
+.procurement-approvals-completed {
+	display: grid;
+	justify-items: center;
+	gap: 12px;
+	padding: clamp(24px, 6vw, 56px) 16px;
+	text-align: center;
+}
+
+.procurement-approvals-celebration {
+	font-size: 2.25rem;
+	line-height: 1;
+}
+
+.procurement-approvals-completed h2 {
+	margin: 0;
+	color: var(--text-color);
+	font-size: var(--text-xl);
+}
+
+.procurement-approvals-completed p {
+	margin: 0;
+}
+
 .procurement-approval-header {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto auto;
@@ -126,11 +149,13 @@
 	color: var(--approval-accent);
 }
 
-.procurement-approval-toggle .icon {
+.procurement-approval-toggle .icon,
+.procurement-approval-items-toggle .icon {
 	--icon-stroke: currentColor;
 }
 
-.procurement-approval-toggle[aria-expanded="true"] .icon {
+.procurement-approval-toggle[aria-expanded="true"] .icon,
+.procurement-approval-items-toggle[aria-expanded="true"] .icon {
 	transform: rotate(180deg);
 }
 
@@ -165,11 +190,6 @@
 .procurement-approval-items {
 	padding: 10px 0 14px;
 	border-top: 1px solid var(--approval-border);
-}
-
-.procurement-approval-items h3 {
-	margin: 0 0 8px;
-	font-size: var(--text-md);
 }
 
 .procurement-approval-items p {
@@ -208,13 +228,55 @@
 	white-space: nowrap;
 }
 
+.procurement-approval-items-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.procurement-approval-items-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--approval-accent);
+	background: var(--approval-tint);
+}
+
+.procurement-approval-items-toggle:hover {
+	color: var(--approval-badge-text);
+	background: var(--approval-badge);
+}
+
+.procurement-approval-footer {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	padding-top: 10px;
+	border-top: 1px solid var(--approval-border);
+}
+
+.procurement-approval-created {
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+	white-space: nowrap;
+}
+
+.procurement-approval-created time {
+	margin-inline-start: 4px;
+	color: var(--text-color);
+	font-variant-numeric: tabular-nums;
+}
+
 .procurement-approval-decisions {
 	display: flex;
 	justify-content: flex-end;
 	flex-wrap: wrap;
 	gap: 8px;
-	padding-top: 10px;
-	border-top: 1px solid var(--approval-border);
+	margin-inline-start: auto;
 }
 
 .procurement-approval-decisions .btn {

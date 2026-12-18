@@ -1,5 +1,6 @@
 (() => {
 	const api = "erpnext.buying.page.procurement_approvals.procurement_approvals";
+	const approve_action = "Погодити";
 	const filters = [
 		["", __("All")],
 		["Consolidated Purchase Order", __("Consolidated Orders")],
@@ -9,7 +10,7 @@
 	const decisions = [
 		["Відхилити", __("Reject"), "reject"],
 		["Повернути на доопрацювання", __("Return for Rework"), "rework"],
-		["Погодити", __("Approve"), "approve"],
+		[approve_action, __("Approve"), "approve"],
 	];
 	const escape = (value) => frappe.utils.escape_html(String(value ?? ""));
 	const value = (text) => escape(text == null || text === "" ? "—" : text);
@@ -53,8 +54,10 @@
 				this.root
 			);
 			this.cards = [];
+			this.completed = false;
 			this.filter = "";
-			this.details = new Map();
+			this.collapsed = new Set();
+			this.full_items = new Map();
 			this.busy = new Set();
 			this.request = 0;
 			this.root.on("click", "[data-filter]", (event) => {
@@ -65,29 +68,35 @@
 			this.root.on("click", "[data-toggle-approval]", (event) => {
 				this.toggle(event.currentTarget.dataset.toggleApproval);
 			});
+			this.root.on("click", "[data-toggle-items]", (event) => {
+				this.toggle_items(event.currentTarget.dataset.toggleItems);
+			});
 			this.root.on("click", "[data-approval-link]", (event) => this.open_document(event));
 			this.root.on("click", "[data-decision]", (event) => {
 				const { approval, decision } = event.currentTarget.dataset;
 				this.choose(approval, decision);
 			});
 			this.root.on("click", "[data-retry-approvals]", () => this.refresh());
-			this.root.on("click", "[data-retry-items]", (event) => {
-				this.load_items(event.currentTarget.dataset.retryItems);
-			});
 		}
 
-		async refresh() {
+		async refresh({ approved = false } = {}) {
 			const request = ++this.request;
+			this.completed = false;
 			if (!this.cards.length) this.content.text(__("Loading..."));
 			try {
 				const result = await frappe.call({ method: `${api}.get_queue`, type: "GET" });
 				if (request !== this.request) return;
 				this.cards = result.message || [];
-				this.details.clear();
-				const open = this.cards.find((card) => card.approval === this.expanded);
-				this.expanded = open?.approval;
+				this.completed = approved && this.cards.length === 0;
+				this.full_items.clear();
+				this.collapsed = new Set(
+					this.cards
+						.filter((card) => this.collapsed.has(card.approval))
+						.map((card) => card.approval)
+				);
+				this.update_sidebar_count();
 				this.render();
-				if (open) this.load_items(open.approval);
+				if (this.completed) this.content.find(".procurement-approvals-home").trigger("focus");
 			} catch {
 				if (request !== this.request) return;
 				this.content.html(`<div class="procurement-approvals-empty">
@@ -99,6 +108,7 @@
 
 		render() {
 			const focused_card = document.activeElement?.dataset?.toggleApproval;
+			const focused_items = document.activeElement?.dataset?.toggleItems;
 			const focused_tab = document.activeElement?.dataset?.filter !== undefined;
 			const unseen = new Map();
 			for (const card of this.cards) {
@@ -122,21 +132,44 @@
 			);
 			const visible = this.cards.filter((card) => !this.filter || card.doctype === this.filter);
 			this.content.html(
-				visible.length
-					? visible.map((card) => this.render_card(card)).join("")
-					: `<div class="procurement-approvals-empty">${escape(__("Nothing to approve"))}</div>`
+				visible.length ? visible.map((card) => this.render_card(card)).join("") : this.render_empty()
 			);
 			if (focused_card)
 				this.root.find(`[data-toggle-approval="${CSS.escape(focused_card)}"]`).trigger("focus");
+			if (focused_items)
+				this.content.find(`[data-toggle-items="${CSS.escape(focused_items)}"]`).trigger("focus");
 			if (focused_tab) this.tabs.find('[aria-pressed="true"]').trigger("focus");
+		}
+
+		render_empty() {
+			if (!this.completed) {
+				return `<div class="procurement-approvals-empty">${escape(__("Nothing to approve"))}</div>`;
+			}
+			return `<div class="procurement-approvals-empty procurement-approvals-completed">
+				<span class="procurement-approvals-celebration" aria-hidden="true">🎉</span>
+				<h2>${escape(__("All approvals are complete!"))}</h2>
+				<p>${escape(__("Your approval queue is empty."))}</p>
+				<a class="btn btn-primary btn-sm procurement-approvals-home" href="/desk">
+					${escape(__("Go to Home"))}
+				</a>
+			</div>`;
 		}
 
 		render_card(card) {
 			const id = escape(card.approval);
-			const expanded = this.expanded === card.approval;
+			const expanded = !this.collapsed.has(card.approval);
 			const is_busy = this.busy.has(card.approval);
 			const link = escape(frappe.utils.get_form_link(card.doctype, card.name));
 			const details_id = `procurement-approval-items-${id}`;
+			const creation = card.creation && frappe.datetime.convert_to_user_tz(card.creation, false);
+			const created = creation
+				? `<span class="procurement-approval-created">
+					${escape(__("Created"))}
+					<time datetime="${escape(creation.format("YYYY-MM-DD"))}">
+						${escape(creation.format(frappe.datetime.get_user_date_fmt().toUpperCase()))}
+					</time>
+				</span>`
+				: "";
 			const buttons = decisions
 				.map(([action, label, style]) => {
 					const disabled = is_busy || !card.actions.includes(action);
@@ -164,23 +197,22 @@
 						<dd class="procurement-approval-justification">${value(card.justification)}</dd></div>
 				</dl>
 				<div class="procurement-approval-items" id="${details_id}" ${expanded ? "" : "hidden"}>
-					${expanded ? this.render_items(card.approval) : ""}
+					${expanded ? this.render_items(card) : ""}
 				</div>
-				<div class="procurement-approval-decisions">${buttons}</div>
+				<div class="procurement-approval-footer">
+					${created}
+					<div class="procurement-approval-decisions">${buttons}</div>
+				</div>
 			</article>`;
 		}
 
-		render_items(approval) {
-			const detail = this.details.get(approval);
-			if (!detail) return `<p class="text-muted">${escape(__("Loading..."))}</p>`;
-			if (detail.failed) {
-				return `<p class="text-muted">${escape(__("Could not load approval items."))}
-					<button class="btn btn-default btn-sm" data-retry-items="${escape(approval)}">${escape(
-					__("Retry")
-				)}</button></p>`;
-			}
+		render_items(card) {
+			const full = this.full_items.get(card.approval);
+			const detail = full?.rows ? full : card.preview;
+			const expanded = Boolean(full?.rows);
 			if (!detail.rows.length) return `<p class="text-muted">${escape(__("No items to display"))}</p>`;
 			const headers = [__("Item"), __("Supplier"), __("Qty"), __("Unit Price"), __("Amount")];
+			const rows_id = `procurement-approval-rows-${escape(card.approval)}`;
 			const rows = detail.rows.map(
 				(row) => `<tr>
 				<td>${value(row.item)}</td><td>${value(row.supplier)}</td>
@@ -188,33 +220,90 @@
 				<td>${money(row.rate, detail.currency)}</td><td>${money(row.amount, detail.currency)}</td>
 			</tr>`
 			);
-			return `<h3>${escape(__("Items"))}</h3><div class="procurement-approval-table">
-				<table><thead><tr>${headers.map((label) => `<th scope="col">${escape(label)}</th>`).join("")}</tr></thead>
-				<tbody>${rows.join("")}</tbody></table></div>`;
+			const toggle_label = full?.loading
+				? __("Loading...")
+				: expanded
+				? __("Show less")
+				: __("View all items ({0})", [card.preview.row_count]);
+			const toggle =
+				expanded || card.preview.row_count > card.preview.rows.length
+					? `<div class="procurement-approval-items-footer">
+						${full?.failed ? `<span class="text-muted">${escape(__("Could not load approval items."))}</span>` : ""}
+						<button type="button" class="btn btn-sm procurement-approval-items-toggle"
+							data-toggle-items="${escape(card.approval)}" aria-expanded="${expanded}"
+							aria-controls="${rows_id}" aria-disabled="${Boolean(full?.loading)}">
+							${escape(toggle_label)}${frappe.utils.icon("chevron-down", "sm")}
+						</button>
+					</div>`
+					: "";
+			return `<div class="procurement-approval-table">
+				<table aria-label="${escape(__("Items"))}"><thead><tr>${headers
+				.map((label) => `<th scope="col">${escape(label)}</th>`)
+				.join("")}</tr></thead>
+				<tbody id="${rows_id}">${rows.join("")}</tbody></table></div>${toggle}`;
 		}
 
 		toggle(approval) {
-			this.expanded = this.expanded === approval ? null : approval;
-			this.render();
-			this.root.find(`[data-toggle-approval="${CSS.escape(approval)}"]`).trigger("focus");
-			if (this.expanded && !this.details.has(approval)) this.load_items(approval);
-		}
-
-		async load_items(approval) {
-			const request = this.request;
-			this.details.delete(approval);
-			this.render();
-			try {
-				const response = await frappe.call({ method: `${api}.view_approval`, args: { approval } });
-				if (request !== this.request) return;
-				this.details.set(approval, response.message || { rows: [] });
-				const card = this.cards.find((candidate) => candidate.approval === approval);
-				if (card) card.unseen = false;
-			} catch {
-				if (request !== this.request) return;
-				this.details.set(approval, { failed: true });
+			if (this.collapsed.delete(approval)) {
+				this.mark_viewed(approval);
+			} else {
+				this.collapsed.add(approval);
 			}
 			this.render();
+			this.root.find(`[data-toggle-approval="${CSS.escape(approval)}"]`).trigger("focus");
+		}
+
+		async toggle_items(approval) {
+			const detail = this.full_items.get(approval);
+			if (detail?.loading) return;
+			if (detail?.rows) {
+				this.full_items.delete(approval);
+				this.render();
+				return;
+			}
+			const request = this.request;
+			this.full_items.set(approval, { loading: true });
+			this.render();
+			try {
+				const response = await frappe.call({
+					method: `${api}.view_approval`,
+					args: { approval },
+					silent: true,
+				});
+				if (request !== this.request) return;
+				this.full_items.set(approval, response.message);
+				this.set_viewed(approval);
+			} catch {
+				if (request !== this.request) return;
+				this.full_items.set(approval, { failed: true });
+			}
+			this.render();
+		}
+
+		update_sidebar_count() {
+			erpnext.set_procurement_approvals_count?.(this.cards.filter((card) => card.unseen).length);
+		}
+
+		set_viewed(approval) {
+			const card = this.cards.find((candidate) => candidate.approval === approval);
+			if (!card?.unseen) return;
+			card.unseen = false;
+			this.update_sidebar_count();
+		}
+
+		async mark_viewed(approval) {
+			if (!this.cards.some((card) => card.approval === approval && card.unseen)) return;
+			try {
+				await frappe.call({
+					method: `${api}.view_approval`,
+					args: { approval, with_items: 0 },
+					silent: true,
+				});
+				this.set_viewed(approval);
+				this.render();
+			} catch {
+				// The approval may have been resolved since the list was loaded.
+			}
 		}
 
 		async open_document(event) {
@@ -224,27 +313,15 @@
 			if (!card) return;
 			const new_tab = event.ctrlKey || event.metaKey || event.shiftKey;
 			if (!new_tab) event.preventDefault();
-			try {
-				if (card.unseen) {
-					await frappe.call({
-						method: `${api}.view_approval`,
-						args: { approval: card.approval, with_items: 0 },
-					});
-					card.unseen = false;
-					this.render();
-				}
-			} catch {
-				// The full form can still be opened when the approval has expired.
-			} finally {
-				if (!new_tab) frappe.set_route("Form", card.doctype, card.name);
-			}
+			await this.mark_viewed(card.approval);
+			if (!new_tab) frappe.set_route("Form", card.doctype, card.name);
 		}
 
 		choose(approval, action) {
 			if (this.busy.has(approval)) return;
 			const entry = decisions.find(([key]) => key === action);
 			if (!entry) return;
-			if (entry[2] === "approve") {
+			if (action === approve_action) {
 				this.decide(approval, action);
 				return;
 			}
@@ -268,16 +345,18 @@
 			if (this.busy.has(approval)) return false;
 			this.busy.add(approval);
 			this.render();
+			let saved = false;
 			try {
 				await frappe.call({ method: `${api}.decide`, args: { approval, action, reason } });
-				frappe.show_alert({ message: __("Decision recorded"), indicator: "green" });
-				return true;
+				saved = true;
 			} catch {
 				return false;
 			} finally {
 				this.busy.delete(approval);
-				await this.refresh();
+				await this.refresh({ approved: saved && action === approve_action });
 			}
+			if (!this.completed) frappe.show_alert({ message: __("Decision recorded"), indicator: "green" });
+			return true;
 		}
 	}
 
