@@ -20151,3 +20151,7 @@ All projects,Усі проєкти
 All projects of {0}: {1},Усі проєкти: {0} ({1})
 Show selected: {0},Показати вибрані: {0}
 Select several projects,Вибрати кілька проєктів
+Stopped working,Припинив(ла) роботу
+Why do you stop working on the task? It is recorded in the task's pauses.,Чому ви припиняєте роботу над задачею? Це буде записано в паузи задачі.
+Say why you stop working on the task,Вкажіть, чому ви припиняєте роботу над задачею
+{0} stopped work on the task. {1}{2},{0} припинив(ла) роботу над задачею. {1}{2}

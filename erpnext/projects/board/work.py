@@ -36,6 +36,7 @@ def start(task: str):
 		frappe.db.set_value("Task", task, "status", IN_PROGRESS)
 		doc.add_comment("Info", _("Status changed to {0}: work started").format(_(IN_PROGRESS)))
 
+	_end_person_pauses(task, user, now)
 	frappe.get_doc(
 		{
 			"doctype": DOCTYPE,
@@ -50,13 +51,13 @@ def start(task: str):
 
 
 @frappe.whitelist()
-def pause(task: str):
-	return _end(task, "Paused")
+def pause(task: str, reason_type: str | None = None, comment: str | None = None):
+	return _end(task, "Paused", reason_type, comment)
 
 
 @frappe.whitelist()
-def stop(task: str):
-	return _end(task, "Stopped")
+def stop(task: str, reason_type: str | None = None, comment: str | None = None):
+	return _end(task, "Stopped", reason_type, comment)
 
 
 @frappe.whitelist()
@@ -142,16 +143,50 @@ def stop_all(task, how="Stopped"):
 		_close(row, now, how)
 
 
-def _end(task, how):
+def _end(task, how, reason_type=None, comment=None):
+	"""Close the user's sessions and record why in the task's pauses (kind Person)."""
 	frappe.has_permission("Task", "read", task, throw=True)
-	rows = _open(task, frappe.session.user)
+	comment = (comment or "").strip()
+	if not comment:
+		frappe.throw(_("Say why you stop working on the task"))
+	user = frappe.session.user
+	rows = _open(task, user)
 	if not rows:
 		frappe.throw(_("You are not working on this task"))
 	now = now_datetime()
 	for row in rows:
 		_close(row, now, how)
+	from erpnext.projects.board import pauses
+
+	_end_person_pauses(task, user, now)
+	pauses._insert_row(task, now, reason_type, comment, user, None, kind="Person")
+	reason = f"{reason_type}: " if reason_type else ""
+	frappe.get_doc("Task", task).add_comment(
+		"Info",
+		text=frappe.utils.escape_html(
+			_("{0} stopped work on the task. {1}{2}").format(frappe.utils.get_fullname(user), reason, comment)
+		),
+	)
 	_publish(frappe.db.get_value("Task", task, "project"))
 	return summary(task)
+
+
+def _end_person_pauses(task, user, now):
+	"""Starting work again ends the person's own open pause."""
+	for name in frappe.get_all(
+		"Task Pause",
+		filters={
+			"parenttype": "Task",
+			"parent": task,
+			"kind": "Person",
+			"paused_by": user,
+			"resumed_on": ["is", "not set"],
+		},
+		pluck="name",
+	):
+		frappe.db.set_value(
+			"Task Pause", name, {"resumed_on": now, "resumed_by": user}, update_modified=False
+		)
 
 
 def _open(task, user):

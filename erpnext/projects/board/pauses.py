@@ -79,11 +79,13 @@ def resume(task):
 
 
 def _open_rows(task):
-	return frappe.get_all(
+	"""Open pauses of the whole task. A person stopping work (kind Person) does not pause the task."""
+	rows = frappe.get_all(
 		"Task Pause",
 		filters={"parenttype": "Task", "parent": task, "resumed_on": ["is", "not set"]},
 		fields=["name", "parent", "kind"],
 	)
+	return [row for row in rows if row.kind != "Person"]
 
 
 def _open_descendants(doc):
@@ -100,7 +102,7 @@ def _open_descendants(doc):
 	)
 
 
-def _insert_row(task, now, reason_type, comment, user, source_task):
+def _insert_row(task, now, reason_type, comment, user, source_task, kind=None):
 	idx = frappe.db.count("Task Pause", {"parenttype": "Task", "parent": task}) + 1
 	frappe.get_doc(
 		{
@@ -114,6 +116,7 @@ def _insert_row(task, now, reason_type, comment, user, source_task):
 			"comment": comment,
 			"paused_by": user,
 			"source_task": source_task,
+			"kind": kind,
 		}
 	).db_insert()
 

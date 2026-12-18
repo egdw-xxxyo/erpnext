@@ -662,10 +662,24 @@ body.pb-dragging * {
 
 .pb-dr-head {
 	display: flex;
-	align-items: center;
-	gap: 6px;
+	flex-direction: column;
+	gap: 8px;
 	padding: 10px 12px;
 	border-bottom: 1px solid var(--border-color);
+}
+
+.pb-dr-top {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+}
+
+.pb-dr-top .btn {
+	flex: none;
+}
+
+.pb-dr-status {
+	flex-basis: 100%;
 }
 
 .pb-dr-title {
@@ -685,6 +699,22 @@ body.pb-dragging * {
 .pb-dr-tabs {
 	display: flex;
 	border-bottom: 1px solid var(--border-color);
+}
+
+.pb-dr-lbl {
+	display: none;
+}
+
+.pb-dr-tab.active .pb-dr-lbl {
+	display: inline;
+}
+
+.pb-dr-tab.active {
+	flex: 3;
+}
+
+.pb-dr-tab i {
+	font-size: 14px;
 }
 
 .pb-dr-tab {

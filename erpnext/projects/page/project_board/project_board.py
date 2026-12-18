@@ -88,7 +88,8 @@ def get_board(project: str):
 	per_task_pauses = {}
 	for row in pause_rows:
 		row.hours = timing.pause_hours(row.paused_on, row.resumed_on, factors)
-		per_task_pauses.setdefault(row.parent, []).append((row.paused_on, row.resumed_on))
+		if row.kind != "Person":
+			per_task_pauses.setdefault(row.parent, []).append((row.paused_on, row.resumed_on))
 	roots = [t.name for t in tasks if t.parent_task not in visible]
 	project_row = frappe._dict(name="__project__", status="Open", parent_task=None)
 	times = timing.measure(

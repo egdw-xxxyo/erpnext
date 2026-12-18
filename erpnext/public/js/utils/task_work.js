@@ -64,8 +64,12 @@ frappe.provide("erpnext.task_work");
 		}
 		$wrap.find("[data-tw]").on("click", async (e) => {
 			const $b = $(e.currentTarget).prop("disabled", true);
+			const action = $b.attr("data-tw");
 			try {
-				const next = await frappe.xcall(`${API}.${$b.attr("data-tw")}`, { task });
+				// Stopping always says why: the reason lands in the task's Pauses.
+				const why = action === "start" ? {} : await W.ask_reason(action);
+				if (!why) return;
+				const next = await frappe.xcall(`${API}.${action}`, { task, ...why });
 				W.controls($wrap, task, next, on_change);
 				on_change && on_change(next);
 			} finally {
@@ -73,6 +77,42 @@ frappe.provide("erpnext.task_work");
 			}
 		});
 	};
+
+	// Resolves with {reason_type, comment}, or null when the dialog is closed.
+	W.ask_reason = (action) =>
+		new Promise((resolve) => {
+			let done = false;
+			const d = new frappe.ui.Dialog({
+				title: action === "stop" ? __("Stop work") : __("Pause work"),
+				fields: [
+					{
+						fieldname: "reason_type",
+						label: __("Reason"),
+						fieldtype: "Link",
+						options: "Task Pause Reason",
+						reqd: 1,
+						get_query: () => ({ filters: { is_active: 1 } }),
+					},
+					{
+						fieldname: "comment",
+						label: __("Comment"),
+						fieldtype: "Small Text",
+						reqd: 1,
+						description: __(
+							"Why do you stop working on the task? It is recorded in the task's pauses."
+						),
+					},
+				],
+				primary_action_label: action === "stop" ? __("Stop work") : __("Pause work"),
+				primary_action: (values) => {
+					done = true;
+					d.hide();
+					resolve({ reason_type: values.reason_type, comment: values.comment });
+				},
+			});
+			d.onhide = () => !done && resolve(null);
+			d.show();
+		});
 
 	W.table = function ($wrap, state) {
 		const people = state.people || [];

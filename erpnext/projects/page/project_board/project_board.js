@@ -65,7 +65,7 @@ class ProjectBoard {
 		this.sel = { a: null, b: null };
 		this.range = null;
 		this.current = null;
-		this.drawer_tab = "details";
+		this.drawer_tab = "description";
 		// Edit mode: dragged dates stay here until saved. name -> {s, e} in UTC ms.
 		this.edit = false;
 		this.pending = {};
@@ -2377,8 +2377,9 @@ class ProjectBoard {
 
 	make_drawer() {
 		const tabs = [
-			["details", "fa fa-pencil", __("Details")],
+			["description", "fa fa-align-left", __("Description")],
 			["dod", "fa fa-check-square-o", __("Definition of Done")],
+			["details", "fa fa-sliders", __("Details")],
 			["spend", "fa fa-money", __("Spending")],
 			["work", "fa fa-clock-o", __("Work Time")],
 			["pauses", "fa fa-pause", __("Pauses")],
@@ -2386,12 +2387,15 @@ class ProjectBoard {
 		];
 		this.$drawer.html(`
 			<div class="pb-dr-head">
-				<div class="pb-dr-title"></div>
+				<div class="pb-dr-top">
+					<div class="pb-dr-title"></div>
+					<button class="btn btn-xs btn-primary pb-dr-save">${__("Save")}</button>
+					<a class="btn btn-xs btn-default pb-dr-form" title="${__(
+						"Open form"
+					)}"><i class="fa fa-external-link"></i></a>
+					<button class="btn btn-xs btn-default pb-dr-close" title="${__("Close")}"><i class="fa fa-times"></i></button>
+				</div>
 				<div class="pb-dr-work"></div>
-				<a class="btn btn-xs btn-default pb-dr-form" title="${__(
-					"Open form"
-				)}"><i class="fa fa-external-link"></i></a>
-				<button class="btn btn-xs btn-default pb-dr-close" title="${__("Close")}"><i class="fa fa-times"></i></button>
 			</div>
 			<div class="pb-dr-tabs">
 				${tabs
@@ -2400,7 +2404,7 @@ class ProjectBoard {
 							`<div class="pb-dr-tab" data-tab="${key}" title="${pb_esc(
 								label
 							)}"><i class="${icon}"></i>
-								<span>${pb_esc(label)}</span><span class="pb-dr-badge"></span></div>`
+								<span class="pb-dr-lbl">${pb_esc(label)}</span><span class="pb-dr-badge"></span></div>`
 					)
 					.join("")}
 			</div>
@@ -2408,6 +2412,7 @@ class ProjectBoard {
 			<div class="pb-dr-chat"></div>
 		`);
 		this.$drawer.on("click", ".pb-dr-close", () => this.close_drawer());
+		this.$drawer.on("click", ".pb-dr-save", () => this.save_form());
 		// Pickers, dropdowns and dialogs opened from the drawer live outside it in the DOM.
 		const keep = ".modal, .datepicker, .awesomplete, .dropdown-menu, .popover, .ql-tooltip, .pb-drawer";
 		$(document).on("mousedown.pbdrawer", (e) => {
@@ -2480,7 +2485,10 @@ class ProjectBoard {
 		this.$drawer.find(".pb-dr-title").html(`
 			<span class="pb-dot pb-st-${pb_slug(t.status)}"></span>
 			<span class="pb-dr-subject">${pb_esc(t.subject)}</span>
-			<span class="text-muted small">${pb_esc(t.name)} · ${pb_esc(__(t.status))}</span>`);
+			<span class="text-muted small pb-dr-status">${pb_esc(__(t.status))}</span>`);
+		this.$drawer
+			.find(".pb-dr-save")
+			.toggle(!!detail.can_write && ["description", "details"].includes(this.drawer_tab));
 		this.$drawer.find(".pb-dr-form").attr("href", frappe.utils.get_form_link("Task", t.name));
 		this.$drawer
 			.find(".pb-dr-tab")
@@ -2516,17 +2524,29 @@ class ProjectBoard {
 			return;
 		}
 		if (this.chat) this.chat.disengage();
-		$body.empty();
-		if (this.drawer_tab === "details") this.render_details($body, t, detail);
+		// The edit forms live on between tabs, so a half-typed change survives a tab switch.
+		$body.children().detach();
+		if (!this.form || this.form.detail !== detail) this.build_form(t, detail);
+		if (this.drawer_tab === "description") $body.append(this.form.$desc);
+		else if (this.drawer_tab === "details") $body.append(this.form.$details);
 		else if (this.drawer_tab === "dod") this.render_dod($body, t, detail);
 		else if (this.drawer_tab === "spend") this.render_spend($body, t);
 		else if (this.drawer_tab === "pauses") this.render_pauses($body, t, detail);
 		else if (this.drawer_tab === "work") erpnext.task_work.table($body, detail.work || {});
 	}
 
-	render_details($body, t, detail) {
+	build_form(t, detail) {
+		const held = `eval:["Awaiting Info","Blocked"].includes(doc.status) && doc.status != ${JSON.stringify(
+			detail.status
+		)}`;
+		const $desc = $(`<div class="pb-form-desc"></div>`);
+		const $details = $(`<div class="pb-form-details"></div>`);
+		const fg_desc = new frappe.ui.FieldGroup({
+			parent: $desc,
+			fields: [{ fieldname: "description", label: "", fieldtype: "Text Editor" }],
+		});
 		const fg = new frappe.ui.FieldGroup({
-			parent: $body,
+			parent: $details,
 			fields: [
 				{ fieldname: "subject", label: __("Subject"), fieldtype: "Data", reqd: 1 },
 				{ fieldname: "status", label: __("Status"), fieldtype: "Select", options: PB_STATUSES },
@@ -2535,20 +2555,14 @@ class ProjectBoard {
 					label: __("Reason"),
 					fieldtype: "Link",
 					options: "Task Pause Reason",
-					depends_on: `eval:["Awaiting Info","Blocked"].includes(doc.status) && doc.status != ${JSON.stringify(
-						detail.status
-					)}`,
+					depends_on: held,
 				},
 				{
 					fieldname: "custom_hold_comment",
 					label: __("Why is the task held up?"),
 					fieldtype: "Small Text",
-					depends_on: `eval:["Awaiting Info","Blocked"].includes(doc.status) && doc.status != ${JSON.stringify(
-						detail.status
-					)}`,
-					mandatory_depends_on: `eval:["Awaiting Info","Blocked"].includes(doc.status) && doc.status != ${JSON.stringify(
-						detail.status
-					)}`,
+					depends_on: held,
+					mandatory_depends_on: held,
 					description: __(
 						"Posted to the task chat. The task shows as paused until the status changes."
 					),
@@ -2587,11 +2601,12 @@ class ProjectBoard {
 				},
 				{ fieldtype: "Section Break" },
 				this.assignee_field(),
-				{ fieldname: "description", label: __("Description"), fieldtype: "Text Editor" },
 			],
 		});
+		fg_desc.make();
 		fg.make();
 		this.name_pills(fg.fields_dict);
+		fg_desc.set_values({ description: detail.description });
 		fg.set_values({
 			subject: detail.subject,
 			status: detail.status,
@@ -2602,72 +2617,49 @@ class ProjectBoard {
 			custom_after_task: detail.custom_after_task,
 			custom_is_billable: detail.custom_is_billable,
 			assignees: detail.assignees,
-			description: detail.description,
 		});
-		const kids = (this.kids[t.name] || []).length;
-		const $actions = $(`<div class="pb-dr-actions"></div>`).appendTo($body);
-		if (detail.can_write) {
-			$(`<button class="btn btn-primary btn-sm">${__("Save")}</button>`)
-				.appendTo($actions)
-				.on("click", async () => {
-					const values = fg.get_values();
-					if (!values) return;
-					await frappe.xcall(`${PB_API}.update_task`, {
-						task: t.name,
-						values: {
-							subject: values.subject,
-							status: values.status,
-							custom_hold_reason: values.custom_hold_reason || null,
-							custom_hold_comment: values.custom_hold_comment || null,
-							priority: values.priority,
-							...(detail.dod.length
-								? {}
-								: { progress: Math.min(Math.max(flt(values.progress), 0), 100) }),
-							exp_start_date: values.exp_start_date || null,
-							exp_end_date: values.exp_end_date || null,
-							custom_after_task: values.custom_after_task || null,
-							custom_is_billable: values.custom_is_billable ? 1 : 0,
-							description: values.description,
-						},
-						assignees: values.assignees || [],
-					});
-					frappe.show_alert({ message: __("Saved"), indicator: "green" });
-					this.load();
-				});
-			$(
-				`<button class="btn btn-default btn-sm"><i class="fa fa-plus"></i> ${__(
-					"Add subtask"
-				)}</button>`
-			)
-				.appendTo($actions)
-				.on("click", () => this.task_dialog({ parent_task: t.name }));
-			if (!this.is_done(t)) {
-				const paused = t.custom_is_paused;
-				$(`<button class="btn btn-default btn-sm"><i class="fa fa-${paused ? "play" : "pause"}"></i>
-					${paused ? __("Resume", null, "Task pause") : __("Pause")}</button>`)
-					.appendTo($actions)
-					.on("click", () => (paused ? this.resume(t.name) : this.pause_dialog(t.name)));
-			}
-		} else {
-			fg.fields_list.forEach((field) => {
+		if (!detail.can_write) {
+			[...fg.fields_list, ...fg_desc.fields_list].forEach((field) => {
 				field.df.read_only = 1;
 				field.refresh();
 			});
 		}
-		$body.append(`<div class="pb-dr-facts">
-			<span>${__("Work")}: <b>${pb_days(t.work_hours)}</b></span>
-			<span>${__("Pause")}: <b>${pb_days(t.pause_hours)}</b></span>
-			<span>${__("Spent")}: <b>${format_currency(t.spent, this.data.currency, 0)}</b></span>
-			${
-				kids
-					? `<span>${__("Incl. subtasks")}: <b>${format_currency(
-							t.branch_spent,
-							this.data.currency,
-							0
-					  )}</b></span>`
-					: ""
+		this.form = { detail, fg, fg_desc, $desc, $details };
+	}
+
+	async save_form() {
+		const f = this.form;
+		const t = this.nodes[this.current];
+		if (!f || !t || !f.detail.can_write) return;
+		const values = f.fg.get_values();
+		const text = f.fg_desc.get_values();
+		if (!values || !text) {
+			if (!values) {
+				this.drawer_tab = "details";
+				this.render_drawer();
 			}
-		</div>`);
+			return;
+		}
+		const detail = f.detail;
+		await frappe.xcall(`${PB_API}.update_task`, {
+			task: t.name,
+			values: {
+				subject: values.subject,
+				status: values.status,
+				custom_hold_reason: values.custom_hold_reason || null,
+				custom_hold_comment: values.custom_hold_comment || null,
+				priority: values.priority,
+				...(detail.dod.length ? {} : { progress: Math.min(Math.max(flt(values.progress), 0), 100) }),
+				exp_start_date: values.exp_start_date || null,
+				exp_end_date: values.exp_end_date || null,
+				custom_after_task: values.custom_after_task || null,
+				custom_is_billable: values.custom_is_billable ? 1 : 0,
+				description: text.description,
+			},
+			assignees: values.assignees || [],
+		});
+		frappe.show_alert({ message: __("Saved"), indicator: "green" });
+		this.load();
 	}
 
 	render_dod($body, t, detail) {
@@ -3033,13 +3025,16 @@ class ProjectBoard {
 			}
 			<div class="pb-dr-actions"></div>
 			<div class="pb-pause-table"></div>`);
-		if (detail.can_write && !this.is_done(t)) {
-			$(`<button class="btn btn-sm ${paused ? "btn-primary" : "btn-default"}">
-				<i class="fa fa-${paused ? "play" : "pause"}"></i> ${
-				paused ? __("Resume", null, "Task pause") : __("Pause")
-			}</button>`)
+		if (detail.can_write && paused) {
+			$(
+				`<button class="btn btn-sm btn-primary"><i class="fa fa-play"></i> ${__(
+					"Resume",
+					null,
+					"Task pause"
+				)}</button>`
+			)
 				.appendTo($body.find(".pb-dr-actions"))
-				.on("click", () => (paused ? this.resume(t.name) : this.pause_dialog(t.name)));
+				.on("click", () => this.resume(t.name));
 		}
 		if (!rows.length) {
 			$body.find(".pb-pause-table").html(`<div class="text-muted">${__("No pauses")}</div>`);
@@ -3077,6 +3072,9 @@ class ProjectBoard {
 					key: "comment",
 					label: __("Comment"),
 					html: (r) =>
+						(r.kind === "Person"
+							? `<div class="text-muted small">${__("Stopped working")}</div>`
+							: "") +
 						pb_esc(r.comment) +
 						(r.source_task
 							? `<div class="text-muted small">${__("Paused with {0}", [

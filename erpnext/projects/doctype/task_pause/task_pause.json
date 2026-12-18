@@ -71,7 +71,7 @@
    "fieldname": "kind",
    "fieldtype": "Select",
    "label": "Kind",
-   "options": "\nStatus",
+   "options": "\nStatus\nPerson",
    "read_only": 1,
    "description": "Status: opened by moving the task to Awaiting Info or Blocked. Empty: paused by hand."
   }
