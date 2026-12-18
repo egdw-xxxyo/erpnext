@@ -2654,9 +2654,12 @@ class ProjectBoard {
 		else if (this.drawer_tab === "spend") this.render_spend($body, t);
 		else if (this.drawer_tab === "pauses") this.render_pauses($body, t, detail);
 		else if (this.drawer_tab === "work") {
-			const $chart = $(`<div class="pb-inv-tab"></div>`).appendTo($body);
+			$(`<div class="pb-inv-tab"><button class="btn btn-sm btn-default">
+				<i class="fa fa-bar-chart"></i> ${__("Involvement chart")}</button></div>`)
+				.appendTo($body)
+				.find("button")
+				.on("click", () => this.involvement_dialog(t.name));
 			erpnext.task_work.table($(`<div></div>`).appendTo($body), detail.work || {});
-			this.render_involvement($chart, t.name);
 		}
 	}
 
