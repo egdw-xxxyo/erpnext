@@ -1,7 +1,8 @@
 """Work and pause time of tasks, in working hours of the company's default Holiday List.
 
 A day in the list counts 0 (holiday or weekly off) or half (`is_half_day`); every other day
-counts in full. A year the list has no rows for counts as plain calendar days and is reported
+counts in full, and a full day is the standard working day of HR Settings (eight hours by default),
+not twenty-four: the hours of a task are spread over the calendar day and scaled to it. A year the list has no rows for counts as plain calendar days and is reported
 back so the board can say the list is not configured for it.
 
 A task is active from its actual start (fallback: expected start once it has passed) until it
@@ -17,6 +18,7 @@ import frappe
 from frappe.utils import get_datetime, getdate, now_datetime
 
 from erpnext.hr.holiday_lists import lists_for
+from erpnext.hr.salary_advance import standard_day_hours
 
 CLOSED = ("Completed", "Cancelled")
 
@@ -59,10 +61,11 @@ def working_hours(start, end, factors):
 		return 0.0
 	total = 0.0
 	current = start
+	scale = standard_day_hours() / 24
 	while current < end:
 		next_day = datetime.combine(current.date() + timedelta(days=1), time.min)
 		segment_end = min(next_day, end)
-		total += (segment_end - current).total_seconds() / 3600 * factors.get(current.date(), 1.0)
+		total += (segment_end - current).total_seconds() / 3600 * scale * factors.get(current.date(), 1.0)
 		current = segment_end
 	return total
 

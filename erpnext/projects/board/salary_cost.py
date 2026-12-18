@@ -19,18 +19,15 @@ For one person and one day:
    when the log is longer (a timer left running overnight), every task is scaled down evenly.
 """
 
-from itertools import pairwise
-
 import frappe
-from frappe.utils import add_days, flt, get_datetime, get_first_day, get_last_day, getdate, now_datetime
+from frappe.utils import flt, get_datetime, get_first_day, get_last_day, now_datetime
 
-from erpnext.hr.salary_advance import _holiday_dates, _holiday_list, _working_days, standard_day_hours
+from erpnext.hr.salary_advance import _working_days
 from erpnext.hr.salary_split import salary_parts_on
 from erpnext.payroll_ua import overtime
-from erpnext.payroll_ua.page.attendance_sheet.attendance_sheet import get_attendance_map, get_leave_map
+from erpnext.projects.board import paid_time
 
 DOCTYPE = "Task Work Log"
-SECONDS = 3600.0
 
 
 def can_see() -> bool:
@@ -112,26 +109,12 @@ def rows(tasks) -> list:
 
 
 def _employee(user):
-	return frappe.db.get_value(
-		"Employee",
-		{"user_id": user, "status": ["in", ["Active", "Left"]]},
-		["name", "employee_name", "company", "holiday_list"],
-		as_dict=True,
-	)
+	return paid_time.employee_of(user)
 
 
 def _person_days(person, sessions, now) -> dict:
 	"""`{(task, day): (hours, salary)}` for one person."""
-	by_day = {}
-	for s in sessions:
-		start, end = get_datetime(s.started_on), get_datetime(s.ended_on or now)
-		day = start.date()
-		while day <= end.date():
-			lo = max(start, get_datetime(day))
-			hi = min(end, get_datetime(add_days(day, 1)))
-			if hi > lo:
-				by_day.setdefault(day, []).append((s.task, lo, hi))
-			day = add_days(day, 1)
+	by_day = paid_time.split_days(sessions, now)
 	if not by_day:
 		return {}
 
@@ -142,41 +125,21 @@ def _person_days(person, sessions, now) -> dict:
 		paid_hours, pay = calendar.day(day)
 		if paid_hours <= 0:
 			continue
-		weights = _weights(by_day[day])
-		tracked = sum(weights.values())
-		if tracked <= 0:
+		shares = paid_time.weights(by_day[day])
+		scale = paid_time.scale_for(paid_hours, sum(shares.values()))
+		if not scale:
 			continue
-		scale = min(1.0, paid_hours / tracked)
-		for task, hours in weights.items():
+		for task, hours in shares.items():
 			hours *= scale
 			out[(task, day)] = (hours, pay / paid_hours * hours)
 	return out
 
 
-def _weights(stretches) -> dict:
-	"""Hours per task: each moment is shared evenly by the tasks running at that moment."""
-	points = sorted({p for _t, lo, hi in stretches for p in (lo, hi)})
-	weights = {}
-	for lo, hi in pairwise(points):
-		active = {t for t, a, b in stretches if a <= lo and b >= hi}
-		if not active:
-			continue
-		share = (hi - lo).total_seconds() / SECONDS / len(active)
-		for task in active:
-			weights[task] = weights.get(task, 0.0) + share
-	return weights
-
-
-class _Calendar:
+class _Calendar(paid_time.Calendar):
 	"""Paid hours and pay of one person, day by day, from the Attendance Sheet."""
 
 	def __init__(self, person, start, end):
-		self.person = person
-		self.day_hours = standard_day_hours()
-		self.attendance = get_attendance_map([person.name], getdate(start), getdate(end)).get(person.name, {})
-		self.leaves = get_leave_map([person.name], getdate(start), getdate(end)).get(person.name, {})
-		self.holiday_list = _holiday_list(person, person.company)
-		self.holidays = _holiday_dates(self.holiday_list, get_first_day(start), get_last_day(end), {})
+		super().__init__(person, start, end)
 		self.rates = {}
 
 	def rate(self, day):
@@ -191,20 +154,8 @@ class _Calendar:
 
 	def day(self, day):
 		"""(paid hours, pay) of the day; (0, 0) when the person was not at work."""
-		entry = self.attendance.get(day)
-		holiday = day in self.holidays
-		if entry:
-			if entry.status not in overtime.WORKED_STATUSES:
-				return 0.0, 0.0
-			extra, short = flt(entry.overtime_hours), flt(entry.shortfall_hours)
-		elif holiday or day in self.leaves:
+		hours, holiday = self.paid_hours(day)
+		if hours <= 0:
 			return 0.0, 0.0
-		else:
-			extra, short = 0.0, 0.0
-
 		rate = self.rate(day)
-		if holiday:
-			hours = self.day_hours + extra
-			return hours, rate * overtime.HOLIDAY_MULTIPLIER * hours
-		hours = max(self.day_hours - short + extra, 0.0)
-		return hours, rate * hours
+		return hours, rate * (overtime.HOLIDAY_MULTIPLIER if holiday else 1) * hours

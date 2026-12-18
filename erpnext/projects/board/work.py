@@ -11,6 +11,7 @@ from frappe import _
 from frappe.desk.form import assign_to
 from frappe.utils import flt, get_datetime, now_datetime, time_diff_in_seconds
 
+from erpnext.projects.board import paid_time
 from erpnext.projects.board.dod import CLOSED
 
 DOCTYPE = "Task Work Log"
@@ -105,6 +106,10 @@ def summary(task):
 		if users
 		else {}
 	)
+	# Hours are paid hours: the timer never counts for more than the Attendance Sheet allows that day.
+	for user, p in people.items():
+		p["logged_hours"] = flt(p["hours"], 4)
+		p["hours"] = paid_time.user_hours(user, now).get(task, 0.0)
 	result = []
 	for p in sorted(people.values(), key=lambda p: -p["hours"]):
 		u = info.get(p["user"]) or {}

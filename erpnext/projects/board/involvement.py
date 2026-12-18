@@ -11,6 +11,8 @@ from itertools import pairwise
 import frappe
 from frappe.utils import flt, get_datetime, now_datetime
 
+from erpnext.projects.board import paid_time
+
 
 def for_task(task):
 	frappe.has_permission("Task", "read", task, throw=True)
@@ -62,7 +64,8 @@ def for_task(task):
 				"user_image": u and u.user_image,
 				"segments": segments,
 				"pauses": stops,
-				"hours": flt(sum(s["hours"] for s in segments), 2),
+				# paid hours: never above what the Attendance Sheet allows per day
+				"hours": flt(paid_time.user_hours(user, now).get(task, 0.0), 2),
 			}
 		)
 	return {"from": first, "to": last, "now": str(now), "people": people}
