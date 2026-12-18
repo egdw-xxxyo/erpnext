@@ -11,6 +11,16 @@
 	z-index: 10;
 }
 
+/* The "..." menu and the inner-button dropdowns open over the sticky tree and timeline headers. */
+#page-project-board .page-head,
+#page-project-board .page-head-content {
+	z-index: 20;
+}
+
+#page-project-board .page-head .dropdown-menu {
+	z-index: 1030;
+}
+
 .pb-alert a {
 	text-decoration: underline;
 }
