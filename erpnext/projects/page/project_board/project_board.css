@@ -1149,8 +1149,23 @@ body.pb-dragging * {
 	margin-left: 12px;
 }
 
-.pb-people {
+.pb-inv-btn {
+	flex: none;
+	padding: 0 4px;
+	color: var(--text-muted);
 	cursor: pointer;
+}
+
+.pb-inv-btn:hover {
+	color: var(--text-color);
+}
+
+.pb-inv-tab {
+	margin-bottom: 16px;
+}
+
+.pb-inv-tab .pb-inv-who {
+	width: 120px;
 }
 
 .pb-inv-row {

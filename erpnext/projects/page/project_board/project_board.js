@@ -905,9 +905,10 @@ class ProjectBoard {
 					<span class="pb-subj" data-act="info" title="${pb_esc(t.subject)}">${pb_esc(t.subject)}</span>
 					<span class="pb-chatcol">${chat}</span>
 					<span class="pb-badges">${badges.join("")}</span>
-					<span class="pb-people" data-act="people" title="${pb_esc(
+					<span class="pb-people">${people}</span>
+					<span class="pb-inv-btn" data-act="people" title="${pb_esc(
 						__("Who works on it and how much")
-					)}">${people}</span>
+					)}"><i class="fa fa-bar-chart"></i></span>
 					${add}
 					<span class="pb-cols">${cols}</span>
 				</div>
@@ -2211,7 +2212,11 @@ class ProjectBoard {
 			fields: [{ fieldtype: "HTML", fieldname: "chart" }],
 		});
 		d.show();
-		const $c = d.fields_dict.chart.$wrapper.html(`<div class="text-muted">${__("Loading")}...</div>`);
+		await this.render_involvement(d.fields_dict.chart.$wrapper, name);
+	}
+
+	async render_involvement($c, name) {
+		$c.html(`<div class="text-muted">${__("Loading")}...</div>`);
 		const r = await frappe.xcall(`${PB_API}.get_involvement`, { task: name });
 		const people = r.people.filter((p) => p.segments.length || p.pauses.length);
 		if (!r.from || !people.length) {
@@ -2649,7 +2654,11 @@ class ProjectBoard {
 		else if (this.drawer_tab === "dod") this.render_dod($body, t, detail);
 		else if (this.drawer_tab === "spend") this.render_spend($body, t);
 		else if (this.drawer_tab === "pauses") this.render_pauses($body, t, detail);
-		else if (this.drawer_tab === "work") erpnext.task_work.table($body, detail.work || {});
+		else if (this.drawer_tab === "work") {
+			const $chart = $(`<div class="pb-inv-tab"></div>`).appendTo($body);
+			erpnext.task_work.table($(`<div></div>`).appendTo($body), detail.work || {});
+			this.render_involvement($chart, t.name);
+		}
 	}
 
 	build_form(t, detail) {
