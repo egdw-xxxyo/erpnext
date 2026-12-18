@@ -2134,9 +2134,17 @@ class ProjectBoard {
 					.sort((a, b) => sum(b.rows) - sum(a.rows) || sum(b.plan) - sum(a.plan))
 					.forEach((p) => {
 						const hours = p.rows.reduce((s, r) => s + flt(r.hours), 0);
+						const rate = (amount, h) =>
+							h ? `${format_currency(amount / h, cur)} / ${__("h")}` : "";
 						$(`<div class="pb-led-person">
 							${p.user ? erpnext.entity.user(p.user, { size: 20 }) : `<b>${pb_esc(p.name || "—")}</b>`}
-							<span class="text-muted">${hours ? pb_esc(erpnext.task_work.duration(hours)) : ""}</span>
+							<span class="text-muted">${
+								hours
+									? pb_esc(erpnext.task_work.duration(hours)) +
+									  " · " +
+									  rate(sum(p.rows), hours)
+									: ""
+							}</span>
 							<span>${both(p.rows, p.plan)}</span></div>`).appendTo($wrap);
 						if (!p.rows.length) return;
 						table(p.rows, `${key}-person`, [
@@ -2149,6 +2157,14 @@ class ProjectBoard {
 								value: (r) => flt(r.hours),
 								html: (r) => (r.hours ? pb_esc(erpnext.task_work.duration(r.hours)) : ""),
 								footer: hours ? pb_esc(erpnext.task_work.duration(hours)) : "",
+							},
+							{
+								key: "rate",
+								label: __("Rate per hour"),
+								align: "right",
+								value: (r) => (flt(r.hours) ? flt(r.amount) / flt(r.hours) : 0),
+								html: (r) => rate(r.amount, flt(r.hours)),
+								footer: rate(sum(p.rows), hours),
 							},
 							doc_col,
 							...(with_task ? [task_col] : []),

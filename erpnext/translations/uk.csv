@@ -20095,7 +20095,7 @@ Billable,Враховувати зарплату
 Consumable materials,Витратні матеріали
 Employee pay,Оплата працівників
 Purchase invoices and payments,Вхідні рахунки-фактури та платежі
-Additional expenses (not booked),Додаткові витрати (не облікові)
+Additional expenses (not booked),Позабалансові витрати
 Work time,Робочий час
 Salary of the time people log on the task counts as its cost,Зарплата за час, який люди записують на задачу, входить у її вартість
 Salary of the time people log on this task is counted as its cost.,Зарплата за час, який люди записують на цю задачу, входить у її вартість.
@@ -20155,3 +20155,4 @@ Stopped working,Припинив(ла) роботу
 Why do you stop working on the task? It is recorded in the task's pauses.,Чому ви припиняєте роботу над задачею? Це буде записано в паузи задачі.
 Say why you stop working on the task,Вкажіть, чому ви припиняєте роботу над задачею
 {0} stopped work on the task. {1}{2},{0} припинив(ла) роботу над задачею. {1}{2}
+Rate per hour,Ставка за годину
