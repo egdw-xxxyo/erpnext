@@ -239,9 +239,28 @@ function show_paid_at_rate(frm, rate) {
 		"description",
 		rate === 1
 			? __("From 0 to 1: the share of a full working day and of the salary. Empty means a full rate.")
-			: __("Paid at this rate: official {0}, cash {1}.", [
+			: __("Paid at this rate: official {0}, cash {1}, in hand {2}.", [
 					money(frm.doc.custom_official_salary),
 					money(frm.doc.custom_cash_salary),
+					money(frm.doc.custom_total_salary),
+			  ])
+	);
+
+	// Під «Разом ЗП» теж: там дивляться першим, і повна ставка легко сприймається як виплата.
+	const total_df = frm.fields_dict.custom_total_salary && frm.fields_dict.custom_total_salary.df;
+
+	if (total_df && total_df.__plain_description === undefined) {
+		total_df.__plain_description = total_df.description || "";
+	}
+
+	frm.set_df_property(
+		"custom_total_salary",
+		"description",
+		rate === 1
+			? total_df && total_df.__plain_description
+			: __("The amount for a full rate. At rate {0} the employee gets {1} in hand.", [
+					rate,
+					money(frm.doc.custom_total_salary),
 			  ])
 	);
 }

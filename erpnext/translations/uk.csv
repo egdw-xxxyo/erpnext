@@ -15713,7 +15713,6 @@ Could not upload the file to WhatsApp,Не вдалося завантажити
 "Employment Rate must be between 0 and 1.","Ставка зайнятості має бути від 0 до 1."
 "From 0 to 1: the share of a full working day and of the salary. 0.5 — half a day and half the salary; 0.2 — one fifth. The salary fields keep the full-time amounts. Empty means a full rate.","Від 0 до 1: частка повного робочого дня й окладу. 0,5 — пів дня й половина окладу; 0,2 — п'ята частина. Поля окладу тримають суми повної ставки. Порожнє означає повну ставку."
 "From 0 to 1: the share of a full working day and of the salary. Empty means a full rate.","Від 0 до 1: частка повного робочого дня й окладу. Порожнє означає повну ставку."
-"Paid at this rate: official {0}, cash {1}.","На цій ставці виходить: офіційна {0}, готівка {1}."
 "Part-time employment: the share of the full-time salary this employee is paid.","Неповна зайнятість: частка окладу повної ставки, яку отримує працівник."
 "Rate {0}","Ставка {0}"
 "Paid at This Rate","Нараховується на цій ставці"
@@ -20177,3 +20176,7 @@ Also employees not marked for reservation,Також працівники, не 
 Official Salary Only (No Cash),Лише офіційна зарплата (без готівки)
 "The employee gets nothing in cash: Total Salary is what the official salary brings to the card, the Mgmt. Salary is zero. Salary documents keep their cash part at zero.","Готівки працівник не отримує: «Разом ЗП» — це те, що офіційна зарплата дає на картку, «Упр. ЗП» дорівнює нулю. У документах зарплати готівкова частина лишається нульовою."
 Official Salary Only,Лише офіційна зарплата
+"Paid at this rate: official {0}, cash {1}, in hand {2}.","На цій ставці виходить: офіційна {0}, готівка {1}, на руки {2}."
+"The amount for a full rate. At rate {0} the employee gets {1} in hand.","Сума для повної ставки. На ставці {0} працівник отримує на руки {1}."
+"Paid at rate {0}: {1}","До виплати на ставці {0}: {1}"
+In Hand at This Rate,На руки на цій ставці

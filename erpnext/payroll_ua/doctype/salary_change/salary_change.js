@@ -304,6 +304,18 @@ function employment_rate(row) {
 	return flt(row.employment_rate) || 1;
 }
 
+// Суми в рядку — повної ставки; людині на неповній ставці виплатять лише її частку.
+function at_rate(row, value) {
+	const rate = employment_rate(row);
+
+	if (rate === 1 || !flt(value)) return money(value);
+
+	return `${money(value)}<div class="text-muted" style="font-weight: normal">${__("Paid at rate {0}: {1}", [
+		rate,
+		money(flt(value) * rate),
+	])}</div>`;
+}
+
 function rate_badge(row) {
 	return employment_rate(row) === 1
 		? ""
@@ -419,7 +431,7 @@ function render_preview(frm) {
 		columns: [
 			{
 				label: __("Current Total Salary (In Hand)"),
-				value: (row) => money(row.current_in_hand),
+				value: (row) => at_rate(row, row.current_in_hand),
 				sort: (row) => flt(row.current_in_hand),
 			},
 			{
@@ -434,7 +446,7 @@ function render_preview(frm) {
 			},
 			{
 				label: __("New Total Salary (In Hand)"),
-				value: (row) => money(row.new_in_hand),
+				value: (row) => at_rate(row, row.new_in_hand),
 				sort: (row) => flt(row.new_in_hand),
 				bold: true,
 			},
@@ -615,6 +627,10 @@ function salary_lines(frm, row) {
 	if (employment_rate(row) !== 1) {
 		lines.push([__("Employment Rate"), employment_rate(row)]);
 		lines.push([__("Paid at This Rate"), money(official_with_bonus(row))]);
+		lines.push([
+			__("In Hand at This Rate"),
+			`<b>${money(flt(row.new_in_hand) * employment_rate(row))}</b>`,
+		]);
 	}
 
 	if (changed(row)) {
