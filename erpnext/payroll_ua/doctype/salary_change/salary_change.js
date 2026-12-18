@@ -747,6 +747,16 @@ function open_bulk_dialog(frm) {
 				depends_on: "eval:doc.mode === 'minimum'",
 			},
 			{
+				fieldname: "all_employees",
+				fieldtype: "Check",
+				label: __("Also employees not marked for reservation"),
+				description: __(
+					"Their salary moves to the minimum too; the cash part shrinks so the amount in hand stays."
+				),
+				default: 0,
+				depends_on: "eval:doc.mode === 'minimum'",
+			},
+			{
 				fieldname: "changed_only",
 				fieldtype: "Check",
 				label: __("Only the rows already changed"),
@@ -806,7 +816,10 @@ function fill_rows(frm, values, minimum) {
 				row[fieldname] = flt(flt(row[current_field(fieldname)]) * rate, 2);
 			} else if (values.mode === "amount") {
 				row[fieldname] = flt(values.amount);
-			} else if (cint(row.reservation_required) && below_minimum(frm, row)) {
+			} else if (
+				(cint(row.reservation_required) || values.all_employees) &&
+				official_with_bonus(row) < minimum
+			) {
 				// Підняття до мінімуму нікому оклад не ріже: хто вже вище — лишається.
 				if (with_bonus) {
 					row.new_bonus = bonus_to_minimum(row.new_official, minimum, employment_rate(row));
