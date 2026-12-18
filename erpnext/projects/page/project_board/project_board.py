@@ -7,7 +7,16 @@ from frappe import _
 from frappe.desk.form import assign_to
 from frappe.utils import add_days, cint, getdate
 
-from erpnext.projects.board import availability, expenses, involvement, pauses, spend, timing, work
+from erpnext.projects.board import (
+	availability,
+	expenses,
+	finance,
+	involvement,
+	pauses,
+	spend,
+	timing,
+	work,
+)
 
 TASK_FIELDS = [
 	"name",
@@ -96,7 +105,9 @@ def get_board(project: str):
 		[*tasks, project_row], {**children, "__project__": roots}, per_task_pauses, factors
 	)
 	project_time = times.pop("__project__", None)
-	spent = spend.totals(names)
+	# Amounts only with the PIN: otherwise no money is sent to the browser at all.
+	finance_locked = finance.locked()
+	spent = {} if finance_locked else spend.totals(names)
 	unread = _unread(names)
 	working = work.working_now(names)
 	parent_of = {t.name: t.parent_task for t in tasks}
@@ -136,6 +147,8 @@ def get_board(project: str):
 
 	return {
 		"project": proj,
+		"finance_locked": finance_locked,
+		"can_unlock": finance.prompts(),
 		"currency": frappe.get_cached_value("Company", proj.company, "default_currency")
 		if proj.company
 		else None,
@@ -273,6 +286,8 @@ def get_ledger(tasks: str | list):
 	allowed = frappe.get_list(
 		"Task", filters={"name": ["in", tasks or []]}, pluck="name", limit_page_length=0
 	)
+	if finance.locked():
+		return spend.personal(allowed)
 	return spend.mask(spend.ledger(allowed, expected=True))
 
 

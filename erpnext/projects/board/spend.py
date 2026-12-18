@@ -205,6 +205,51 @@ def _expense_title(ex):
 	return f"{ex.description} · {qty}{unit} × {flt(ex.rate, 2):g}"
 
 
+def personal(tasks):
+	"""Only the expenses the current user logged on the tasks: all they see without the PIN."""
+	tasks = list(dict.fromkeys(t for t in tasks or [] if t))
+	if not tasks or not frappe.db.table_exists("Task Expense"):
+		return []
+	rows = []
+	for ex in frappe.get_all(
+		"Task Expense",
+		filters={
+			"parent": ["in", tasks],
+			"parenttype": "Task",
+			"parentfield": "custom_expenses",
+			"added_by": frappe.session.user,
+		},
+		fields=[
+			"name",
+			"parent",
+			"kind",
+			"item_code",
+			"description",
+			"qty",
+			"uom",
+			"rate",
+			"amount",
+			"added_on",
+			"planned",
+		],
+	):
+		row = _row(
+			ex.parent,
+			"Task Expense",
+			ex.name,
+			ex.added_on.date() if ex.added_on else None,
+			ex.amount,
+			ex.kind,
+			_expense_title(ex),
+		)
+		row["item_code"] = ex.item_code
+		if ex.planned:
+			row["expected"] = 1
+		rows.append(row)
+	rows.sort(key=lambda r: (str(r["date"] or ""), r["name"] or ""), reverse=True)
+	return rows
+
+
 def totals(tasks):
 	result = {}
 	for row in ledger(tasks):

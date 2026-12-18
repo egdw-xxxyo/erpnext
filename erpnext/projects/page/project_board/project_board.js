@@ -129,6 +129,9 @@ class ProjectBoard {
 		});
 
 		page.set_primary_action(__("New Task"), () => this.task_dialog({}), "add");
+		// Money is behind the PIN: this opens (or closes) it, see projects/board/finance.py.
+		this.$sens = page.add_inner_button(__("Show sensitive information"), () => this.toggle_sensitive());
+		this.$sens.hide();
 		page.add_inner_button(__("Bottlenecks"), () => this.bottlenecks());
 		page.add_inner_button(__("Refresh"), () => this.load());
 		page.add_menu_item(
@@ -450,6 +453,7 @@ class ProjectBoard {
 		}
 		if (token !== this.req) return;
 		this.data = data;
+		this.update_sensitive();
 		this.page.set_title(
 			this.multi
 				? __("{0} projects", [this.projects.length])
@@ -459,6 +463,39 @@ class ProjectBoard {
 		this.render();
 		if (first) this.scroll_today();
 		if (this.current && this.nodes[this.current]) this.refresh_drawer();
+	}
+
+	get locked() {
+		return !!(this.data && this.data.finance_locked);
+	}
+
+	sensitive_open() {
+		const S = erpnext.sensitive_data;
+		const until = (S.state && S.state.until) || flt(S.status().until) * 1000;
+		return !!(S.status().enabled && until > Date.now());
+	}
+
+	update_sensitive() {
+		const locked = this.locked;
+		if (locked) {
+			this.modes.spend = false;
+			this.modes.branch = false;
+			this.$root.find('[data-mode="spend"], [data-mode="branch"]').prop("checked", false);
+		}
+		this.$root.find('[data-mode="spend"]').closest("label").toggle(!locked);
+		const show = locked ? !!this.data.can_unlock : this.sensitive_open();
+		this.$sens
+			.toggle(show)
+			.html(
+				locked
+					? `<i class="fa fa-lock"></i> ${__("Show sensitive information")}`
+					: `<i class="fa fa-unlock-alt"></i> ${__("Hide sensitive information")}`
+			);
+	}
+
+	toggle_sensitive() {
+		if (this.locked) erpnext.sensitive_data.prompt("reload");
+		else erpnext.sensitive_data.lock();
 	}
 
 	get multi() {
@@ -1477,6 +1514,11 @@ class ProjectBoard {
 	}
 
 	render_footer() {
+		if (this.locked) {
+			this.sum_sets = {};
+			this.$root.find(".pb-foot").empty();
+			return;
+		}
 		const cur = this.data.currency;
 		const money = (v) => format_currency(v, cur, 0);
 		const sum = (names) => names.reduce((s, n) => s + flt(this.nodes[n] && this.nodes[n].spent), 0);
@@ -2944,8 +2986,18 @@ class ProjectBoard {
 	async render_spend($body, t) {
 		const kids = (this.kids[t.name] || []).length;
 		const branch = kids && this.spend_branch !== false;
+		const locked = this.locked;
 		$body.html(`
-			<div class="pb-dr-facts">
+			${
+				locked
+					? `<div class="pb-alert"><i class="fa fa-lock"></i>
+						${pb_esc(
+							__(
+								"Only the expenses you logged yourself are shown. Open sensitive information with your PIN to see everything."
+							)
+						)}
+						${this.data.can_unlock ? `<a class="pb-unlock-link">${__("Show sensitive information")}</a>` : ""}</div>`
+					: `<div class="pb-dr-facts">
 				<span>${__("Task only")}: <b>${format_currency(t.spent, this.data.currency, 0)}</b></span>
 				${
 					kids
@@ -2956,7 +3008,8 @@ class ProjectBoard {
 						  )}</b></span>`
 						: ""
 				}
-			</div>
+			</div>`
+			}
 			${
 				kids
 					? `<label class="pb-toggle"><input type="checkbox" class="pb-spend-branch" ${
@@ -2980,6 +3033,7 @@ class ProjectBoard {
 					.on("click", () => this.expense_dialog(t, kind))
 			);
 		}
+		$body.find(".pb-unlock-link").on("click", () => this.toggle_sensitive());
 		$body.find(".pb-spend-branch").on("change", (e) => {
 			this.spend_branch = e.currentTarget.checked;
 			this.render_spend($body, t);
