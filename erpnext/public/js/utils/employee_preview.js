@@ -33,8 +33,20 @@ function render(frm, options) {
 	field.$wrapper.html(`
 		${styles()}
 		${search_html(search, options, filtered)}
-		${visible.length ? groups_html(visible, options, revealed) : empty_html()}
+		${visible.length ? `<div class="employee-preview"></div>` : empty_html()}
 	`);
+
+	if (visible.length) {
+		new erpnext.DataTable({
+			parent: field.$wrapper.find(".employee-preview"),
+			storage_key: `employee-preview-${frm.doctype}-${options.field}`,
+			max_height: "70vh",
+			rows: visible,
+			group_by: options.group_by,
+			row_class: (row) => (options.warn && options.warn(row) ? "employee-preview-warn" : ""),
+			columns: table_columns(options, revealed),
+		});
+	}
 
 	bind(frm, field.$wrapper, options);
 }
@@ -72,78 +84,64 @@ function empty_html() {
 	return `<div class="text-muted" style="padding: 12px;">${__("No employee matches this search.")}</div>`;
 }
 
-// Одна таблиця на всіх, підрозділи — рядками-заголовками: окрема таблиця на кожен підрозділ
-// рахувала ширину колонок сама, і колонки сусідніх підрозділів не стояли одна під одною.
-function groups_html(rows, options, revealed) {
-	const groups = {};
-
-	rows.forEach((row) => {
-		const group = options.group_by(row);
-		(groups[group] = groups[group] || []).push(row);
-	});
-
-	return `
-		<div class="employee-preview">
-			<table class="table table-bordered employee-preview-table">
-				<thead>
-					<tr>
-						<th>${__("Employee")}</th>
-						${options.status_column ? `<th>${options.status_column}</th>` : ""}
-						${options.columns.map((column) => `<th class="text-right">${column.label}</th>`).join("")}
-						${has_secret(options) ? "<th></th>" : ""}
-					</tr>
-				</thead>
-				<tbody>
-					${Object.keys(groups)
-						.sort()
-						.map((group) => group_html(group, groups[group], options, revealed))
-						.join("")}
-				</tbody>
-			</table>
-		</div>
-	`;
-}
-
-function column_count(options) {
-	return 1 + (options.status_column ? 1 : 0) + options.columns.length + (has_secret(options) ? 1 : 0);
-}
-
-function group_html(group, rows, options, revealed) {
-	return `
-		<tr class="employee-preview-title">
-			<td colspan="${column_count(options)}">${frappe.utils.escape_html(group)}</td>
-		</tr>
-		${rows.map((row) => row_html(row, options, revealed)).join("")}
-	`;
-}
-
-function row_html(row, options, revealed) {
-	const warn = options.warn && options.warn(row);
-	const shown = Boolean(revealed && revealed[cint(row.idx)]);
-
-	return `
-		<tr class="${warn ? "employee-preview-warn" : ""}">
-			<td>
+// Колонки спільної таблиці `erpnext.DataTable`: підрозділи — рядки-заголовки (`group_by`), тому колонки
+// сусідніх підрозділів стоять одна під одною. Сортувати можна ім'я та колонки, що дали `sort`.
+function table_columns(options, revealed) {
+	const columns = [
+		{
+			key: "employee_name",
+			label: __("Employee"),
+			pin: true,
+			value: (row) => row.employee_name || row.employee || "",
+			html: (row) => `
 				<button type="button" class="btn btn-link btn-xs employee-preview-open"
 					data-row="${frappe.utils.escape_html(row.name || "")}"
 					data-idx="${frappe.utils.escape_html(String(row.idx || ""))}">
 					${frappe.utils.escape_html(row.employee_name || row.employee || "")}
 				</button>
-				${options.name_suffix ? options.name_suffix(row) : ""}
-			</td>
-			${
-				options.status_column
-					? `<td>${
-							warn
-								? `<span class="employee-preview-badge warn">${options.warn_label}</span>`
-								: `<span class="employee-preview-badge ok">${options.ok_label}</span>`
-					  }</td>`
-					: ""
-			}
-			${options.columns.map((column, index) => cell_html(row, column, index, shown)).join("")}
-			${has_secret(options) ? reveal_cell_html(row, shown) : ""}
-		</tr>
-	`;
+				${options.name_suffix ? options.name_suffix(row) : ""}`,
+		},
+	];
+
+	if (options.status_column) {
+		columns.push({
+			key: "status",
+			label: options.status_column,
+			sortable: false,
+			html: (row) =>
+				options.warn && options.warn(row)
+					? `<span class="employee-preview-badge warn">${options.warn_label}</span>`
+					: `<span class="employee-preview-badge ok">${options.ok_label}</span>`,
+		});
+	}
+
+	options.columns.forEach((column, index) => {
+		columns.push({
+			key: `column_${index}`,
+			label: column.label,
+			align: "right",
+			nowrap: true,
+			sortable: Boolean(column.sort),
+			value: column.sort,
+			html: (row) => cell_html(row, column, index, shown_row(revealed, row)),
+		});
+	});
+
+	if (has_secret(options)) {
+		columns.push({
+			key: "reveal",
+			label: "",
+			align: "right",
+			sortable: false,
+			html: (row) => reveal_cell_html(row, shown_row(revealed, row)),
+		});
+	}
+
+	return columns;
+}
+
+function shown_row(revealed, row) {
+	return Boolean(revealed && revealed[cint(row.idx)]);
 }
 
 function has_secret(options) {
@@ -153,33 +151,29 @@ function has_secret(options) {
 // the eye of the row: one employee at a time, and the same button puts the money back
 function reveal_cell_html(row, shown) {
 	return `
-		<td class="text-right">
-			<button type="button" class="btn btn-link btn-xs employee-preview-reveal"
-				data-idx="${frappe.utils.escape_html(String(row.idx || ""))}"
-				title="${shown ? __("Hide salary") : __("Show salary")}">
-				<i class="fa ${shown ? "fa-eye-slash" : "fa-eye"}"></i>
-			</button>
-		</td>
+		<button type="button" class="btn btn-link btn-xs employee-preview-reveal"
+			data-idx="${frappe.utils.escape_html(String(row.idx || ""))}"
+			title="${shown ? __("Hide salary") : __("Show salary")}">
+			<i class="fa ${shown ? "fa-eye-slash" : "fa-eye"}"></i>
+		</button>
 	`;
 }
 
 function cell_html(row, column, index, shown) {
 	if (column.secret && !shown) {
-		return `<td class="text-right employee-preview-hidden">•••</td>`;
+		return `<span class="employee-preview-hidden">•••</span>`;
 	}
 
 	const value = column.bold ? `<b>${column.value(row)}</b>` : column.value(row);
 	const clickable = column.click && (!column.clickable || column.clickable(row));
 
 	// a column may explain itself in a dialog instead of squeezing everything into the cell
-	const content = clickable
+	return clickable
 		? `<button type="button" class="btn btn-link btn-xs employee-preview-cell"
 				data-column="${index}" data-idx="${frappe.utils.escape_html(String(row.idx || ""))}">
 				${value}
 			</button>`
 		: value;
-
-	return `<td class="text-right">${content}</td>`;
 }
 
 function bind(frm, $wrapper, options) {
@@ -206,7 +200,10 @@ function bind(frm, $wrapper, options) {
 		render(frm, options);
 	});
 
-	$wrapper.find(".employee-preview-cell").on("click", function () {
+	// the table redraws itself on a sort, so the clicks are caught on the wrapper, once per render
+	$wrapper.off("click.employee-preview");
+
+	$wrapper.on("click.employee-preview", ".employee-preview-cell", function () {
 		const column = options.columns[cint($(this).attr("data-column"))];
 		const row = (frm.doc[options.table] || []).find(
 			(item) => cint(item.idx) === cint($(this).attr("data-idx"))
@@ -215,7 +212,7 @@ function bind(frm, $wrapper, options) {
 		if (column && column.click && row) column.click(row);
 	});
 
-	$wrapper.find(".employee-preview-reveal").on("click", function () {
+	$wrapper.on("click.employee-preview", ".employee-preview-reveal", function () {
 		const idx = cint($(this).attr("data-idx"));
 		const revealed = frm[`__preview_revealed_${options.field}`] || {};
 
@@ -224,7 +221,7 @@ function bind(frm, $wrapper, options) {
 		render(frm, options);
 	});
 
-	$wrapper.find(".employee-preview-open").on("click", function () {
+	$wrapper.on("click.employee-preview", ".employee-preview-open", function () {
 		const idx = cint($(this).attr("data-idx"));
 		const row = (frm.doc[options.table] || []).find((item) => cint(item.idx) === idx);
 
@@ -282,7 +279,6 @@ function number(value) {
 function styles() {
 	return `
 		<style>
-			.employee-preview { overflow-x: auto; }
 			.employee-preview-toolbar {
 				margin-bottom: 10px;
 				display: flex;
@@ -291,18 +287,8 @@ function styles() {
 			}
 			.employee-preview-toolbar .employee-preview-search { max-width: 360px; }
 			.employee-preview-filter { margin: 0; font-weight: normal; white-space: nowrap; }
-			.employee-preview-table .employee-preview-title td {
-				padding: 10px 7px 6px;
-				background: var(--subtle-fg, #f3f3f3);
-				font-size: 13px;
-				font-weight: 700;
-			}
-			.employee-preview-table { margin: 0; }
-			.employee-preview-table th,
-			.employee-preview-table td { padding: 6px 7px; font-size: 12px; vertical-align: middle; }
-			/* Число з валютою в один рядок: перенесення розривало «₴» і суму на два рядки. */
-			.employee-preview-table th.text-right,
-			.employee-preview-table td.text-right { white-space: nowrap; }
+			.employee-preview .eg-dt th,
+			.employee-preview .eg-dt td { padding: 6px 7px; font-size: 12px; }
 			.employee-preview-open { padding: 0; border: 0; text-align: left; white-space: normal; }
 			/* Клікабельну комірку видно з підкреслення — значок поруч із числом лише додавав рядок. */
 			.employee-preview-cell {
@@ -315,7 +301,7 @@ function styles() {
 			}
 			.employee-preview-reveal { padding: 0; border: 0; color: var(--text-muted, #8d99a6); }
 			.employee-preview-hidden { color: var(--text-muted, #8d99a6); letter-spacing: 2px; }
-			.employee-preview-warn td { background: var(--yellow-50, #fff7e6); }
+			.employee-preview .eg-dt .employee-preview-warn td { background: var(--yellow-50, #fff7e6); }
 			.employee-preview-badge {
 				display: inline-block;
 				padding: 2px 6px;

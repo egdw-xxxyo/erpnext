@@ -11,6 +11,7 @@
 //       rows: [...],
 //       row_class: (row) => "text-muted",   // необов'язково
 //       on_row_click: (row) => {...},        // необов'язково
+//       group_by: (row) => row.department,   // необов'язково: рядки-заголовки груп, сортування діє всередині груп
 //   });
 //
 // `html` — готова розмітка клітинки (екрануйте самі); `value` — за чим сортувати (без нього — за `row[key]`);
@@ -36,6 +37,7 @@
 .eg-dt-pinned .eg-dt-col-pin { position: sticky; left: 0; z-index: 1; box-shadow: inset -1px 0 0 var(--border-color), 4px 0 6px -4px rgba(0, 0, 0, 0.25); }
 .eg-dt-pinned thead .eg-dt-col-pin { z-index: 3; }
 .eg-dt-pinned tfoot .eg-dt-col-pin { z-index: 3; }
+.eg-dt .eg-dt-group td { padding-top: 10px; background: var(--subtle-fg, var(--bg-light-gray)); font-weight: 700; }
 .eg-dt-empty { padding: 24px; text-align: center; color: var(--text-muted); }
 `;
 
@@ -99,7 +101,11 @@
 				this.$scroll.on("click", "tbody tr", (event) => {
 					if ($(event.target).closest("a, button, input").length) return;
 
-					options.on_row_click(this.sorted()[$(event.currentTarget).data("index")]);
+					const index = $(event.currentTarget).data("index");
+
+					if (index === undefined) return;
+
+					options.on_row_click(this.sorted()[index]);
 				});
 			}
 
@@ -119,7 +125,27 @@
 			this.render();
 		}
 
+		// Rows in display order; with `group_by` they come grouped (groups by title, rows sorted inside).
 		sorted() {
+			const rows = this.sorted_flat();
+			const group_by = this.options.group_by;
+
+			if (!group_by) return rows;
+
+			const groups = new Map();
+
+			rows.forEach((row) => {
+				const key = String(group_by(row) ?? "");
+
+				if (!groups.has(key)) groups.set(key, []);
+
+				groups.get(key).push(row);
+			});
+
+			return [...groups.keys()].sort((a, b) => a.localeCompare(b)).flatMap((key) => groups.get(key));
+		}
+
+		sorted_flat() {
 			if (!this.sort) return this.rows;
 
 			const column = this.columns.find((candidate) => candidate.key === this.sort.key);
@@ -163,24 +189,41 @@
 
 			const head = columns
 				.map(
-					(column) => `<th class="${column.sortable === false ? "" : "eg-dt-sortable"}${pin_class(
-						column
-					)}${align(column)}" data-key="${column.key}"${
-						column.width ? ` style="min-width:${column.width}"` : ""
-					}>${column.label} ${arrow(column)}${pin(column)}</th>`
+					(column) =>
+						`<th class="${column.sortable === false ? "" : "eg-dt-sortable"}${pin_class(
+							column
+						)}${align(column)}" data-key="${column.key}"${
+							column.width ? ` style="min-width:${column.width}"` : ""
+						}>${column.label} ${arrow(column)}${pin(column)}</th>`
 				)
 				.join("");
 
 			const rows = this.sorted();
+			const group_by = this.options.group_by;
+			let group = null;
 			const body = rows
 				.map((row, index) => {
 					const cls = this.options.row_class ? this.options.row_class(row) || "" : "";
+					let heading = "";
 
-					return `<tr data-index="${index}" class="${cls}">${columns
+					if (group_by) {
+						const title = String(group_by(row) ?? "");
+
+						if (title !== group || index === 0) {
+							group = title;
+							heading = `<tr class="eg-dt-group"><td colspan="${
+								columns.length
+							}">${frappe.utils.escape_html(title)}</td></tr>`;
+						}
+					}
+
+					return `${heading}<tr data-index="${index}" class="${cls}">${columns
 						.map(
 							(column) =>
 								`<td class="${pin_class(column).trim()}${align(column)}">${
-									column.html ? column.html(row) : frappe.utils.escape_html(row[column.key] ?? "")
+									column.html
+										? column.html(row)
+										: frappe.utils.escape_html(row[column.key] ?? "")
 								}</td>`
 						)
 						.join("")}</tr>`;
@@ -192,7 +235,9 @@
 				? `<tfoot><tr>${columns
 						.map(
 							(column) =>
-								`<td class="${pin_class(column).trim()}${align(column)}">${column.footer ?? ""}</td>`
+								`<td class="${pin_class(column).trim()}${align(column)}">${
+									column.footer ?? ""
+								}</td>`
 						)
 						.join("")}</tr></tfoot>`
 				: "";

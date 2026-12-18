@@ -410,14 +410,43 @@ function render_preview(frm) {
 		},
 		filter: { label: __("Changed only"), test: (row) => changed(row) },
 		columns: [
-			{ label: __("Current Total Salary (In Hand)"), value: (row) => money(row.current_in_hand) },
-			{ label: __("Current Official Salary"), value: (row) => money(row.current_official) },
-			{ label: __("Current Cash Salary"), value: (row) => money(row.current_cash) },
-			{ label: __("New Total Salary (In Hand)"), value: (row) => money(row.new_in_hand), bold: true },
-			{ label: __("New Official Salary"), value: (row) => money(row.new_official) },
-			{ label: __("New Cash Salary"), value: (row) => money(row.new_cash) },
-			{ label: __("Official Bonus"), value: (row) => (flt(row.new_bonus) ? money(row.new_bonus) : "") },
-			{ label: __("Change"), value: (row) => delta(row) },
+			{
+				label: __("Current Total Salary (In Hand)"),
+				value: (row) => money(row.current_in_hand),
+				sort: (row) => flt(row.current_in_hand),
+			},
+			{
+				label: __("Current Official Salary"),
+				value: (row) => money(row.current_official),
+				sort: (row) => flt(row.current_official),
+			},
+			{
+				label: __("Current Cash Salary"),
+				value: (row) => money(row.current_cash),
+				sort: (row) => flt(row.current_cash),
+			},
+			{
+				label: __("New Total Salary (In Hand)"),
+				value: (row) => money(row.new_in_hand),
+				sort: (row) => flt(row.new_in_hand),
+				bold: true,
+			},
+			{
+				label: __("New Official Salary"),
+				value: (row) => money(row.new_official),
+				sort: (row) => flt(row.new_official),
+			},
+			{
+				label: __("New Cash Salary"),
+				value: (row) => money(row.new_cash),
+				sort: (row) => flt(row.new_cash),
+			},
+			{
+				label: __("Official Bonus"),
+				value: (row) => (flt(row.new_bonus) ? money(row.new_bonus) : ""),
+				sort: (row) => flt(row.new_bonus),
+			},
+			{ label: __("Change"), value: (row) => delta(row), sort: (row) => flt(row.change_amount) },
 		],
 	});
 }
