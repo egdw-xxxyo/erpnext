@@ -20,7 +20,7 @@ frappe.pages["sick-payments"].on_page_load = function (wrapper) {
 	});
 	page.set_secondary_action(__("Refresh"), () => load(), "refresh");
 
-	const $body = $(`<div class="sick-payments" style="padding: 12px 0"></div>`).appendTo(page.main);
+	const $body = $(`<div class="sick-payments" style="padding: 12px"></div>`).appendTo(page.main);
 
 	function load() {
 		if (!company.get_value()) return;

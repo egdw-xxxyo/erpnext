@@ -76,7 +76,7 @@ frappe.pages["serial-attributes"].on_page_load = function (wrapper) {
 	page.add_menu_item(__("Reload"), () => refresh());
 
 	const $body = $(`
-		<div class="serial-attributes">
+		<div class="serial-attributes" style="padding: 0 12px">
 			<div class="sa-toolbar text-muted small"></div>
 			<div class="sa-table"></div>
 		</div>

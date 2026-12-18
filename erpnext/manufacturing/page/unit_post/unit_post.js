@@ -656,7 +656,7 @@ class UnitPost {
 	inject_styles() {
 		if (document.getElementById("unit-post-styles")) return;
 		$(`<style id="unit-post-styles">
-			.unit-post { max-width: 720px; margin: 0 auto; padding: 8px 0 40px; }
+			.unit-post { max-width: 720px; margin: 0 auto; padding: 8px 12px 40px; }
 			.unit-post .up-head { margin-bottom: 12px; }
 			.unit-post .up-scan { display: flex; gap: 6px; margin: 8px 0; }
 			.unit-post .up-scan .up-qty { max-width: 90px; }

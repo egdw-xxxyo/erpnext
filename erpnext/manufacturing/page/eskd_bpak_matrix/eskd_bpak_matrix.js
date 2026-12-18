@@ -15,7 +15,7 @@ frappe.pages["eskd-bpak-matrix"].on_page_load = function (wrapper) {
 	});
 	list_field.$wrapper.css({ "min-width": "480px" });
 
-	const $container = $('<div class="bpak-matrix"></div>').appendTo(page.body);
+	const $container = $('<div class="bpak-matrix" style="padding: 0 12px"></div>').appendTo(page.body);
 	let items = {};
 
 	$("<style>")

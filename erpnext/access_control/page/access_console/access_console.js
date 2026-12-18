@@ -447,7 +447,7 @@ class AccessConsole {
 		const style = document.createElement("style");
 		style.id = "access-console-style";
 		style.textContent = `
-			.ac-console { padding: var(--padding-md) 0; }
+			.ac-console { padding: var(--padding-md); }
 			.ac-count, .ac-empty { padding: 0 var(--padding-md) var(--padding-sm); font-size: var(--text-sm); }
 			.ac-quick {
 				display: flex;

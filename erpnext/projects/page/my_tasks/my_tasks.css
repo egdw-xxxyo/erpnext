@@ -1,7 +1,7 @@
 .my-tasks {
 	max-width: 900px;
 	margin: 0 auto;
-	padding: var(--padding-md) 0;
+	padding: var(--padding-md);
 }
 
 .my-tasks .mt-tabs {

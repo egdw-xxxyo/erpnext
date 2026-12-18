@@ -13,7 +13,7 @@ frappe.pages["bpak-modifications"].on_page_load = function (wrapper) {
 		change: () => render(),
 	});
 
-	const $container = $('<div class="bpak-mods"></div>').appendTo(page.body);
+	const $container = $('<div class="bpak-mods" style="padding: 0 12px"></div>').appendTo(page.body);
 
 	$("<style>")
 		.text(

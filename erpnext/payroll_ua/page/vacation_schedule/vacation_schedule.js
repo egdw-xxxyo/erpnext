@@ -62,7 +62,7 @@ frappe.pages["vacation-schedule"].on_page_load = function (wrapper) {
 	page.add_inner_button(__("Year"), () => set_view("year"));
 	page.add_inner_button(__("Month"), () => set_view("month"));
 
-	const $body = $(`<div class="vacation-schedule" style="padding: 12px 0"></div>`).appendTo(page.main);
+	const $body = $(`<div class="vacation-schedule" style="padding: 12px"></div>`).appendTo(page.main);
 
 	inject_styles();
 	set_view("year");
