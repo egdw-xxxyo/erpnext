@@ -15,6 +15,11 @@ frappe.ui.form.on("Employee", {
 	custom_official_bonus: (frm) => show_reservation_match(frm),
 	custom_official_bonus_month: (frm) => show_reservation_match(frm),
 	custom_reservation_salary: (frm) => show_reservation_match(frm),
+	// Лише офіційна зарплата: готівки нема, «Разом ЗП» — це те, що дійшло до картки.
+	custom_official_only(frm) {
+		lock_total(frm);
+		show_card_amount(frm, true);
+	},
 	custom_salary_effective_from: (frm) => show_reservation_match(frm),
 	employment_type: (frm) => show_reservation_match(frm),
 	custom_employment_rate: (frm) => show_reservation_match(frm),
@@ -28,6 +33,7 @@ frappe.ui.form.on("Employee", {
 
 		show_card_amount(frm);
 		show_reservation_match(frm);
+		lock_total(frm);
 
 		if (frm.is_new()) return;
 
@@ -117,10 +123,17 @@ function show_card_amount(frm, with_cash) {
 		frm.set_value("custom_official_salary_net", net);
 
 		// Готівку перераховуємо лише коли оклад правлять: на відкритті картка не має ставати зміненою.
-		if (with_cash && flt(frm.doc.custom_total_salary)) {
+		if (with_cash && cint(frm.doc.custom_official_only)) {
+			frm.set_value("custom_total_salary", net);
+			frm.set_value("custom_cash_salary", 0);
+		} else if (with_cash && flt(frm.doc.custom_total_salary)) {
 			frm.set_value("custom_cash_salary", flt(flt(frm.doc.custom_total_salary) - net, 2));
 		}
 	});
+}
+
+function lock_total(frm) {
+	frm.set_df_property("custom_total_salary", "read_only", cint(frm.doc.custom_official_only) ? 1 : 0);
 }
 
 function withheld_rates() {

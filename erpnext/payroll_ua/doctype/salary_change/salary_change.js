@@ -87,6 +87,11 @@ function card_net(official) {
 	return flt(gross - flt(gross * withheld_cached.pit, 2) - flt(gross * withheld_cached.levy, 2), 2);
 }
 
+// Оклад, з якого після податків виходить така сума на картку.
+function gross_from_net(net) {
+	return flt(flt(net) / (1 - withheld_cached.pit - withheld_cached.levy), 2);
+}
+
 function in_hand(official, cash) {
 	return flt(card_net(official) + flt(cash), 2);
 }
@@ -99,6 +104,8 @@ function cash_from_in_hand(row) {
 // The same arithmetic the server runs on validate, so the row answers while the accountant
 // is still typing instead of after a save.
 function calculate_row(row) {
+	// Лише офіційна зарплата: готівки в цієї людини не буває.
+	if (cint(row.official_only)) row.new_cash = 0;
 	row.current_total = flt(row.current_official) + flt(row.current_cash);
 	row.current_in_hand = in_hand(row.current_official, row.current_cash);
 	row.new_total = flt(row.new_official) + flt(row.new_cash);
@@ -832,7 +839,13 @@ function fill_rows(frm, values, minimum) {
 
 		// Обидві половини разом рухають і суму на руки; одна з них лише ділить ту саму
 		// «Разом ЗП» по-іншому, як у картці. Готівка нижче нуля не йде: тоді росте сума на руки.
-		if (values.part !== "both" || to_minimum) {
+		if (cint(row.official_only)) {
+			// Без готівки сума на руки — це те, що дійшло з офіційної: «Разом ЗП» міняє оклад.
+			if (values.part === "in_hand" && !to_minimum) {
+				row.new_official = gross_from_net(row.new_in_hand);
+			}
+			row.new_cash = 0;
+		} else if (values.part !== "both" || to_minimum) {
 			cash_from_in_hand(row);
 			row.new_cash = Math.max(row.new_cash, 0);
 		}

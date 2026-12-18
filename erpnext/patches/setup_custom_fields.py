@@ -1947,6 +1947,14 @@ def create_salary_split_fields():
 		},
 		{
 			"dt": "Employee",
+			"fieldname": "custom_official_only",
+			"fieldtype": "Check",
+			"label": "Official Salary Only (No Cash)",
+			"insert_after": "custom_reservation_salary",
+			"description": "The employee gets nothing in cash: Total Salary is what the official salary brings to the card, the Mgmt. Salary is zero. Salary documents keep their cash part at zero.",
+		},
+		{
+			"dt": "Employee",
 			"fieldname": "custom_cash_salary",
 			"fieldtype": "Currency",
 			"label": "Mgmt. Salary",
@@ -1963,7 +1971,7 @@ def create_salary_split_fields():
 			"label": "Official Bonus",
 			"options": "salary_currency",
 			"precision": "2",
-			"insert_after": "custom_reservation_salary",
+			"insert_after": "custom_official_only",
 			"description": "A one-month addition that counts as official salary without changing the Official Salary field. The amount in hand stays the same: what the bonus adds to the card is taken off the cash part of that month.",
 		},
 		{
@@ -2475,7 +2483,8 @@ EMPLOYEE_SALARY_MOVES = (
 	("custom_official_salary", "custom_total_salary"),
 	("custom_cash_salary", "custom_official_salary"),
 	("custom_reservation_salary", "custom_cash_salary"),
-	("custom_official_bonus", "custom_reservation_salary"),
+	("custom_official_only", "custom_reservation_salary"),
+	("custom_official_bonus", "custom_official_only"),
 	("custom_official_bonus_month", "custom_official_bonus"),
 	("custom_official_salary_net", "custom_official_bonus_month"),
 	("custom_salary_effective_from", "custom_official_salary_net"),

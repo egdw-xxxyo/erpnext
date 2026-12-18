@@ -12,6 +12,7 @@
   "manager",
   "employment_rate",
   "reservation_required",
+  "official_only",
   "section_break_current",
   "current_in_hand",
   "current_official",
@@ -74,6 +75,14 @@
    "fieldtype": "Float",
    "label": "Employment Rate",
    "precision": "2",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fetch_from": "employee.custom_official_only",
+   "fieldname": "official_only",
+   "fieldtype": "Check",
+   "label": "Official Salary Only",
    "read_only": 1
   },
   {

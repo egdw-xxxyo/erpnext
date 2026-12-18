@@ -22,7 +22,7 @@ import datetime
 
 import frappe
 from frappe import _
-from frappe.utils import add_months, flt, get_first_day, getdate, money_in_words, nowdate, rounded
+from frappe.utils import add_months, cint, flt, get_first_day, getdate, money_in_words, nowdate, rounded
 
 from erpnext.hr import payroll_tax
 
@@ -270,6 +270,12 @@ def set_card_amount(doc, method=None):
 	_set_bonus_month(doc)
 	_validate_employment_rate(doc)
 	_warn_below_reservation(doc)
+
+	if cint(doc.get("custom_official_only")):
+		# Лише офіційна зарплата: на руки йде те, що дійшло до картки, готівки нема.
+		doc.custom_total_salary = net
+		doc.custom_cash_salary = 0
+		return
 
 	total = flt(doc.get("custom_total_salary"))
 

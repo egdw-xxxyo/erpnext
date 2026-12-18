@@ -16,7 +16,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import add_months, flt, formatdate, get_first_day, get_last_day, getdate, nowdate
+from frappe.utils import add_months, cint, flt, formatdate, get_first_day, get_last_day, getdate, nowdate
 
 from erpnext.hr.payroll_tax import net, reservation_average_minimum, reservation_minimum
 from erpnext.hr.salary_split import (
@@ -147,6 +147,7 @@ class SalaryChange(Document):
 			row.current_in_hand = in_hand(row.current_official, row.current_cash)
 			card = cards.get(row.employee) or frappe._dict()
 			row.reservation_required = card.get("custom_reservation_salary") or 0
+			row.official_only = card.get("custom_official_only") or 0
 			# Новий оклад піде в картку, тож і ставка тут — з картки, а не з минулого місяця.
 			row.employment_rate = employment_rate(card)
 
@@ -161,6 +162,10 @@ class SalaryChange(Document):
 
 			if flt(row.new_bonus) < 0:
 				frappe.throw(_("Official Bonus cannot be negative."))
+
+			# Лише офіційна зарплата: готівки в цієї людини не буває.
+			if cint(row.official_only):
+				row.new_cash = 0
 
 			# Готівка — те, що лишається від «Разом ЗП» після нарахованого на картку: менше
 			# нуля вона буває, лише коли офіційна частина сама вже більша за суму на руки.
@@ -409,7 +414,13 @@ def employee_cards(employees: list[str]) -> dict:
 	rows = frappe.get_all(
 		"Employee",
 		filters={"name": ["in", employees]},
-		fields=["name", "custom_reservation_salary", "employment_type", "custom_employment_rate"],
+		fields=[
+			"name",
+			"custom_reservation_salary",
+			"custom_official_only",
+			"employment_type",
+			"custom_employment_rate",
+		],
 	)
 
 	return {row.name: row for row in rows}
@@ -471,6 +482,7 @@ def get_month_employees(company: str, effective_from, employees: list[str] | Non
 			"department",
 			"reports_to",
 			"custom_reservation_salary",
+			"custom_official_only",
 			"employment_type",
 			"custom_employment_rate",
 		],
@@ -488,6 +500,7 @@ def get_month_employees(company: str, effective_from, employees: list[str] | Non
 				"department": employee.department,
 				"manager": employee.reports_to,
 				"reservation_required": employee.custom_reservation_salary or 0,
+				"official_only": employee.custom_official_only or 0,
 				"employment_rate": employment_rate(employee),
 				"accrued_last_month": accrued.get(employee.name, 0),
 				"current_official": official,
