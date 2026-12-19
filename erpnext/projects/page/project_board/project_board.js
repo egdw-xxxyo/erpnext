@@ -2284,12 +2284,8 @@ class ProjectBoard {
 			)
 			.join("");
 		const color = "var(--green-500, #2f9d58)";
-		const fill = (share) =>
-			share >= 0.999
-				? color
-				: `repeating-linear-gradient(90deg, ${color} 0 ${(share * 8).toFixed(1)}px, transparent ${(
-						share * 8
-				  ).toFixed(1)}px 8px)`;
+		// the share of time is the shade: full colour for all their time, paler for a shared stretch
+		const shade = (share) => (0.3 + 0.7 * Math.min(share, 1)).toFixed(2);
 		const rows = people
 			.map((p) => {
 				const segs = p.segments
@@ -2298,7 +2294,7 @@ class ProjectBoard {
 							`<div class="pb-inv-seg" style="left:${pos(s.from)}%;width:${wide(
 								s.from,
 								s.to
-							)}%;background:${fill(s.share)}" title="${pb_esc(
+							)}%;background:${color};opacity:${shade(s.share)}" title="${pb_esc(
 								`${fmt(s.from)} – ${fmt(s.to)}: ${
 									s.tasks > 1
 										? __("{0} tasks at once, {1}% of time", [
@@ -2307,6 +2303,17 @@ class ProjectBoard {
 										  ])
 										: __("100% of time")
 								} · ${erpnext.task_work.duration(s.hours)}`
+							)}"></div>`
+					)
+					.join("");
+				const off = (p.off || [])
+					.map(
+						(x) =>
+							`<div class="pb-inv-off" style="left:${pos(x.from)}%;width:${wide(
+								x.from,
+								x.to
+							)}%" title="${pb_esc(
+								`${fmt(x.from)} – ${fmt(x.to)}: ${__("Non-working time")}`
 							)}"></div>`
 					)
 					.join("");
@@ -2330,7 +2337,7 @@ class ProjectBoard {
 					)}<span class="text-muted small">${pb_esc(
 					erpnext.task_work.duration(p.hours)
 				)}</span></div>
-					<div class="pb-inv-line"><div class="pb-inv-track">${segs}</div><div class="pb-inv-stops">${stops}</div></div>
+					<div class="pb-inv-line"><div class="pb-inv-track">${off}${segs}</div><div class="pb-inv-stops">${stops}</div></div>
 				</div>`;
 			})
 			.join("");
@@ -2338,10 +2345,16 @@ class ProjectBoard {
 			${rows}
 			<div class="pb-inv-row"><div class="pb-inv-who"></div><div class="pb-inv-axis">${ticks}</div></div>
 			<div class="pb-inv-legend text-muted small">
-				<span><i class="pb-inv-key" style="background:${color}"></i> ${__("All their time")}</span>
-				<span><i class="pb-inv-key" style="background:${fill(0.5)}"></i> ${__(
-			"Shared with other tasks (50%, 33%...)"
+				<span><i class="pb-inv-key" style="background:${color};opacity:${shade(1)}"></i> ${__(
+			"All their time"
 		)}</span>
+				<span><i class="pb-inv-key" style="background:${color};opacity:${shade(0.5)}"></i> ${__(
+			"Shared with another task (50%)"
+		)}</span>
+				<span><i class="pb-inv-key" style="background:${color};opacity:${shade(1 / 3)}"></i> ${__(
+			"Shared with two tasks (33%)"
+		)}</span>
+				<span><i class="pb-inv-key pb-inv-key-off"></i> ${__("Non-working time")}</span>
 				<span><i class="pb-inv-key pb-inv-key-stop"></i> ${__("Stopped working")}</span>
 			</div></div>`);
 	}

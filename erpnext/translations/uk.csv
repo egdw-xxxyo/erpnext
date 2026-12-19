@@ -20171,7 +20171,9 @@ Involvement: {0},Залученість: {0}
 "{0} tasks at once, {1}% of time","{0} задач одночасно, {1}% часу"
 100% of time,100% часу
 All their time,Весь їхній час
-"Shared with other tasks (50%, 33%...)","Ділять час з іншими задачами (50%, 33%...)"
+"Shared with another task (50%)","Ділить час з іншою задачею (50%)"
+"Shared with two tasks (33%)","Ділить час з двома задачами (33%)"
+"Non-working time","Неробочий час"
 Involvement chart,Графік залученості
 Show sensitive information,Показати чутливу інформацію
 Hide sensitive information,Сховати чутливу інформацію

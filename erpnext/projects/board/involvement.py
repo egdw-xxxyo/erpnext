@@ -9,7 +9,7 @@ took on the task come from the Person pauses on the task.
 from itertools import pairwise
 
 import frappe
-from frappe.utils import flt, get_datetime, now_datetime
+from frappe.utils import add_days, flt, get_datetime, getdate, now_datetime
 
 from erpnext.projects.board import paid_time
 
@@ -64,11 +64,39 @@ def for_task(task):
 				"user_image": u and u.user_image,
 				"segments": segments,
 				"pauses": stops,
+				"off": _days_off(user, first_of(segments, stops), last_of(segments, stops)),
 				# paid hours: never above what the Attendance Sheet allows per day
 				"hours": flt(paid_time.user_hours(user, now).get(task, 0.0), 2),
 			}
 		)
 	return {"from": first, "to": last, "now": str(now), "people": people}
+
+
+def first_of(*lists):
+	return min((b["from"] for bits in lists for b in bits), default=None)
+
+
+def last_of(*lists):
+	return max((b["to"] for bits in lists for b in bits), default=None)
+
+
+def _days_off(user, start, end):
+	"""Whole days the Attendance Sheet gives no paid hours (day off, leave, absence), merged into stretches."""
+	person = paid_time.employee_of(user)
+	if not (person and start and end):
+		return []
+	first, last = getdate(start), getdate(end)
+	calendar = paid_time.Calendar(person, first, last)
+	out, day = [], first
+	while day <= last:
+		if calendar.paid_hours(day)[0] <= 0:
+			bit_from, bit_to = str(get_datetime(day)), str(get_datetime(add_days(day, 1)))
+			if out and out[-1]["to"] == bit_from:
+				out[-1]["to"] = bit_to
+			else:
+				out.append({"from": bit_from, "to": bit_to})
+		day = add_days(day, 1)
+	return out
 
 
 def _segments(task, user, mine, now):
