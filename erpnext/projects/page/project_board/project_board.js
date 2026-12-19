@@ -2100,6 +2100,7 @@ class ProjectBoard {
 			key: "date",
 			label: __("Date"),
 			pin: true,
+			nowrap: true,
 			html: (r) => pb_esc(r.date ? frappe.datetime.str_to_user(r.date) : ""),
 			footer,
 		});
