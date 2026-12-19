@@ -651,7 +651,7 @@ def setup_workday_window():
 				"label": "Workday Starts",
 				"default": "09:00:00",
 				"insert_after": "standard_working_hours",
-				"description": "Project Board shows time outside this window as non-working.",
+				"description": "Used when the employee has no shift: Project Board shows time outside this window as non-working.",
 			},
 			{
 				"dt": "HR Settings",

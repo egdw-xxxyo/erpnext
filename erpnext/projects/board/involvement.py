@@ -88,7 +88,6 @@ def _days_off(user, start, end):
 		return []
 	first, last = getdate(start), getdate(end)
 	calendar = paid_time.Calendar(person, first, last)
-	opens, closes = paid_time.workday_window()
 	out, day = [], first
 	while day <= last:
 		midnight = get_datetime(day)
@@ -96,6 +95,7 @@ def _days_off(user, start, end):
 		if calendar.paid_hours(day)[0] <= 0:
 			bits = [(midnight, next_midnight)]
 		else:
+			opens, closes = paid_time.workday_window(person, day)
 			bits = [(midnight, midnight + opens), (midnight + closes, next_midnight)]
 		for bit_from, bit_to in bits:
 			if bit_to <= bit_from:

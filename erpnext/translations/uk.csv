@@ -20189,4 +20189,4 @@ Official Salary Only,Лише офіційна зарплата
 In Hand at This Rate,На руки на цій ставці
 "Workday Starts","Початок робочого дня"
 "Workday Ends","Кінець робочого дня"
-"Project Board shows time outside this window as non-working.","Дошка проєкту показує час поза цим вікном як неробочий."
+"Used when the employee has no shift: Project Board shows time outside this window as non-working.","Діє, коли в працівника немає зміни: дошка проєкту показує час поза цим вікном як неробочий."

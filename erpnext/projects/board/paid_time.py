@@ -26,7 +26,7 @@ def employee_of(user):
 	return frappe.db.get_value(
 		"Employee",
 		{"user_id": user, "status": ["in", ["Active", "Left"]]},
-		["name", "employee_name", "company", "holiday_list"],
+		["name", "employee_name", "company", "holiday_list", "default_shift"],
 		as_dict=True,
 	)
 
@@ -60,8 +60,28 @@ class Calendar:
 		return max(self.day_hours - short + extra, 0.0), False
 
 
-def workday_window():
-	"""(start, end) of the working day as `timedelta`s from midnight (HR Settings, 9:00-18:00 by default)."""
+def workday_window(person=None, day=None):
+	"""(start, end) of the working day as `timedelta`s from midnight.
+
+	The person's Shift Assignment for that day, else their default shift, else the company-wide window
+	in HR Settings (9:00-18:00 by default)."""
+	shift = None
+	if person and day:
+		rows = frappe.db.sql(
+			"""
+			select shift_type from `tabShift Assignment`
+			where employee = %s and docstatus = 1 and status = 'Active'
+				and start_date <= %s and (end_date is null or end_date >= %s)
+			order by start_date desc limit 1
+			""",
+			(person.name, day, day),
+		)
+		shift = rows[0][0] if rows else None
+	shift = shift or (person and person.get("default_shift"))
+	if shift:
+		start, end = frappe.db.get_value("Shift Type", shift, ["start_time", "end_time"]) or (None, None)
+		if start and end and to_timedelta(end) > to_timedelta(start):
+			return to_timedelta(start), to_timedelta(end)
 	start = frappe.db.get_single_value("HR Settings", "custom_workday_start") or "09:00:00"
 	end = frappe.db.get_single_value("HR Settings", "custom_workday_end") or "18:00:00"
 	return to_timedelta(start), to_timedelta(end)
