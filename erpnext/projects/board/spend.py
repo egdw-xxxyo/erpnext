@@ -71,7 +71,7 @@ def ledger(tasks, expected=False):
 	for ts in frappe.db.sql(
 		"""
 		select td.parent as name, td.task, min(date(td.from_time)) as date,
-			sum(td.costing_amount) as amount, ts.status, ts.employee_name
+			sum(td.costing_amount) as amount, sum(td.hours) as hours, ts.status, ts.employee_name
 		from `tabTimesheet Detail` td
 		join `tabTimesheet` ts on ts.name = td.parent
 		where td.task in %(tasks)s and ts.docstatus = 1
@@ -80,7 +80,9 @@ def ledger(tasks, expected=False):
 		{"tasks": tuple(tasks)},
 		as_dict=True,
 	):
-		rows.append(_row(ts.task, "Timesheet", ts.name, ts.date, ts.amount, ts.status, ts.employee_name))
+		row = _row(ts.task, "Timesheet", ts.name, ts.date, ts.amount, ts.status, ts.employee_name)
+		row["hours"] = flt(ts.hours, 2)
+		rows.append(row)
 
 	if frappe.db.exists("DocType", "Expense Claim") and frappe.db.has_column("Expense Claim", "task"):
 		for ec in frappe.get_all(
