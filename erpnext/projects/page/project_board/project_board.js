@@ -2106,6 +2106,7 @@ class ProjectBoard {
 		const doc_col = {
 			key: "name",
 			label: __("Document"),
+			nowrap: true,
 			html: (r) => {
 				if (r.doctype === "Task Work Log")
 					return `<span class="text-muted">${__("Work time")}</span>`;
@@ -2137,6 +2138,7 @@ class ProjectBoard {
 			key: "amount",
 			label: __("Amount"),
 			align: "right",
+			nowrap: true,
 			value: (r) => flt(r.amount),
 			html: (r) => format_currency(r.amount, cur),
 			footer: format_currency(sum(list), cur),

@@ -1280,3 +1280,12 @@ body.pb-dragging * {
 		var(--gray-200, #e2e2e2) 3px 6px
 	);
 }
+
+.pb-dt .eg-dt {
+	font-size: var(--text-sm, 12px);
+}
+
+.pb-dt .eg-dt th,
+.pb-dt .eg-dt td {
+	padding: 3px 6px;
+}
