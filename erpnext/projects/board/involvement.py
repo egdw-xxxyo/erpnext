@@ -81,20 +81,29 @@ def last_of(*lists):
 
 
 def _days_off(user, start, end):
-	"""Whole days the Attendance Sheet gives no paid hours (day off, leave, absence), merged into stretches."""
+	"""Time the person is not at work, merged into stretches: whole days with no paid hours
+	(day off, leave, absence) and, on worked days, the hours outside the workday window."""
 	person = paid_time.employee_of(user)
 	if not (person and start and end):
 		return []
 	first, last = getdate(start), getdate(end)
 	calendar = paid_time.Calendar(person, first, last)
+	opens, closes = paid_time.workday_window()
 	out, day = [], first
 	while day <= last:
+		midnight = get_datetime(day)
+		next_midnight = get_datetime(add_days(day, 1))
 		if calendar.paid_hours(day)[0] <= 0:
-			bit_from, bit_to = str(get_datetime(day)), str(get_datetime(add_days(day, 1)))
-			if out and out[-1]["to"] == bit_from:
-				out[-1]["to"] = bit_to
+			bits = [(midnight, next_midnight)]
+		else:
+			bits = [(midnight, midnight + opens), (midnight + closes, next_midnight)]
+		for bit_from, bit_to in bits:
+			if bit_to <= bit_from:
+				continue
+			if out and out[-1]["to"] == str(bit_from):
+				out[-1]["to"] = str(bit_to)
 			else:
-				out.append({"from": bit_from, "to": bit_to})
+				out.append({"from": str(bit_from), "to": str(bit_to)})
 		day = add_days(day, 1)
 	return out
 

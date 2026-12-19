@@ -20187,3 +20187,6 @@ Official Salary Only,Лише офіційна зарплата
 "The amount for a full rate. At rate {0} the employee gets {1} in hand.","Сума для повної ставки. На ставці {0} працівник отримує на руки {1}."
 "Paid at rate {0}: {1}","До виплати на ставці {0}: {1}"
 In Hand at This Rate,На руки на цій ставці
+"Workday Starts","Початок робочого дня"
+"Workday Ends","Кінець робочого дня"
+"Project Board shows time outside this window as non-working.","Дошка проєкту показує час поза цим вікном як неробочий."

@@ -25,6 +25,7 @@ def execute():
 	setup_supplier_item_matching()
 	setup_procurement_document_details()
 	setup_todo_deadline()
+	setup_workday_window()
 	setup_sidebar_item_roles()
 	setup_payment_instruction_list_link()
 	create_workflow_states()
@@ -635,6 +636,30 @@ def setup_sidebar_item_roles():
 				"label": "Icon Color",
 				"insert_after": "icon",
 				"read_only": 1,
+			},
+		]
+	)
+
+
+def setup_workday_window():
+	_create_custom_fields(
+		[
+			{
+				"dt": "HR Settings",
+				"fieldname": "custom_workday_start",
+				"fieldtype": "Time",
+				"label": "Workday Starts",
+				"default": "09:00:00",
+				"insert_after": "standard_working_hours",
+				"description": "Project Board shows time outside this window as non-working.",
+			},
+			{
+				"dt": "HR Settings",
+				"fieldname": "custom_workday_end",
+				"fieldtype": "Time",
+				"label": "Workday Ends",
+				"default": "18:00:00",
+				"insert_after": "custom_workday_start",
 			},
 		]
 	)

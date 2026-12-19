@@ -13,7 +13,7 @@ the involvement chart show them.
 from itertools import pairwise
 
 import frappe
-from frappe.utils import add_days, flt, get_datetime, get_first_day, get_last_day, getdate
+from frappe.utils import add_days, flt, get_datetime, get_first_day, get_last_day, getdate, to_timedelta
 
 from erpnext.hr.salary_advance import _holiday_dates, _holiday_list, standard_day_hours
 from erpnext.payroll_ua import overtime
@@ -58,6 +58,13 @@ class Calendar:
 		if holiday:
 			return self.day_hours + extra, True
 		return max(self.day_hours - short + extra, 0.0), False
+
+
+def workday_window():
+	"""(start, end) of the working day as `timedelta`s from midnight (HR Settings, 9:00-18:00 by default)."""
+	start = frappe.db.get_single_value("HR Settings", "custom_workday_start") or "09:00:00"
+	end = frappe.db.get_single_value("HR Settings", "custom_workday_end") or "18:00:00"
+	return to_timedelta(start), to_timedelta(end)
 
 
 def split_days(sessions, now) -> dict:
