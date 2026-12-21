@@ -1,4 +1,4 @@
-from erpnext.manufacturing.packing import unpack_to_staging
+from erpnext.manufacturing.packing import return_target, unpack_to_staging
 
 # Розпакування коробок: вироби їдуть на склад, який обрав оператор (поле «Склад» у застосунку або
 # скан назви складу). Без складу розпакування не завершується.
@@ -28,6 +28,18 @@ def on_scan(e):
 
 	def _save():
 		e.state.set("unpacking", {"packages": pkgs, "warehouse": warehouse})
+
+	def _suggest(pkg_name):
+		for serial in frappe.get_all(
+			"Package Item",
+			filters={"parent": pkg_name, "parenttype": "Package", "serial_no": ["is", "set"]},
+			pluck="serial_no",
+			order_by="idx asc",
+		):
+			target = return_target(serial) or frappe.db.get_value("Serial No", serial, "warehouse")
+			if target:
+				return target
+		return None
 
 	def _view(*msg):
 		idx = len(pkgs)
@@ -161,9 +173,13 @@ def on_scan(e):
 
 	sn_count = frappe.db.count("Package Item", {"parent": pkg_name, "parenttype": "Package"})
 	pkgs.append({"name": pkg_name, "sn": sn_count})
+	head = []
+	if not warehouse:
+		warehouse = _suggest(pkg_name)
+		if warehouse:
+			head.append("✓ Склад запропоновано")
 	_save()
 
-	head = []
 	if via_sn:
 		head.append(f"SN→{compact(pkg_name, width=12)}")
 	if info.shipment:
