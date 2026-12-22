@@ -12,9 +12,201 @@
 		["Повернути на доопрацювання", __("Return for Rework"), "rework"],
 		[approve_action, __("Approve"), "approve"],
 	];
+	const history_filters = [
+		["rejected", __("Rejected documents")],
+		["rework", __("Documents for rework")],
+		["approved", __("Approved documents")],
+	];
+	const history_badges = { Відхилено: "rejected", "Потребує доопрацювання": "rework" };
 	const escape = (value) => frappe.utils.escape_html(String(value ?? ""));
 	const value = (text) => escape(text == null || text === "" ? "—" : text);
 	const money = (amount, currency) => value(amount == null ? null : format_currency(amount, currency, 2));
+	const count = (number) => escape(format_number(number, null, 0));
+	const chart_colors = [
+		"var(--approval-chart-violet)",
+		"var(--approval-chart-teal)",
+		"var(--approval-chart-blue)",
+	];
+	const share = (number, total) => (total > 0 ? (100 * number) / total : 0);
+
+	function time(timestamp, with_time = true) {
+		if (!timestamp) return value(null);
+		const datetime = frappe.datetime.convert_to_user_tz(timestamp, false);
+		const format = frappe.datetime.get_user_date_fmt().toUpperCase() + (with_time ? " HH:mm" : "");
+		return `<time datetime="${escape(datetime.format(with_time ? undefined : "YYYY-MM-DD"))}">${escape(
+			datetime.format(format)
+		)}</time>`;
+	}
+
+	function report_table(headers, rows) {
+		return `<div class="procurement-approval-table procurement-approval-report">
+			<table><thead><tr>${headers.map((label) => `<th scope="col">${escape(label)}</th>`).join("")}</tr></thead>
+			<tbody>${rows.join("")}</tbody></table></div>`;
+	}
+
+	function amounts(entries) {
+		return entries.length
+			? entries
+					.map(
+						({ amount, currency }) =>
+							`<span>${money(amount, currency)} ${escape(currency)}</span>`
+					)
+					.join("")
+			: value(null);
+	}
+
+	function document_chart(types, total) {
+		let start = 0;
+		const segments = types
+			.filter(({ count }) => count > 0)
+			.map(({ count, color }) => {
+				const end = start + share(count, total);
+				const segment = `${color} ${start}% ${end}%`;
+				start = end;
+				return segment;
+			});
+		const ring = segments.length
+			? `conic-gradient(${segments.join(", ")})`
+			: "var(--approval-chart-track)";
+		const legend = types
+			.map(
+				(type) => `<li>
+					<span class="procurement-approval-chart-dot" style="--series: ${type.color}" aria-hidden="true"></span>
+					<span>${escape(type.label)}</span>
+					<strong>${count(type.count)}</strong>
+				</li>`
+			)
+			.join("");
+		return `<section class="procurement-approval-card procurement-approval-summary-section">
+			<h2>${escape(__("Document breakdown"))}</h2>
+			<div class="procurement-approval-donut-layout">
+				<div class="procurement-approval-donut" style="--ring: ${ring}" aria-hidden="true">
+					<div class="procurement-approval-donut-center"><strong>${count(total)}</strong>
+						<span>${escape(__("Total"))}</span></div>
+				</div>
+				<ul class="procurement-approval-chart-legend">${legend}</ul>
+			</div>
+		</section>`;
+	}
+
+	function approver_chart(types, approvers) {
+		const leaders = approvers.slice(0, 6);
+		const max = Math.max(0, ...leaders.map((row) => row.total));
+		const rows = leaders
+			.map((row) => {
+				const segments = types
+					.filter(({ doctype }) => row.counts[doctype] > 0)
+					.map(
+						({ doctype, label, color }) => `<span class="procurement-approval-chart-segment"
+							style="--series: ${color}; --size: ${share(row.counts[doctype], max)}%"
+							title="${escape(label)} · ${count(row.counts[doctype])}"></span>`
+					)
+					.join("");
+				return `<li class="procurement-approval-chart-row">
+					<span class="procurement-approval-chart-label">${value(row.name)}</span>
+					<span class="procurement-approval-chart-number">${count(row.total)}</span>
+					<div class="procurement-approval-chart-track" aria-hidden="true">${segments}</div>
+				</li>`;
+			})
+			.join("");
+		return `<section class="procurement-approval-card procurement-approval-summary-section">
+			<h2>${escape(__("Most active approvers"))}</h2>
+			${
+				rows
+					? `<ol class="procurement-approval-chart-rows">${rows}</ol>`
+					: `<p class="text-muted">${escape(__("No recorded approvals."))}</p>`
+			}
+		</section>`;
+	}
+
+	function amount_chart_rows(types, currency) {
+		if (!currency) return `<p class="text-muted">${escape(__("No approved amounts."))}</p>`;
+		const rows = types.map((type) => ({
+			...type,
+			amount: Number(type.amounts.find((entry) => entry.currency === currency)?.amount ?? 0),
+		}));
+		const max = Math.max(0, ...rows.map(({ amount }) => amount));
+		return `<ul class="procurement-approval-chart-rows">${rows
+			.map(
+				({ label, color, amount }) => `<li class="procurement-approval-chart-row">
+					<span class="procurement-approval-chart-label">${escape(label)}</span>
+					<span class="procurement-approval-chart-number">${money(amount, currency)}</span>
+					<div class="procurement-approval-chart-track" aria-hidden="true">
+						<span class="procurement-approval-chart-segment" style="--series: ${color}; --size: ${share(
+					amount,
+					max
+				)}%"></span>
+					</div>
+				</li>`
+			)
+			.join("")}</ul>`;
+	}
+
+	function page_button(page, label, { icon, disabled = false, current = false } = {}) {
+		return `<button type="button" class="btn btn-default btn-sm" data-history-page="${page}"
+			aria-label="${escape(label)}" ${icon ? `title="${escape(label)}"` : ""} ${disabled ? "disabled" : ""}
+			${current ? 'aria-current="page"' : ""}>${icon ? frappe.utils.icon(icon, "sm") : count(page)}</button>`;
+	}
+
+	function history_page_links(page, total_pages) {
+		if (total_pages <= 1) return "";
+		const first = Math.max(1, Math.min(page - 2, total_pages - 4));
+		const last = Math.min(first + 4, total_pages);
+		const pages = [
+			...new Set([
+				1,
+				...Array.from({ length: last - first + 1 }, (_, index) => first + index),
+				total_pages,
+			]),
+		];
+		const numbers = pages
+			.map((number, index) => {
+				const separator =
+					index > 0 && number - pages[index - 1] > 1 ? '<span aria-hidden="true">…</span>' : "";
+				return (
+					separator +
+					page_button(number, __("Go to page {0}", [number]), { current: page === number })
+				);
+			})
+			.join("");
+		return `<nav class="procurement-approval-page-links" aria-label="${escape(__("Pagination"))}">
+			${page_button(1, __("First page"), { icon: "chevrons-left", disabled: page === 1 })}
+			${page_button(page - 1, __("Previous"), { icon: "chevron-left", disabled: page === 1 })}
+			${numbers}
+			${page_button(page + 1, __("Next"), { icon: "chevron-right", disabled: page === total_pages })}
+			${page_button(total_pages, __("Last page"), { icon: "chevrons-right", disabled: page === total_pages })}
+		</nav>`;
+	}
+
+	function history_pagination({ page, page_size, page_sizes, total, total_pages }) {
+		const from = total ? (page - 1) * page_size + 1 : 0;
+		const to = Math.min(total, page * page_size);
+		const range = total
+			? escape(
+					__(
+						"{0}–{1} of {2}",
+						[from, to, total].map((number) => format_number(number, null, 0))
+					)
+			  )
+			: "";
+		const pages_label = total_pages ? escape(__("Page {0} of {1}", [page, total_pages])) : "";
+		return `<div class="procurement-approval-pagination">
+			<div class="procurement-approval-page-sizes" role="group" aria-label="${escape(__("Documents per page"))}">
+				${page_sizes
+					.map(
+						(
+							size
+						) => `<button type="button" class="btn btn-default btn-sm" data-history-page-size="${size}"
+							aria-pressed="${size === page_size}">${count(size)}</button>`
+					)
+					.join("")}
+			</div>
+			<div class="procurement-approval-page-summary" data-page-indicator tabindex="-1">
+				<span>${range}</span>${pages_label ? `<span>${pages_label}</span>` : ""}
+			</div>
+			${history_page_links(page, total_pages)}
+		</div>`;
+	}
 
 	function restore_workspace_sidebar() {
 		const sidebar = frappe.app?.sidebar;
@@ -45,6 +237,19 @@
 				single_column: true,
 			});
 			this.root = $('<div class="procurement-approvals">').appendTo(page.main);
+			this.navigation = $('<nav class="procurement-approvals-navigation">')
+				.attr("aria-label", __("Procurement Approvals"))
+				.appendTo(this.root);
+			for (const [view, label] of [
+				["queue", __("Awaiting approval")],
+				["history", __("History")],
+				["statistics", __("Approval statistics")],
+			]) {
+				$('<button type="button" class="btn btn-default btn-sm">')
+					.attr("data-approval-view", view)
+					.text(label)
+					.appendTo(this.navigation);
+			}
 			this.tabs = $(
 				'<div class="form-tabs-list procurement-approvals-tabs"><ul class="nav form-tabs"></ul></div>'
 			)
@@ -60,6 +265,37 @@
 			this.full_items = new Map();
 			this.busy = new Set();
 			this.request = 0;
+			this.view_request = 0;
+			this.view = "queue";
+			this.history_status = "approved";
+			this.history_page = 1;
+			this.root.on("click", "[data-approval-view]", (event) => {
+				const view = event.currentTarget.dataset.approvalView;
+				if (view === this.view) return;
+				this.view = view;
+				this.load_view();
+			});
+			this.root.on("click", "[data-history-status]", (event) => {
+				const status = event.currentTarget.dataset.historyStatus;
+				if (status === this.history_status) return;
+				this.history_status = status;
+				this.history_page = 1;
+				this.load_view();
+				this.tabs.find('[aria-pressed="true"]').trigger("focus");
+			});
+			this.root.on("click", "[data-history-page]", (event) => {
+				const page = Number(event.currentTarget.dataset.historyPage);
+				if (page === this.history_page) return;
+				this.history_page = page;
+				this.load_view({ focus_history: ".procurement-approval-card, [data-page-indicator]" });
+			});
+			this.root.on("click", "[data-history-page-size]", (event) => {
+				const size = Number(event.currentTarget.dataset.historyPageSize);
+				if (size === this.history_page_size) return;
+				this.history_page_size = size;
+				this.history_page = 1;
+				this.load_view({ focus_history: '[data-history-page-size][aria-pressed="true"]' });
+			});
 			this.root.on("click", "[data-filter]", (event) => {
 				this.filter = event.currentTarget.dataset.filter;
 				this.render();
@@ -76,13 +312,160 @@
 				const { approval, decision } = event.currentTarget.dataset;
 				this.choose(approval, decision);
 			});
-			this.root.on("click", "[data-retry-approvals]", () => this.refresh());
+			this.root.on("click", "[data-retry-approvals]", () => this.load_view());
+		}
+
+		async load_view({ focus_history } = {}) {
+			const request = ++this.view_request;
+			const view = this.view;
+			this.navigation.find("[data-approval-view]").each((_, button) => {
+				$(button).attr("aria-pressed", button.dataset.approvalView === view);
+			});
+			this.tabs.parent().prop("hidden", view === "statistics");
+			if (view === "queue") {
+				this.render();
+				return this.refresh();
+			}
+			if (view === "history") {
+				this.tabs.html(
+					history_filters
+						.map(([status, label]) => {
+							const active = status === this.history_status;
+							return `<li class="nav-item"><button type="button" class="nav-link${
+								active ? " active" : ""
+							}"
+								data-history-status="${status}" aria-pressed="${active}">${escape(label)}</button></li>`;
+						})
+						.join("")
+				);
+			}
+			const args = {};
+			if (view === "history") {
+				args.status = this.history_status;
+				args.page = this.history_page;
+				if (this.history_page_size) args.page_size = this.history_page_size;
+			}
+			this.content.text(__("Loading..."));
+			try {
+				const result = await frappe.call({
+					method: `${api}.${view === "history" ? "get_history" : "get_statistics"}`,
+					args,
+					type: "GET",
+					silent: true,
+				});
+				if (request !== this.view_request) return;
+				if (view === "history") {
+					this.render_history(result.message);
+					if (focus_history) {
+						const target = this.content.find(focus_history).first();
+						if (target.is("article")) target.attr("tabindex", "-1");
+						target.trigger("focus");
+					}
+				} else {
+					this.render_statistics(result.message);
+				}
+			} catch {
+				if (request === this.view_request) this.render_error();
+			}
+		}
+
+		render_history(data) {
+			const { cards, page, page_size } = data;
+			this.history_page = page;
+			this.history_page_size = page_size;
+			const list = cards.length
+				? cards.map((card) => this.render_card(card)).join("")
+				: `<div class="procurement-approvals-empty">${escape(
+						__("No documents in this section.")
+				  )}</div>`;
+			this.content.html(list + history_pagination(data));
+		}
+
+		render_statistics(data) {
+			const types = data.by_type.map(({ doctype }) => doctype);
+			const series = data.by_type.map((row, index) => ({
+				...row,
+				label: filters.find(([doctype]) => doctype === row.doctype)?.[1] || __(row.doctype),
+				color: chart_colors[index],
+			}));
+			const currencies = data.amounts.map(({ currency }) => currency);
+			const currency =
+				[this.statistics_currency, frappe.boot?.sysdefaults?.currency].find((code) =>
+					currencies.includes(code)
+				) || currencies[0];
+			const currency_control =
+				currencies.length > 1
+					? `<label>${escape(
+							__("Currency")
+					  )}<select class="form-control input-sm" data-approval-currency>
+							${currencies
+								.map(
+									(code) =>
+										`<option value="${escape(code)}" ${
+											code === currency ? "selected" : ""
+										}>${escape(code)}</option>`
+								)
+								.join("")}
+						</select></label>`
+					: currency
+					? `<span class="procurement-approval-type">${escape(currency)}</span>`
+					: "";
+			const by_type = report_table(
+				[__("Document Type"), __("Quantity"), __("Amount")],
+				data.by_type.map(
+					(row) => `<tr><th scope="row">${escape(__(row.doctype))}</th><td>${count(row.count)}</td>
+						<td class="procurement-approval-amounts">${amounts(row.amounts)}</td></tr>`
+				)
+			);
+			const by_approver = data.by_approver.length
+				? report_table(
+						[__("Approver"), ...types.map((doctype) => __(doctype)), __("Total")],
+						data.by_approver.map(
+							(row) => `<tr><th scope="row">${value(row.name)}</th>
+								${types.map((doctype) => `<td>${count(row.counts[doctype] || 0)}</td>`).join("")}
+								<td>${count(row.total)}</td></tr>`
+						)
+				  )
+				: `<p class="text-muted">${escape(__("No recorded approvals."))}</p>`;
+			this.content.html(`
+				<section class="procurement-approval-card procurement-approval-summary">
+					<div><h2>${escape(__("Approved documents"))}</h2><strong>${count(data.total)}</strong></div>
+					<div><h2>${escape(__("Total Amount"))}</h2><strong class="procurement-approval-amounts">
+						${amounts(data.amounts)}</strong></div>
+				</section>
+				<div class="procurement-approval-charts">
+					${document_chart(series, data.total)}
+					${approver_chart(series, data.by_approver)}
+					<section class="procurement-approval-card procurement-approval-summary-section procurement-approval-currency-chart">
+						<header><h2>${escape(__("Approved amounts by document type"))}</h2>${currency_control}</header>
+						<div data-approval-amount-bars>${amount_chart_rows(series, currency)}</div>
+					</section>
+				</div>
+				<section class="procurement-approval-card procurement-approval-summary-section">
+					<h2>${escape(__("By document type"))}</h2>${by_type}
+				</section>
+				<section class="procurement-approval-card procurement-approval-summary-section">
+					<h2>${escape(__("By approver"))}</h2>${by_approver}
+				</section>`);
+			this.content.find("[data-approval-currency]").on("change", (event) => {
+				this.statistics_currency = event.currentTarget.value;
+				this.content
+					.find("[data-approval-amount-bars]")
+					.html(amount_chart_rows(series, this.statistics_currency));
+			});
+		}
+
+		render_error() {
+			this.content.html(`<div class="procurement-approvals-empty">
+				${escape(__("Could not load approvals."))}
+				<button class="btn btn-default btn-sm" data-retry-approvals>${escape(__("Retry"))}</button>
+			</div>`);
 		}
 
 		async refresh({ approved = false } = {}) {
 			const request = ++this.request;
 			this.completed = false;
-			if (!this.cards.length) this.content.text(__("Loading..."));
+			if (!this.cards.length && this.view === "queue") this.content.text(__("Loading..."));
 			try {
 				const result = await frappe.call({ method: `${api}.get_queue`, type: "GET" });
 				if (request !== this.request) return;
@@ -96,17 +479,15 @@
 				);
 				this.update_sidebar_count();
 				this.render();
-				if (this.completed) this.content.find(".procurement-approvals-home").trigger("focus");
+				if (this.completed && this.view === "queue")
+					this.content.find(".procurement-approvals-home").trigger("focus");
 			} catch {
-				if (request !== this.request) return;
-				this.content.html(`<div class="procurement-approvals-empty">
-					${escape(__("Could not load approvals."))}
-					<button class="btn btn-default btn-sm" data-retry-approvals>${escape(__("Retry"))}</button>
-				</div>`);
+				if (request === this.request && this.view === "queue") this.render_error();
 			}
 		}
 
 		render() {
+			if (this.view !== "queue") return;
 			const focused_card = document.activeElement?.dataset?.toggleApproval;
 			const focused_items = document.activeElement?.dataset?.toggleItems;
 			const focused_tab = document.activeElement?.dataset?.filter !== undefined;
@@ -156,20 +537,17 @@
 		}
 
 		render_card(card) {
+			const historical = Boolean(card.activity);
+			const badge = historical
+				? `<span class="procurement-approval-new" data-history-badge="${
+						history_badges[card.state] || ""
+				  }">${escape(__(card.state))}</span>`
+				: "";
 			const id = escape(card.approval);
 			const expanded = !this.collapsed.has(card.approval);
 			const is_busy = this.busy.has(card.approval);
 			const link = escape(frappe.utils.get_form_link(card.doctype, card.name));
 			const details_id = `procurement-approval-items-${id}`;
-			const creation = card.creation && frappe.datetime.convert_to_user_tz(card.creation, false);
-			const created = creation
-				? `<span class="procurement-approval-created">
-					${escape(__("Created"))}
-					<time datetime="${escape(creation.format("YYYY-MM-DD"))}">
-						${escape(creation.format(frappe.datetime.get_user_date_fmt().toUpperCase()))}
-					</time>
-				</span>`
-				: "";
 			const buttons = decisions
 				.map(([action, label, style]) => {
 					const disabled = is_busy || !card.actions.includes(action);
@@ -181,14 +559,19 @@
 				<div class="procurement-approval-header">
 					<div class="procurement-approval-reference">
 						<span class="procurement-approval-type">${escape(__(card.doctype))}</span>
-						<a href="${link}" data-approval-link="${id}">${escape(card.name)}</a>
+						<a href="${link}" ${historical ? "" : `data-approval-link="${id}"`}>${escape(card.name)}</a>
 						${card.unseen ? `<span class="procurement-approval-new">${escape(__("New to review"))}</span>` : ""}
+						${badge}
 					</div>
 					<strong class="procurement-approval-total">${money(card.total, card.currency)}</strong>
-					<button type="button" class="procurement-approval-toggle" data-toggle-approval="${id}"
+					${
+						historical
+							? ""
+							: `<button type="button" class="procurement-approval-toggle" data-toggle-approval="${id}"
 						aria-expanded="${expanded}" aria-controls="${details_id}" aria-label="${escape(__("Items"))}">
 						${frappe.utils.icon("chevron-down", "sm")}
-					</button>
+					</button>`
+					}
 				</div>
 				<dl class="procurement-approval-facts">
 					<div><dt>${escape(__("Initiator"))}</dt><dd>${value(card.initiator)}</dd></div>
@@ -196,14 +579,42 @@
 					<div><dt>${escape(__(card.doctype === "Recurring Purchase" ? "Notes" : "Order Justification"))}</dt>
 						<dd class="procurement-approval-justification">${value(card.justification)}</dd></div>
 				</dl>
-				<div class="procurement-approval-items" id="${details_id}" ${expanded ? "" : "hidden"}>
+				${
+					historical
+						? this.render_activity(card.activity)
+						: `<div class="procurement-approval-items" id="${details_id}" ${
+								expanded ? "" : "hidden"
+						  }>
 					${expanded ? this.render_items(card) : ""}
 				</div>
 				<div class="procurement-approval-footer">
-					${created}
+					<span class="procurement-approval-created">${escape(__("Created"))} ${time(card.creation, false)}</span>
+					<span class="procurement-approval-created">${escape(__("Received for approval"))} ${time(
+								card.queued_at
+						  )}</span>
 					<div class="procurement-approval-decisions">${buttons}</div>
-				</div>
+				</div>`
+				}
 			</article>`;
+		}
+
+		render_activity(activity) {
+			const rows = activity
+				.map((event) => {
+					const states = [event.stage, event.state]
+						.filter(Boolean)
+						.map((state) => escape(__(state)));
+					const result = event.approved && !event.state ? ` · ${escape(__("Approved"))}` : "";
+					return `<li><span>${states.join(" → ")}${result}</span><strong>${value(
+						event.actor
+					)}</strong>
+						<span class="procurement-approval-created">${time(event.at)}</span></li>`;
+				})
+				.join("");
+			return `<section class="procurement-approval-activity">
+				<h3>${escape(__("Approval stages"))}</h3>
+				${rows ? `<ol>${rows}</ol>` : `<p class="text-muted">${escape(__("No recorded approval stages."))}</p>`}
+			</section>`;
 		}
 
 		render_items(card) {
@@ -365,6 +776,6 @@
 	};
 	frappe.pages["procurement-approvals"].on_page_show = (wrapper) => {
 		restore_workspace_sidebar();
-		wrapper.procurement_approvals.refresh();
+		wrapper.procurement_approvals.load_view();
 	};
 })();
