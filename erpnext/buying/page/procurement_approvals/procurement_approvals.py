@@ -1,4 +1,5 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
+from decimal import Decimal
 from functools import reduce
 
 import frappe
@@ -13,8 +14,11 @@ from erpnext.accounts.payment_workflow_reason import apply_workflow
 from erpnext.buying.order_justification import FIELD as JUSTIFICATION_FIELD
 from erpnext.buying.page.procurement_approvals.approval_history import HISTORY_STATES, get_activities
 from erpnext.buying.procurement_final_approval import (
+	APPROVAL_USER_FIELDS,
 	FINAL_APPROVAL_STATE,
 	FINAL_APPROVER_ROLE,
+	SNAPSHOT_FIELD,
+	VOTES_FIELD,
 	get_document_approved_users,
 	get_document_final_approvers,
 	has_administrator_approval,
@@ -145,6 +149,61 @@ def get_history(status: str, page: int = 1, page_size: int = HISTORY_PAGE_SIZES[
 		"page_sizes": HISTORY_PAGE_SIZES,
 		"total": total,
 		"total_pages": total_pages,
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_statistics():
+	_check_access()
+	counts = Counter()
+	amounts = defaultdict(Decimal)
+	totals = defaultdict(Decimal)
+	approvals = defaultdict(Counter)
+	for doctype in DOCTYPES:
+		final_fields = (
+			[payment_request_approval.SNAPSHOT, payment_request_approval.VOTES]
+			if doctype == PAYMENT_REQUEST
+			else [SNAPSHOT_FIELD, VOTES_FIELD, *APPROVAL_USER_FIELDS]
+		)
+		fields = ["name", "currency", "grand_total", *final_fields]
+		start = 0
+		while rows := _history_query(doctype, "approved", fields, start=start, page_length=100):
+			activities = get_activities(
+				doctype, {row.name: frappe._dict(row, doctype=doctype) for row in rows}
+			)
+			for row in rows:
+				counts[doctype] += 1
+				if row.currency and row.grand_total is not None:
+					amount = Decimal(str(row.grand_total))
+					amounts[doctype, row.currency] += amount
+					totals[row.currency] += amount
+				for user in {
+					event["actor"] for event in activities[row.name] if event["approved"] and event["actor"]
+				}:
+					approvals[user][doctype] += 1
+			if len(rows) < 100:
+				break
+			start += len(rows)
+
+	return {
+		"total": counts.total(),
+		"amounts": [{"currency": currency, "amount": amount} for currency, amount in sorted(totals.items())],
+		"by_type": [
+			{
+				"doctype": doctype,
+				"count": counts[doctype],
+				"amounts": [
+					{"currency": currency, "amount": amount}
+					for (group, currency), amount in sorted(amounts.items())
+					if group == doctype
+				],
+			}
+			for doctype in DOCTYPES
+		],
+		"by_approver": [
+			{"name": _full_name(user), "total": entries.total(), "counts": entries}
+			for user, entries in sorted(approvals.items(), key=lambda item: (-item[1].total(), item[0]))
+		],
 	}
 
 

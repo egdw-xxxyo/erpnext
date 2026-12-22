@@ -20139,8 +20139,16 @@ Awaiting approval,На погодженні
 Rejected documents,Відхилені
 Documents for rework,На доопрацюванні
 Approved documents,Погоджені
+Approval statistics,Статистика
+Document breakdown,Розподіл документів
+Most active approvers,Найактивніші погоджувачі
+Approved amounts by document type,Суми за типами документів
+No approved amounts.,Немає погоджених сум.
 Select an approval history status.,Виберіть статус в історії погодження.
 No documents in this section.,У цьому розділі немає документів.
+No recorded approvals.,Немає зафіксованих погоджень.
+By document type,За типом документа
+By approver,За погоджувачем
 Received for approval,Надійшло на погодження
 Approval stages,Етапи погодження
 No recorded approval stages.,Немає записів про етапи погодження.

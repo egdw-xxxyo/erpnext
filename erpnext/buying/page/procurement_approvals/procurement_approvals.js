@@ -22,6 +22,13 @@
 	const value = (text) => escape(text == null || text === "" ? "—" : text);
 	const money = (amount, currency) => value(amount == null ? null : format_currency(amount, currency, 2));
 	const count = (number) => escape(format_number(number, null, 0));
+	const chart_colors = [
+		"var(--approval-chart-violet)",
+		"var(--approval-chart-teal)",
+		"var(--approval-chart-blue)",
+	];
+	const share = (number, total) => (total > 0 ? (100 * number) / total : 0);
+
 	function time(timestamp, with_time = true) {
 		if (!timestamp) return value(null);
 		const datetime = frappe.datetime.convert_to_user_tz(timestamp, false);
@@ -29,6 +36,110 @@
 		return `<time datetime="${escape(datetime.format(with_time ? undefined : "YYYY-MM-DD"))}">${escape(
 			datetime.format(format)
 		)}</time>`;
+	}
+
+	function report_table(headers, rows) {
+		return `<div class="procurement-approval-table procurement-approval-report">
+			<table><thead><tr>${headers.map((label) => `<th scope="col">${escape(label)}</th>`).join("")}</tr></thead>
+			<tbody>${rows.join("")}</tbody></table></div>`;
+	}
+
+	function amounts(entries) {
+		return entries.length
+			? entries
+					.map(
+						({ amount, currency }) =>
+							`<span>${money(amount, currency)} ${escape(currency)}</span>`
+					)
+					.join("")
+			: value(null);
+	}
+
+	function document_chart(types, total) {
+		let start = 0;
+		const segments = types
+			.filter(({ count }) => count > 0)
+			.map(({ count, color }) => {
+				const end = start + share(count, total);
+				const segment = `${color} ${start}% ${end}%`;
+				start = end;
+				return segment;
+			});
+		const ring = segments.length
+			? `conic-gradient(${segments.join(", ")})`
+			: "var(--approval-chart-track)";
+		const legend = types
+			.map(
+				(type) => `<li>
+					<span class="procurement-approval-chart-dot" style="--series: ${type.color}" aria-hidden="true"></span>
+					<span>${escape(type.label)}</span>
+					<strong>${count(type.count)}</strong>
+				</li>`
+			)
+			.join("");
+		return `<section class="procurement-approval-card procurement-approval-summary-section">
+			<h2>${escape(__("Document breakdown"))}</h2>
+			<div class="procurement-approval-donut-layout">
+				<div class="procurement-approval-donut" style="--ring: ${ring}" aria-hidden="true">
+					<div class="procurement-approval-donut-center"><strong>${count(total)}</strong>
+						<span>${escape(__("Total"))}</span></div>
+				</div>
+				<ul class="procurement-approval-chart-legend">${legend}</ul>
+			</div>
+		</section>`;
+	}
+
+	function approver_chart(types, approvers) {
+		const leaders = approvers.slice(0, 6);
+		const max = Math.max(0, ...leaders.map((row) => row.total));
+		const rows = leaders
+			.map((row) => {
+				const segments = types
+					.filter(({ doctype }) => row.counts[doctype] > 0)
+					.map(
+						({ doctype, label, color }) => `<span class="procurement-approval-chart-segment"
+							style="--series: ${color}; --size: ${share(row.counts[doctype], max)}%"
+							title="${escape(label)} · ${count(row.counts[doctype])}"></span>`
+					)
+					.join("");
+				return `<li class="procurement-approval-chart-row">
+					<span class="procurement-approval-chart-label">${value(row.name)}</span>
+					<span class="procurement-approval-chart-number">${count(row.total)}</span>
+					<div class="procurement-approval-chart-track" aria-hidden="true">${segments}</div>
+				</li>`;
+			})
+			.join("");
+		return `<section class="procurement-approval-card procurement-approval-summary-section">
+			<h2>${escape(__("Most active approvers"))}</h2>
+			${
+				rows
+					? `<ol class="procurement-approval-chart-rows">${rows}</ol>`
+					: `<p class="text-muted">${escape(__("No recorded approvals."))}</p>`
+			}
+		</section>`;
+	}
+
+	function amount_chart_rows(types, currency) {
+		if (!currency) return `<p class="text-muted">${escape(__("No approved amounts."))}</p>`;
+		const rows = types.map((type) => ({
+			...type,
+			amount: Number(type.amounts.find((entry) => entry.currency === currency)?.amount ?? 0),
+		}));
+		const max = Math.max(0, ...rows.map(({ amount }) => amount));
+		return `<ul class="procurement-approval-chart-rows">${rows
+			.map(
+				({ label, color, amount }) => `<li class="procurement-approval-chart-row">
+					<span class="procurement-approval-chart-label">${escape(label)}</span>
+					<span class="procurement-approval-chart-number">${money(amount, currency)}</span>
+					<div class="procurement-approval-chart-track" aria-hidden="true">
+						<span class="procurement-approval-chart-segment" style="--series: ${color}; --size: ${share(
+					amount,
+					max
+				)}%"></span>
+					</div>
+				</li>`
+			)
+			.join("")}</ul>`;
 	}
 
 	function page_button(page, label, { icon, disabled = false, current = false } = {}) {
@@ -132,6 +243,7 @@
 			for (const [view, label] of [
 				["queue", __("Awaiting approval")],
 				["history", __("History")],
+				["statistics", __("Approval statistics")],
 			]) {
 				$('<button type="button" class="btn btn-default btn-sm">')
 					.attr("data-approval-view", view)
@@ -209,37 +321,48 @@
 			this.navigation.find("[data-approval-view]").each((_, button) => {
 				$(button).attr("aria-pressed", button.dataset.approvalView === view);
 			});
+			this.tabs.parent().prop("hidden", view === "statistics");
 			if (view === "queue") {
 				this.render();
 				return this.refresh();
 			}
-			this.tabs.html(
-				history_filters
-					.map(([status, label]) => {
-						const active = status === this.history_status;
-						return `<li class="nav-item"><button type="button" class="nav-link${
-							active ? " active" : ""
-						}"
-							data-history-status="${status}" aria-pressed="${active}">${escape(label)}</button></li>`;
-					})
-					.join("")
-			);
-			const args = { status: this.history_status, page: this.history_page };
-			if (this.history_page_size) args.page_size = this.history_page_size;
+			if (view === "history") {
+				this.tabs.html(
+					history_filters
+						.map(([status, label]) => {
+							const active = status === this.history_status;
+							return `<li class="nav-item"><button type="button" class="nav-link${
+								active ? " active" : ""
+							}"
+								data-history-status="${status}" aria-pressed="${active}">${escape(label)}</button></li>`;
+						})
+						.join("")
+				);
+			}
+			const args = {};
+			if (view === "history") {
+				args.status = this.history_status;
+				args.page = this.history_page;
+				if (this.history_page_size) args.page_size = this.history_page_size;
+			}
 			this.content.text(__("Loading..."));
 			try {
 				const result = await frappe.call({
-					method: `${api}.get_history`,
+					method: `${api}.${view === "history" ? "get_history" : "get_statistics"}`,
 					args,
 					type: "GET",
 					silent: true,
 				});
 				if (request !== this.view_request) return;
-				this.render_history(result.message);
-				if (focus_history) {
-					const target = this.content.find(focus_history).first();
-					if (target.is("article")) target.attr("tabindex", "-1");
-					target.trigger("focus");
+				if (view === "history") {
+					this.render_history(result.message);
+					if (focus_history) {
+						const target = this.content.find(focus_history).first();
+						if (target.is("article")) target.attr("tabindex", "-1");
+						target.trigger("focus");
+					}
+				} else {
+					this.render_statistics(result.message);
 				}
 			} catch {
 				if (request === this.view_request) this.render_error();
@@ -256,6 +379,80 @@
 						__("No documents in this section.")
 				  )}</div>`;
 			this.content.html(list + history_pagination(data));
+		}
+
+		render_statistics(data) {
+			const types = data.by_type.map(({ doctype }) => doctype);
+			const series = data.by_type.map((row, index) => ({
+				...row,
+				label: filters.find(([doctype]) => doctype === row.doctype)?.[1] || __(row.doctype),
+				color: chart_colors[index],
+			}));
+			const currencies = data.amounts.map(({ currency }) => currency);
+			const currency =
+				[this.statistics_currency, frappe.boot?.sysdefaults?.currency].find((code) =>
+					currencies.includes(code)
+				) || currencies[0];
+			const currency_control =
+				currencies.length > 1
+					? `<label>${escape(
+							__("Currency")
+					  )}<select class="form-control input-sm" data-approval-currency>
+							${currencies
+								.map(
+									(code) =>
+										`<option value="${escape(code)}" ${
+											code === currency ? "selected" : ""
+										}>${escape(code)}</option>`
+								)
+								.join("")}
+						</select></label>`
+					: currency
+					? `<span class="procurement-approval-type">${escape(currency)}</span>`
+					: "";
+			const by_type = report_table(
+				[__("Document Type"), __("Quantity"), __("Amount")],
+				data.by_type.map(
+					(row) => `<tr><th scope="row">${escape(__(row.doctype))}</th><td>${count(row.count)}</td>
+						<td class="procurement-approval-amounts">${amounts(row.amounts)}</td></tr>`
+				)
+			);
+			const by_approver = data.by_approver.length
+				? report_table(
+						[__("Approver"), ...types.map((doctype) => __(doctype)), __("Total")],
+						data.by_approver.map(
+							(row) => `<tr><th scope="row">${value(row.name)}</th>
+								${types.map((doctype) => `<td>${count(row.counts[doctype] || 0)}</td>`).join("")}
+								<td>${count(row.total)}</td></tr>`
+						)
+				  )
+				: `<p class="text-muted">${escape(__("No recorded approvals."))}</p>`;
+			this.content.html(`
+				<section class="procurement-approval-card procurement-approval-summary">
+					<div><h2>${escape(__("Approved documents"))}</h2><strong>${count(data.total)}</strong></div>
+					<div><h2>${escape(__("Total Amount"))}</h2><strong class="procurement-approval-amounts">
+						${amounts(data.amounts)}</strong></div>
+				</section>
+				<div class="procurement-approval-charts">
+					${document_chart(series, data.total)}
+					${approver_chart(series, data.by_approver)}
+					<section class="procurement-approval-card procurement-approval-summary-section procurement-approval-currency-chart">
+						<header><h2>${escape(__("Approved amounts by document type"))}</h2>${currency_control}</header>
+						<div data-approval-amount-bars>${amount_chart_rows(series, currency)}</div>
+					</section>
+				</div>
+				<section class="procurement-approval-card procurement-approval-summary-section">
+					<h2>${escape(__("By document type"))}</h2>${by_type}
+				</section>
+				<section class="procurement-approval-card procurement-approval-summary-section">
+					<h2>${escape(__("By approver"))}</h2>${by_approver}
+				</section>`);
+			this.content.find("[data-approval-currency]").on("change", (event) => {
+				this.statistics_currency = event.currentTarget.value;
+				this.content
+					.find("[data-approval-amount-bars]")
+					.html(amount_chart_rows(series, this.statistics_currency));
+			});
 		}
 
 		render_error() {
