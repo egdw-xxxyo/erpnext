@@ -20140,6 +20140,12 @@ Rejected documents,Відхилені
 Documents for rework,На доопрацюванні
 Approved documents,Погоджені
 Approval statistics,Статистика
+By month,За місяцями
+Approvals by month,Погодження за місяцями
+Previous year,Попередній рік
+Next year,Наступний рік
+Chart display,Показник діаграми
+Documents without a recorded approval date ({0}),Документи без зафіксованої дати погодження ({0})
 Document breakdown,Розподіл документів
 Most active approvers,Найактивніші погоджувачі
 Approved amounts by document type,Суми за типами документів

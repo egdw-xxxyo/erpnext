@@ -17,6 +17,10 @@
 		["rework", __("Documents for rework")],
 		["approved", __("Approved documents")],
 	];
+	const statistics_views = [
+		["overview", __("Overview")],
+		["monthly", __("By month")],
+	];
 	const history_badges = { Відхилено: "rejected", "Потребує доопрацювання": "rework" };
 	const escape = (value) => frappe.utils.escape_html(String(value ?? ""));
 	const value = (text) => escape(text == null || text === "" ? "—" : text);
@@ -53,6 +57,128 @@
 					)
 					.join("")
 			: value(null);
+	}
+
+	function statistics_series(types) {
+		return types.map((row, index) => ({
+			...row,
+			label: filters.find(([doctype]) => doctype === row.doctype)?.[1] || __(row.doctype),
+			color: chart_colors[index],
+		}));
+	}
+
+	function currency_picker(currencies, currency, attribute) {
+		if (!currency) return "";
+		if (currencies.length === 1) {
+			return `<span class="procurement-approval-type">${escape(currency)}</span>`;
+		}
+		return `<label>${escape(__("Currency"))}<select class="form-control input-sm" ${attribute}>
+			${currencies
+				.map(
+					(code) =>
+						`<option value="${escape(code)}" ${code === currency ? "selected" : ""}>${escape(
+							code
+						)}</option>`
+				)
+				.join("")}
+		</select></label>`;
+	}
+
+	function default_currency(currencies, selected) {
+		return (
+			[selected, frappe.boot?.sysdefaults?.currency].find((code) => currencies.includes(code)) ||
+			currencies[0]
+		);
+	}
+
+	function month_label(month, format = "long") {
+		const lang = frappe.boot?.lang?.replaceAll("_", "-") || "en";
+		return new Intl.DateTimeFormat(lang, { month: format, year: "numeric", timeZone: "UTC" }).format(
+			new Date(`${month}-01T00:00:00Z`)
+		);
+	}
+
+	function currency_amount(entries, currency) {
+		return Number(entries.find((entry) => entry.currency === currency)?.amount || 0);
+	}
+
+	function year_navigation({ year, first_year, last_year }) {
+		const previous = escape(__("Previous year"));
+		const next = escape(__("Next year"));
+		return `<div class="procurement-approval-month-year" role="group" aria-label="${escape(__("Year"))}">
+			<button type="button" class="btn btn-default btn-sm" data-approval-year="${year - 1}"
+				data-year-step="previous" aria-label="${previous}" title="${previous}" ${
+			year <= first_year ? "disabled" : ""
+		}>
+				${frappe.utils.icon("chevron-left", "sm")}
+			</button>
+			<strong data-current-approval-year tabindex="-1">${year}</strong>
+			<button type="button" class="btn btn-default btn-sm" data-approval-year="${year + 1}"
+				data-year-step="next" aria-label="${next}" title="${next}" ${year >= last_year ? "disabled" : ""}>
+				${frappe.utils.icon("chevron-right", "sm")}
+			</button>
+		</div>`;
+	}
+
+	function monthly_chart(months, selected_month, currency) {
+		const totals = months.map((month) =>
+			currency ? currency_amount(month.amounts, currency) : month.total
+		);
+		const max = Math.max(0, ...totals);
+		const compact = new Intl.NumberFormat(frappe.boot?.lang?.replaceAll("_", "-") || "en", {
+			notation: "compact",
+			maximumFractionDigits: 1,
+		});
+		return months
+			.map((month, index) => {
+				const total = totals[index];
+				const label = month_label(month.month);
+				const exact = currency ? money(total, currency) : count(total);
+				const segments = statistics_series(month.by_type)
+					.map((type) => {
+						const size = currency ? currency_amount(type.amounts, currency) : type.count;
+						return size > 0
+							? `<span class="procurement-approval-chart-segment" style="--series: ${
+									type.color
+							  }; --size: ${share(size, total)}%"></span>`
+							: "";
+					})
+					.join("");
+				return `<button type="button" class="procurement-approval-month" data-approval-month="${escape(
+					month.month
+				)}"
+				aria-pressed="${month.month === selected_month}" title="${escape(label)} · ${exact}">
+				<span class="procurement-approval-month-value">${total ? escape(compact.format(total)) : ""}</span>
+				<span class="procurement-approval-month-slot" aria-hidden="true">
+					<span class="procurement-approval-month-stack" style="--height: ${share(total, max)}%">${segments}</span>
+				</span>
+				<span class="procurement-approval-month-label">${escape(month_label(month.month, "short"))}</span>
+			</button>`;
+			})
+			.join("");
+	}
+
+	function month_details(month) {
+		const label = escape(month_label(month.month));
+		const series = statistics_series(month.by_type);
+		const approvers = month.by_approver || [];
+		const details = month.total
+			? `<ul class="procurement-approval-month-details">${series
+					.map(
+						(type) => `<li>
+					<div><span class="procurement-approval-chart-dot" style="--series: ${type.color}" aria-hidden="true"></span>
+						${escape(type.label)}</div>
+					<strong>${count(type.count)}</strong>
+					<div class="procurement-approval-amounts">${amounts(type.amounts)}</div>
+				</li>`
+					)
+					.join("")}</ul>`
+			: `<p class="text-muted">${escape(__("No recorded approvals."))}</p>`;
+		return `<section class="procurement-approval-card procurement-approval-summary-section">
+			<h2>${label}</h2>${details}
+		</section>
+		${approvers.length ? approver_chart(series, approvers) : ""}
+		${month.total ? approver_breakdown(series, approvers) : ""}`;
 	}
 
 	function document_chart(types, total) {
@@ -116,6 +242,22 @@
 					? `<ol class="procurement-approval-chart-rows">${rows}</ol>`
 					: `<p class="text-muted">${escape(__("No recorded approvals."))}</p>`
 			}
+		</section>`;
+	}
+
+	function approver_breakdown(types, approvers) {
+		const table = approvers.length
+			? report_table(
+					[__("Approver"), ...types.map(({ doctype }) => __(doctype)), __("Total")],
+					approvers.map(
+						(row) => `<tr><th scope="row">${value(row.name)}</th>
+							${types.map(({ doctype }) => `<td>${count(row.counts[doctype] || 0)}</td>`).join("")}
+							<td>${count(row.total)}</td></tr>`
+					)
+			  )
+			: `<p class="text-muted">${escape(__("No recorded approvals."))}</p>`;
+		return `<section class="procurement-approval-card procurement-approval-summary-section">
+			<h2>${escape(__("By approver"))}</h2>${table}
 		</section>`;
 	}
 
@@ -269,6 +411,8 @@
 			this.view = "queue";
 			this.history_status = "approved";
 			this.history_page = 1;
+			this.statistics_view = "overview";
+			this.monthly_metric = "count";
 			this.root.on("click", "[data-approval-view]", (event) => {
 				const view = event.currentTarget.dataset.approvalView;
 				if (view === this.view) return;
@@ -282,6 +426,18 @@
 				this.history_page = 1;
 				this.load_view();
 				this.tabs.find('[aria-pressed="true"]').trigger("focus");
+			});
+			this.root.on("click", "[data-statistics-view]", (event) => {
+				const view = event.currentTarget.dataset.statisticsView;
+				if (view === this.statistics_view) return;
+				this.statistics_view = view;
+				this.render_statistics(this.statistics_data);
+				this.tabs.find('[aria-pressed="true"]').trigger("focus");
+			});
+			this.root.on("click", "[data-approval-year]", (event) => {
+				const { approvalYear, yearStep } = event.currentTarget.dataset;
+				this.statistics_year = Number(approvalYear);
+				this.load_view({ focus_year: yearStep });
 			});
 			this.root.on("click", "[data-history-page]", (event) => {
 				const page = Number(event.currentTarget.dataset.historyPage);
@@ -315,13 +471,12 @@
 			this.root.on("click", "[data-retry-approvals]", () => this.load_view());
 		}
 
-		async load_view({ focus_history } = {}) {
+		async load_view({ focus_history, focus_year } = {}) {
 			const request = ++this.view_request;
 			const view = this.view;
 			this.navigation.find("[data-approval-view]").each((_, button) => {
 				$(button).attr("aria-pressed", button.dataset.approvalView === view);
 			});
-			this.tabs.parent().prop("hidden", view === "statistics");
 			if (view === "queue") {
 				this.render();
 				return this.refresh();
@@ -338,12 +493,16 @@
 						})
 						.join("")
 				);
+			} else {
+				this.tabs.empty();
 			}
 			const args = {};
 			if (view === "history") {
 				args.status = this.history_status;
 				args.page = this.history_page;
 				if (this.history_page_size) args.page_size = this.history_page_size;
+			} else if (this.statistics_year != null) {
+				args.year = this.statistics_year;
 			}
 			this.content.text(__("Loading..."));
 			try {
@@ -363,6 +522,14 @@
 					}
 				} else {
 					this.render_statistics(result.message);
+					if (focus_year) {
+						const button = this.content.find(
+							`[data-year-step="${CSS.escape(focus_year)}"]:enabled`
+						);
+						(button.length ? button : this.content.find("[data-current-approval-year]")).trigger(
+							"focus"
+						);
+					}
 				}
 			} catch {
 				if (request === this.view_request) this.render_error();
@@ -382,34 +549,28 @@
 		}
 
 		render_statistics(data) {
-			const types = data.by_type.map(({ doctype }) => doctype);
-			const series = data.by_type.map((row, index) => ({
-				...row,
-				label: filters.find(([doctype]) => doctype === row.doctype)?.[1] || __(row.doctype),
-				color: chart_colors[index],
-			}));
+			this.statistics_data = data;
+			this.statistics_year = data.year;
+			this.tabs.html(
+				statistics_views
+					.map(([view, label]) => {
+						const active = view === this.statistics_view;
+						return `<li class="nav-item"><button type="button" class="nav-link${
+							active ? " active" : ""
+						}"
+					data-statistics-view="${view}" aria-pressed="${active}">${escape(label)}</button></li>`;
+					})
+					.join("")
+			);
+			if (this.statistics_view === "monthly") this.render_monthly_statistics(data);
+			else this.render_statistics_overview(data);
+		}
+
+		render_statistics_overview(data) {
+			const series = statistics_series(data.by_type);
 			const currencies = data.amounts.map(({ currency }) => currency);
-			const currency =
-				[this.statistics_currency, frappe.boot?.sysdefaults?.currency].find((code) =>
-					currencies.includes(code)
-				) || currencies[0];
-			const currency_control =
-				currencies.length > 1
-					? `<label>${escape(
-							__("Currency")
-					  )}<select class="form-control input-sm" data-approval-currency>
-							${currencies
-								.map(
-									(code) =>
-										`<option value="${escape(code)}" ${
-											code === currency ? "selected" : ""
-										}>${escape(code)}</option>`
-								)
-								.join("")}
-						</select></label>`
-					: currency
-					? `<span class="procurement-approval-type">${escape(currency)}</span>`
-					: "";
+			const currency = default_currency(currencies, this.statistics_currency);
+			const currency_control = currency_picker(currencies, currency, "data-approval-currency");
 			const by_type = report_table(
 				[__("Document Type"), __("Quantity"), __("Amount")],
 				data.by_type.map(
@@ -417,16 +578,6 @@
 						<td class="procurement-approval-amounts">${amounts(row.amounts)}</td></tr>`
 				)
 			);
-			const by_approver = data.by_approver.length
-				? report_table(
-						[__("Approver"), ...types.map((doctype) => __(doctype)), __("Total")],
-						data.by_approver.map(
-							(row) => `<tr><th scope="row">${value(row.name)}</th>
-								${types.map((doctype) => `<td>${count(row.counts[doctype] || 0)}</td>`).join("")}
-								<td>${count(row.total)}</td></tr>`
-						)
-				  )
-				: `<p class="text-muted">${escape(__("No recorded approvals."))}</p>`;
 			this.content.html(`
 				<section class="procurement-approval-card procurement-approval-summary">
 					<div><h2>${escape(__("Approved documents"))}</h2><strong>${count(data.total)}</strong></div>
@@ -444,14 +595,108 @@
 				<section class="procurement-approval-card procurement-approval-summary-section">
 					<h2>${escape(__("By document type"))}</h2>${by_type}
 				</section>
-				<section class="procurement-approval-card procurement-approval-summary-section">
-					<h2>${escape(__("By approver"))}</h2>${by_approver}
-				</section>`);
+				${approver_breakdown(series, data.by_approver)}`);
 			this.content.find("[data-approval-currency]").on("change", (event) => {
 				this.statistics_currency = event.currentTarget.value;
 				this.content
 					.find("[data-approval-amount-bars]")
 					.html(amount_chart_rows(series, this.statistics_currency));
+			});
+		}
+
+		render_monthly_statistics(data, focus_selector) {
+			const months = data.by_month || [];
+			if (!months.length) {
+				this.content.html(
+					`<div class="procurement-approvals-empty">${escape(__("No recorded approvals."))}</div>`
+				);
+				return;
+			}
+			const selected =
+				months.find(({ month }) => month === this.statistics_month) ||
+				months.findLast(({ total }) => total > 0) ||
+				months.at(-1);
+			this.statistics_month = selected.month;
+			const currencies = [
+				...new Set(months.flatMap((month) => month.amounts.map(({ currency }) => currency))),
+			].sort();
+			const currency = default_currency(currencies, this.monthly_currency);
+			const amount_view = Boolean(currency && this.monthly_metric === "amount");
+			const metrics = [
+				["count", __("Quantity")],
+				["amount", __("Amount")],
+			];
+			const scroll_left = this.content.find(".procurement-approval-month-scroll")[0]?.scrollLeft;
+			const legend = statistics_series(data.by_type)
+				.map(
+					({ color, label }) => `<li>
+				<span class="procurement-approval-chart-dot" style="--series: ${color}" aria-hidden="true"></span>
+				${escape(label)}</li>`
+				)
+				.join("");
+			this.content.html(`
+				<section class="procurement-approval-card procurement-approval-summary-section">
+					<header class="procurement-approval-month-header">
+						<h2>${escape(__("Approvals by month"))}</h2>
+						<div class="procurement-approval-month-controls">
+							${year_navigation(data)}
+							<div class="procurement-approval-page-sizes" role="group" aria-label="${escape(__("Chart display"))}">
+								${metrics
+									.map(
+										([
+											metric,
+											label,
+										]) => `<button type="button" class="btn btn-default btn-sm"
+									data-approval-month-metric="${metric}" aria-pressed="${metric === (amount_view ? "amount" : "count")}"
+									${metric === "amount" && !currency ? "disabled" : ""}>${escape(label)}</button>`
+									)
+									.join("")}
+							</div>
+							${amount_view ? currency_picker(currencies, currency, "data-approval-month-currency") : ""}
+						</div>
+					</header>
+					<ul class="procurement-approval-month-legend">${legend}</ul>
+					<div class="procurement-approval-month-scroll">
+						<div class="procurement-approval-month-plot">
+							${monthly_chart(months, selected.month, amount_view ? currency : null)}
+						</div>
+					</div>
+					${
+						data.missing_approval_dates
+							? `<p class="text-muted small">${escape(
+									__("Documents without a recorded approval date ({0})", [
+										format_number(data.missing_approval_dates, null, 0),
+									])
+							  )}</p>`
+							: ""
+					}
+				</section>
+				<div class="procurement-approvals-results" data-approval-month-details>
+					${month_details(selected)}
+				</div>`);
+			const scroll = this.content.find(".procurement-approval-month-scroll")[0];
+			const chosen = this.content.find('[data-approval-month][aria-pressed="true"]')[0];
+			if (scroll_left != null) scroll.scrollLeft = scroll_left;
+			else if (chosen)
+				scroll.scrollLeft = chosen.offsetLeft - (scroll.clientWidth - chosen.offsetWidth) / 2;
+			if (focus_selector) this.content.find(focus_selector).trigger("focus");
+			this.content.find("[data-approval-month]").on("click", (event) => {
+				const month = months.find((row) => row.month === event.currentTarget.dataset.approvalMonth);
+				if (month.month === this.statistics_month) return;
+				this.statistics_month = month.month;
+				this.content.find("[data-approval-month]").attr("aria-pressed", "false");
+				$(event.currentTarget).attr("aria-pressed", "true");
+				this.content.find("[data-approval-month-details]").html(month_details(month));
+			});
+			this.content.find("[data-approval-month-metric]").on("click", (event) => {
+				const metric = event.currentTarget.dataset.approvalMonthMetric;
+				if (metric === this.monthly_metric) return;
+				this.monthly_metric = metric;
+				this.render_monthly_statistics(data, '[data-approval-month-metric][aria-pressed="true"]');
+			});
+			this.content.find("[data-approval-month-currency]").on("change", (event) => {
+				this.monthly_currency = event.currentTarget.value;
+				this.render_monthly_statistics(data, "[data-approval-month-currency]");
 			});
 		}
 

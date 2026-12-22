@@ -117,10 +117,6 @@
 	font-weight: 600;
 }
 
-.procurement-approvals-tabs[hidden] {
-	display: none;
-}
-
 .procurement-approvals-tabs .form-tabs {
 	flex-wrap: wrap;
 	gap: 8px;
@@ -505,6 +501,202 @@
 
 .procurement-approval-currency-chart select {
 	width: auto;
+}
+
+.procurement-approval-month-header,
+.procurement-approval-month-controls,
+.procurement-approval-month-controls label,
+.procurement-approval-month-legend {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+}
+
+.procurement-approval-month-header {
+	justify-content: space-between;
+}
+
+.procurement-approval-month-controls label {
+	margin: 0;
+	color: var(--text-muted);
+}
+
+.procurement-approval-month-controls select {
+	width: auto;
+}
+
+.procurement-approval-month-year {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px;
+	border: 1px solid var(--approval-border);
+	border-radius: var(--border-radius-md);
+	background: var(--approval-tint);
+}
+
+.procurement-approval-month-year .btn {
+	display: inline-grid;
+	place-items: center;
+	min-width: 30px;
+	min-height: 28px;
+	background: transparent;
+}
+
+.procurement-approval-month-year .btn:not(:disabled):hover {
+	background: var(--card-bg);
+}
+
+.procurement-approval-month-year strong {
+	min-width: 44px;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.procurement-approval-month-legend {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+}
+
+.procurement-approval-month-legend li,
+.procurement-approval-month-details li > div:first-child {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+}
+
+.procurement-approval-month-legend .procurement-approval-chart-dot,
+.procurement-approval-month-details .procurement-approval-chart-dot {
+	flex: 0 0 9px;
+	align-self: center;
+}
+
+.procurement-approval-month-scroll {
+	overflow-x: auto;
+	padding-block-end: 4px;
+}
+
+.procurement-approval-month-plot {
+	--month-value-height: 24px;
+	--month-label-height: 44px;
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	min-inline-size: 42rem;
+	padding: 2px;
+}
+
+.procurement-approval-month-plot::before {
+	position: absolute;
+	inset: calc(var(--month-value-height) + 2px) 2px calc(var(--month-label-height) + 2px);
+	content: "";
+	border-block-end: 1px solid var(--approval-border);
+	background: repeating-linear-gradient(
+		to top,
+		transparent 0,
+		transparent calc(25% - 1px),
+		var(--approval-border) calc(25% - 1px),
+		var(--approval-border) 25%
+	);
+	pointer-events: none;
+}
+
+.procurement-approval-month {
+	position: relative;
+	display: grid;
+	grid-template-rows: var(--month-value-height) 156px var(--month-label-height);
+	justify-items: center;
+	align-items: center;
+	min-width: 0;
+	padding: 0 2px;
+	border: 0;
+	border-radius: var(--border-radius-md);
+	background: transparent;
+	color: var(--text-color);
+	text-align: center;
+}
+
+.procurement-approval-month:hover {
+	background: var(--approval-tint);
+}
+
+.procurement-approval-month:focus-visible {
+	outline: 2px solid var(--approval-accent);
+	outline-offset: -2px;
+}
+
+.procurement-approval-month-label,
+.procurement-approval-month-value {
+	font-size: var(--text-sm);
+}
+
+.procurement-approval-month-value {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.procurement-approval-month-label {
+	align-self: start;
+	padding: 3px 4px;
+	margin-top: 3px;
+	border-radius: var(--border-radius-md);
+	color: var(--text-muted);
+}
+
+.procurement-approval-month[aria-pressed="true"] .procurement-approval-month-label {
+	background: var(--approval-badge);
+	color: var(--approval-badge-text);
+	font-weight: 600;
+}
+
+.procurement-approval-month-slot {
+	display: flex;
+	align-items: end;
+	width: min(68%, 42px);
+	height: 100%;
+}
+
+.procurement-approval-month-stack {
+	display: flex;
+	flex-direction: column-reverse;
+	width: 100%;
+	height: var(--height);
+	border-radius: 7px 7px 0 0;
+	overflow: hidden;
+}
+
+.procurement-approval-month-stack:empty {
+	height: 2px;
+	background: var(--approval-chart-track);
+}
+
+.procurement-approval-month-details {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.procurement-approval-month-details li {
+	display: grid;
+	align-content: start;
+	gap: 5px;
+	padding: 12px;
+	border-radius: var(--border-radius-md);
+	background: var(--approval-tint);
+	color: var(--text-muted);
+}
+
+.procurement-approval-month-details strong {
+	color: var(--text-color);
+	font-size: var(--text-xl);
+	font-variant-numeric: tabular-nums;
 }
 
 .procurement-approval-table {
