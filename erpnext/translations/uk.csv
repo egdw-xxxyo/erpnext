@@ -20190,3 +20190,107 @@ In Hand at This Rate,На руки на цій ставці
 "Workday Starts","Початок робочого дня"
 "Workday Ends","Кінець робочого дня"
 "Used when the employee has no shift: Project Board shows time outside this window as non-working.","Діє, коли в працівника немає зміни: дошка проєкту показує час поза цим вікном як неробочий."
+Production Request,Запит на виробництво
+Production Requests,Запити на виробництво
+Production Request Revision,Редакція запиту на виробництво
+Item Requirements,Опис номенклатури
+Component Requirements,Опис складових
+Technical Requirements,Технічні характеристики
+Production Notes,Опис процесу виробництва
+Review History,Історія розгляду
+Responses and Revisions,Відповіді та редакції
+Request Snapshot,Дані цієї редакції
+Request Details,Деталі запиту,Production Request Revision
+Request Actions,Дії із запитом
+Create Item Variant,Створити номенклатуру
+A variant with these attributes already exists.,Варіант із такими атрибутами вже існує.
+Confirm the production request before creating an item variant.,Підтвердьте запит на виробництво перед створенням варіанта номенклатури.
+Select an active item template based on attributes.,Виберіть активний шаблон номенклатури на основі атрибутів.
+Specify at least one attribute value in the production request.,Заповніть принаймні одне значення атрибута в запиті на виробництво.
+Add the attributes {0} to the item template before creating the variant.,Додайте до шаблону номенклатури атрибути {0} перед створенням варіанта.
+Update the allowed values of attribute {0} to include {1} before creating the variant.,Додайте значення {1} до допустимих значень атрибута {0} перед створенням варіанта.
+Could not find items.,Не вдалося виконати пошук номенклатури.
+No items match this configuration.,Немає номенклатури з такою конфігурацією.
+Add to Order Items,Додати до позицій
+Item added to the order,Номенклатуру додано до замовлення
+Create Production Request,Створити запит на виробництво
+Create Draft,Створити чернетку
+Open Sales Order,Відкрити замовлення клієнта
+Awaiting Production Reply,Очікується відповідь виробництва
+Changes Proposed,Запропоновано зміни
+Feasible,Можливо
+Confirmed,Підтверджено
+Item Linked,Номенклатуру прив’язано
+Send to Production,Надіслати на розгляд
+Resubmit Request,Надіслати повторний запит
+Mark Feasible,Позначити «Можливо»
+Revise Request,Переглянути конфігурацію
+Propose Changes,Запропонувати зміни
+Reject Request,Відмовити
+Confirm Configuration,Підтвердити конфігурацію
+Link Item to Order,Прив’язати номенклатуру до замовлення
+Select a valid option for {0}.,Виберіть допустимий варіант для {0}.
+Enter a valid number for {0}.,Введіть коректне число для {0}.
+Enter a value of up to 140 characters for {0}.,Введіть значення для {0} до 140 символів.
+The Sales Order of a production request cannot be changed.,Замовлення клієнта в запиті на виробництво змінити неможливо.
+The configuration cannot be edited at this stage.,На цьому етапі конфігурацію змінити неможливо.
+Only draft production requests can be deleted.,Видаляти можна лише чернетки запитів на виробництво.
+A production request can only add an item to a draft Sales Order.,Запит на виробництво може додати позицію лише в чернетку замовлення клієнта.
+Select a draft Sales Order.,Виберіть чернетку замовлення клієнта.
+This action is unavailable at the current stage.,Ця дія недоступна на поточному етапі.
+Enter a comment for the production request.,Вкажіть коментар до запиту на виробництво.
+Select an active sellable item or item variant.,Виберіть активну номенклатуру або її варіант для продажу.
+Item {0} does not match the selected configuration.,Номенклатура {0} не відповідає вибраній конфігурації.
+The production request must match one item in this Sales Order.,Запит на виробництво має відповідати одній позиції цього замовлення клієнта.
+Resolve production request {0} before submitting the Sales Order.,Опрацюйте запит на виробництво {0} перед проведенням замовлення клієнта.
+Select Value,Вибрати значення
+Available for Sales Selection,Доступний для підбору в продажах
+Checkbox Attribute,Атрибут-прапорець
+A checkbox attribute cannot be numeric.,Атрибут-прапорець не може бути числовим.
+A checkbox attribute must have the values Yes and No.,Атрибут-прапорець повинен мати значення «Так» і «Ні».
+Template for Search,Шаблон для пошуку
+Variant Selection,Підбір варіантів
+Search by Attributes,Пошук за характеристиками
+Item Selection Results,Підбір номенклатури
+Select Variant,Обрати варіант
+Selected Variant,Обраний варіант
+Selected Variants,Обрані варіанти
+Components Total,Сума комплектуючих
+Variant Price List Rate,Ціна варіанта з прайса
+Adding selected variant,Додавання обраного варіанта
+Variant added to the selection,Варіант додано до обраних
+No linked order items,Немає пов’язаних позицій у замовленні
+Assembly Components,Комплектуючі для складання
+Consumed in Assembly,Витрачено на складання
+No linked assembly components,Немає пов’язаних комплектуючих для складання
+Could not add selected variant.,Не вдалося додати обраний варіант.
+Some components linked to this variant are unavailable.,Деякі комплектуючі цього варіанта недоступні.
+Some items linked to this variant are unavailable for sale.,Деякі позиції цього варіанта недоступні для продажу.
+Only the finished variant belongs on its sales order line.,У цій позиції замовлення має бути готовий варіант.
+The finished variant is missing from the sales order items.,У позиціях замовлення немає готового варіанта.
+Select an active sellable item variant.,Виберіть активний варіант номенклатури для продажу.
+Each variant can only be selected once.,Кожен варіант можна обрати лише раз.
+The selected variant for an order item is missing.,Для позиції замовлення відсутній обраний варіант.
+The order item is not linked to its selected variant.,Позицію замовлення не пов’язано з обраним варіантом.
+Add Parameter,Додати параметр
+Choose a template or add a parameter to start searching.,Виберіть шаблон або додайте параметр для пошуку.
+Set a parameter value to find matching items.,Вкажіть значення параметра для пошуку номенклатури.
+Price not set,Ціну не задано
+Could not load more items.,Не вдалося завантажити наступні позиції.
+Open Item,Відкрити номенклатуру
+Any Value,Будь-яке значення
+Select an item template available for sales selection.,"Виберіть шаблон номенклатури, доступний для підбору в продажах."
+Select active item attributes for the search.,Виберіть активні атрибути номенклатури для пошуку.
+Variant selection is available on draft Sales Orders.,Підбір варіантів доступний у чернетках замовлень клієнтів.
+Production Request Attribute,Атрибут запиту на виробництво
+Existing Value,Наявне значення
+Propose a New Value,Запропонувати нове значення
+Propose a New Value for {0},Запропонувати нове значення для {0}
+The item template of a production request cannot be changed.,Шаблон номенклатури в запиті на виробництво змінити неможливо.
+Each attribute can only be selected once.,Кожен атрибут можна вибрати лише один раз.
+Select an active item attribute.,Виберіть активний атрибут номенклатури.
+Select the item template of this production request.,Виберіть шаблон номенклатури цього запиту на виробництво.
+Select a variant of the item template in this request.,Виберіть варіант шаблону номенклатури з цього запиту.
+Add Attribute,Додати атрибут
+Clear {0},Очистити значення для {0}
+Remove {0},Видалити {0}

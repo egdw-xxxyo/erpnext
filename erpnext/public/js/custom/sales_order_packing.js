@@ -89,7 +89,7 @@
 			: "—";
 	}
 
-	function item_table(items) {
+	function item_table(items, assembly_components) {
 		if (!items?.length) return `<p class="text-muted m-0">${escape(__("No items"))}</p>`;
 		const grouped = new Map();
 		for (const item of items) {
@@ -115,7 +115,15 @@
 				const serials = item.serials.length
 					? `<ul>${item.serials.map((serial) => `<li>${escape(serial)}</li>`).join("")}</ul>`
 					: "—";
-				return `<tr>${cells([name, qty(item.qty), serials])}</tr>`;
+				const components = assembly_components?.get(code);
+				const assembly = components?.length
+					? `<small class="text-muted d-block mt-1">${escape(
+							__("Assembly Components")
+					  )}<br>${components
+							.map((part) => escape(part.item_name || part.item_code))
+							.join(" · ")}</small>`
+					: "";
+				return `<tr>${cells([name + assembly, qty(item.qty), serials])}</tr>`;
 			})
 			.join("");
 		const markup = table([__("Item"), __("Qty"), __("Serial Nos")], rows);
@@ -138,7 +146,10 @@
 				if (bpak) values.push(link("BpAK", box.bpak));
 				values.push(qty(box.qty), status_pill(box.status), link("Delivery Note", box.delivery_note));
 				const contents = open
-					? `<tr><td colspan="${headings.length}">${item_table(box.items)}</td></tr>`
+					? `<tr><td colspan="${headings.length}">${item_table(
+							box.items,
+							box.bpak ? undefined : state.assembly_components
+					  )}</td></tr>`
 					: "";
 				return `<tr>${cells(values)}</tr>${contents}`;
 			})
@@ -492,6 +503,13 @@
 			state.status_input.val("");
 			state.management.prop("open", false);
 			set_mode(state, "all");
+		}
+		const read_components = erpnext.sales_item_variants?.read_component_snapshot;
+		state.assembly_components = new Map();
+		for (const variant of frm.doc.selected_variants || []) {
+			if (read_components && variant.component_snapshot) {
+				state.assembly_components.set(variant.item_code, read_components(variant.component_snapshot));
+			}
 		}
 		move_management(frm, state);
 		state.tab.df.hidden = 0;

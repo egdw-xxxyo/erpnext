@@ -42,9 +42,21 @@ class ItemAttribute(Document):
 
 	def validate(self):
 		frappe.flags.attribute_values = None
+		self.validate_boolean()
 		self.validate_numeric()
 		self.validate_duplication()
 		self.validate_linked_items()
+
+	def validate_boolean(self):
+		if not self.is_boolean:
+			return
+		if self.numeric_values:
+			frappe.throw(_("A checkbox attribute cannot be numeric."))
+		if not self.item_attribute_values:
+			for value in ("Yes", "No"):
+				self.append("item_attribute_values", {"attribute_value": value, "abbr": value.upper()})
+		if {row.attribute_value for row in self.item_attribute_values} != {"Yes", "No"}:
+			frappe.throw(_("A checkbox attribute must have the values Yes and No."))
 
 	def validate_linked_items(self):
 		for row in self.item_attribute_values:

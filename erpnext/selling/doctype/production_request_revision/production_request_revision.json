@@ -1,0 +1,71 @@
+{
+ "doctype": "DocType",
+ "modified": "2026-12-21 09:35:00.000000",
+ "module": "Selling",
+ "name": "Production Request Revision",
+ "field_order": [
+  "decision",
+  "recorded_by",
+  "recorded_at",
+  "note",
+  "configuration_summary",
+  "request_details",
+  "snapshot"
+ ],
+ "fields": [
+  {
+   "fieldname": "decision",
+   "fieldtype": "Select",
+   "label": "Action",
+   "options": "Send to Production\nResubmit Request\nMark Feasible\nRevise Request\nPropose Changes\nReject Request\nConfirm Configuration\nLink Item to Order",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "recorded_by",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "recorded_at",
+   "fieldtype": "Datetime",
+   "label": "Date and Time",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Comment",
+   "in_list_view": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "configuration_summary",
+   "fieldtype": "Small Text",
+   "label": "Configuration",
+   "read_only": 1
+  },
+  {
+   "fieldname": "snapshot",
+   "fieldtype": "Code",
+   "label": "Request Snapshot",
+   "options": "JSON",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "request_details",
+   "fieldtype": "Small Text",
+   "label": "Request Details",
+   "read_only": 1
+  }
+ ],
+ "permissions": [],
+ "istable": 1,
+ "editable_grid": 0
+}

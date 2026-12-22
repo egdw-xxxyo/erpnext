@@ -743,6 +743,283 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 ) {
 	display: none;
 }
+
+.sales-order-variant-picker,
+.sales-item-variant-results {
+	display: grid;
+	gap: 10px;
+	min-width: 0;
+}
+
+.sales-order-variant-picker {
+	container: sales-variant-picker / inline-size;
+	margin-top: 16px;
+}
+
+.sales-order-variant-picker:empty {
+	display: none;
+}
+
+.sales-order-variant-picker h5,
+.sales-order-selected-variants h5,
+.sales-item-variant-results p,
+.sales-item-variant-fields dd {
+	margin: 0;
+}
+
+.sales-order-variant-template,
+.sales-order-variant-search,
+.sales-order-variant-matches {
+	padding: clamp(12px, 2vw, 20px);
+	border: 1px solid var(--procurement-border, var(--border-color));
+	border-radius: 12px;
+	background: var(--procurement-tint, var(--subtle-fg));
+}
+
+.sales-order-selected-variants {
+	container: sales-variant-picker / inline-size;
+}
+
+.sales-order-variant-search {
+	display: grid;
+	gap: 14px;
+}
+
+.sales-order-variant-heading,
+.sales-order-variant-card-actions,
+.sales-order-variant-status,
+.sales-order-variant-label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.sales-order-variant-heading,
+.sales-order-variant-label {
+	justify-content: space-between;
+}
+
+.sales-order-variant-heading .btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.sales-order-variant-status:empty {
+	display: none;
+}
+
+.sales-order-variant-scroll {
+	max-block-size: 29rem;
+	overflow-y: auto;
+	overscroll-behavior-y: contain;
+	scrollbar-gutter: stable;
+	padding-inline-end: 4px;
+}
+
+.sales-order-variant-cards {
+	display: grid;
+	gap: 8px;
+}
+
+.sales-order-variant-cards .sales-item-variant-card {
+	display: grid;
+	align-items: center;
+	min-block-size: 5.2rem;
+	background: var(--card-bg);
+}
+
+.sales-order-variant-meta {
+	display: block;
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+	font-weight: 400;
+}
+
+.sales-order-variant-price {
+	display: grid;
+	text-align: end;
+}
+
+.sales-order-variant-price small {
+	color: var(--text-muted);
+}
+
+.sales-order-variant-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 14px 16px;
+}
+
+.sales-order-variant-filters:empty {
+	display: none;
+}
+
+.sales-order-variant-template .frappe-control {
+	margin-bottom: 0;
+}
+
+.sales-item-variant-field {
+	flex: 1 0 calc((100% - 48px) / 4);
+	min-width: 0;
+}
+
+.sales-item-variant-field > .control-label {
+	overflow-wrap: anywhere;
+}
+
+@container sales-variant-picker (max-width: 50rem) {
+	.sales-item-variant-field {
+		flex-basis: calc((100% - 16px) / 2);
+	}
+}
+
+@container sales-variant-picker (max-width: 26rem) {
+	.sales-item-variant-field {
+		flex-basis: 100%;
+	}
+
+	.sales-order-variant-card-actions {
+		width: 100%;
+		justify-content: space-between;
+	}
+
+	.sales-order-variant-price {
+		text-align: start;
+	}
+}
+
+.sales-item-variant-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+	gap: 8px 16px;
+	margin-bottom: 0;
+}
+
+.sales-item-variant-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	align-items: center;
+}
+
+.sales-item-variant-check,
+.sales-item-variant-check label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+}
+
+.sales-item-variant-check label {
+	flex: 1 1 auto;
+	cursor: pointer;
+}
+
+.sales-item-variant-check label span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sales-item-variant-check label input {
+	flex: 0 0 auto;
+	margin: 0;
+}
+
+.sales-order-variant-filters .sales-item-variant-check {
+	min-height: 36px;
+	padding-inline: 12px 8px;
+	border-radius: 10px;
+	background: var(--procurement-input, var(--control-bg));
+}
+
+.procurement-form-ui .sales-order-variant-filters .sales-item-variant-check {
+	min-height: 48px;
+}
+
+.sales-item-variant-check .sales-item-variant-clear {
+	display: grid;
+	flex: 0 0 26px;
+	place-items: center;
+	inline-size: 26px;
+	block-size: 26px;
+	padding: 0;
+	border-radius: 6px;
+	background: transparent;
+}
+
+.sales-item-variant-clear:disabled {
+	visibility: hidden;
+}
+
+.sales-item-variant-card {
+	min-width: 0;
+	padding: 10px 14px;
+	border: 1px solid var(--procurement-border, var(--border-color));
+	border-radius: var(--border-radius-md);
+	background: var(--procurement-tint, var(--subtle-fg));
+	overflow-wrap: anywhere;
+}
+
+.sales-item-variant-card-head {
+	justify-content: space-between;
+	align-items: flex-start;
+}
+
+.procurement-form-ui .sales-order-variant-picker :is(.sales-item-variant-results, .sales-order-variant-heading) .btn {
+	min-height: 34px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 8px;
+	background: var(--card-bg);
+	white-space: normal;
+}
+
+.procurement-form-ui .sales-order-variant-picker :is(.sales-order-variant-card-actions, .sales-order-variant-heading) > .btn {
+	background: var(--procurement-selected);
+	color: var(--procurement-accent);
+	font-weight: 600;
+}
+
+.procurement-form-ui .sales-order-variant-picker .btn:is(:hover, :focus-visible) {
+	border-color: var(--procurement-focus);
+}
+
+.sales-item-variant-results > .btn {
+	justify-self: start;
+}
+
+.sales-item-variant-card details {
+	flex: 1 1 17rem;
+}
+
+.sales-item-variant-card summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.sales-item-variant-card dl {
+	margin-top: 8px;
+}
+
+.sales-item-variant-card dt {
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+	font-weight: 500;
+}
+
+.sales-item-variant-request-table th,
+.sales-item-variant-request-table td {
+	vertical-align: middle;
+}
+
+.sales-item-variant-request-table td:has(.form-control) {
+	min-width: 12rem;
+}
+
 .sales-order-contact-card .ent-name {
 	white-space: normal;
 	overflow-wrap: anywhere;

@@ -19,6 +19,10 @@
   "item_name",
   "section_break_5",
   "description",
+  "configuration_summary",
+  "configuration_snapshot",
+  "selected_variant",
+  "production_request",
   "item_group",
   "brand",
   "image_section",
@@ -181,6 +185,38 @@
    "oldfieldtype": "Small Text",
    "print_width": "300px",
    "width": "300px"
+  },
+  {
+   "fieldname": "configuration_summary",
+   "fieldtype": "Small Text",
+   "label": "Variant Attributes",
+   "read_only": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "configuration_snapshot",
+   "fieldtype": "Code",
+   "label": "Configuration Snapshot",
+   "options": "JSON",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "selected_variant",
+   "fieldtype": "Link",
+   "label": "Selected Variant",
+   "options": "Item",
+   "hidden": 1,
+   "read_only": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "production_request",
+   "fieldtype": "Link",
+   "label": "Production Request",
+   "options": "Production Request",
+   "read_only": 1,
+   "print_hide": 1
   },
   {
    "allow_on_submit": 1,

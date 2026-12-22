@@ -68,6 +68,14 @@ def _wizard_items(data):
 	return [row for row in items if row.get("item_code")]
 
 
+def prepare_draft_items(data):
+	data["items"] = _wizard_items(data)
+	if not data["items"]:
+		for fieldname in ("grand_total", "base_grand_total", "rounded_total", "base_rounded_total"):
+			if data.get(fieldname) is None:
+				data[fieldname] = 0
+
+
 @frappe.whitelist(methods=["POST"])
 def save_wizard_step(doc: str | dict, next_step: int | str):
 	data = frappe.parse_json(doc)
@@ -94,11 +102,7 @@ def save_wizard_step(doc: str | dict, next_step: int | str):
 	if data.get("transaction_date") and getdate(data["delivery_date"]) < getdate(data["transaction_date"]):
 		frappe.throw(_("Expected Delivery Date should be after Sales Order Date"))
 
-	data["items"] = _wizard_items(data)
-	if not data["items"]:
-		for fieldname in ("grand_total", "base_grand_total", "rounded_total", "base_rounded_total"):
-			if data.get(fieldname) is None:
-				data[fieldname] = 0
+	prepare_draft_items(data)
 	data["order_wizard_step"] = next_step
 	with temporary_flag("saving_sales_order_wizard_step", True):
 		savedocs(frappe.as_json(data), "Save")

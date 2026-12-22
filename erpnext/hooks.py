@@ -188,7 +188,10 @@ doctype_js = {
 		"public/js/custom/sales_order_form.js",
 		"public/js/custom/procurement_form.js",
 		"public/js/custom/sales_order_production.js",
+		"public/js/custom/sales_item_variants.js",
+		"public/js/custom/sales_order_variant_picker.js",
 	],
+	"Production Request": "public/js/custom/sales_item_variants.js",
 	"Delivery Note": [
 		"public/js/responsible_employee.js",
 		"public/js/custom/package_shipping.js",
@@ -750,10 +753,15 @@ doc_events = {
 		"on_update": "erpnext.hr.designation_translation.sync_employee_department_name_en",
 	},
 	"Sales Order": {
-		"before_submit": "erpnext.stock.doctype.bpak.bpak.create_bpaks_on_so_submit",
+		"before_submit": [
+			"erpnext.selling.doctype.production_request.production_request.validate_pending_requests",
+			"erpnext.stock.doctype.bpak.bpak.create_bpaks_on_so_submit",
+		],
 		"validate": [
 			"erpnext.crm.utils.set_military_unit_from_party",
 			"erpnext.selling.quotation_rules.validate_sales_order_against_quotation",
+			"erpnext.selling.doctype.production_request.production_request.validate_order_configuration",
+			"erpnext.selling.doctype.sales_order.variant_selection.validate_selected_variants",
 		],
 	},
 	"Lead": {

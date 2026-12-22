@@ -49,7 +49,12 @@
   "bpaks",
   "bpak_progress_html",
   "items_section",
+  "selected_variants_panel",
   "items",
+  "selected_components_panel",
+  "variant_picker",
+  "variant_selection",
+  "selected_variants",
   "items_description",
   "section_break_31",
   "total_qty",
@@ -675,6 +680,10 @@
    "options": "Barcode"
   },
   {
+   "fieldname": "selected_variants_panel",
+   "fieldtype": "HTML"
+  },
+  {
    "allow_bulk_edit": 1,
    "fieldname": "items",
    "fieldtype": "Table",
@@ -687,9 +696,31 @@
    "reqd": 1
   },
   {
-   "default": "Додайте детальну специфікацію:\nТип керування:\nВідстань:\nСтек:\nКамера:\nПКБЧ:\nVTX:\nБатарея:\nЕлементи:\nСтанція:",
+   "fieldname": "selected_components_panel",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "variant_picker",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "variant_selection",
+   "fieldtype": "Code",
+   "label": "Variant Selection",
+   "options": "JSON",
+   "hidden": 1
+  },
+  {
+   "fieldname": "selected_variants",
+   "fieldtype": "Table",
+   "label": "Selected Variants",
+   "options": "Sales Order Selected Variant",
+   "hidden": 1
+  },
+  {
    "fieldname": "items_description",
    "fieldtype": "Small Text",
+   "hidden": 1,
    "label": "Description",
    "print_hide": 1
   },

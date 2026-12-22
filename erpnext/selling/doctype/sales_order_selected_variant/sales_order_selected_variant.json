@@ -1,0 +1,42 @@
+{
+ "doctype": "DocType",
+ "field_order": [
+  "item_code",
+  "item_name",
+  "configuration_summary",
+  "component_snapshot"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item Code",
+   "options": "Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "configuration_summary",
+   "fieldtype": "Small Text",
+   "label": "Variant Attributes",
+   "read_only": 1
+  },
+  {
+   "fieldname": "component_snapshot",
+   "fieldtype": "Code",
+   "label": "Assembly Components",
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-21 16:00:00.000000",
+ "module": "Selling",
+ "name": "Sales Order Selected Variant",
+ "permissions": []
+}
