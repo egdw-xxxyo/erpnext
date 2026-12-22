@@ -20135,6 +20135,20 @@ Warehouse {0} cannot hold stock: it is a group or disabled,Склад {0} не �
 Warehouse {0} belongs to another company than: {1},"Склад {0} належить іншій компанії, ніж: {1}"
 {0} is not in stock and was not moved,"{0} немає на складі, не переміщено"
 Procurement Approvals,Погодження
+Awaiting approval,На погодженні
+Rejected documents,Відхилені
+Documents for rework,На доопрацюванні
+Approved documents,Погоджені
+Select an approval history status.,Виберіть статус в історії погодження.
+No documents in this section.,У цьому розділі немає документів.
+Received for approval,Надійшло на погодження
+Approval stages,Етапи погодження
+No recorded approval stages.,Немає записів про етапи погодження.
+Pagination,Сторінки
+Documents per page,Документів на сторінці
+Go to page {0},Перейти на сторінку {0}
+First page,Перша сторінка
+Last page,Остання сторінка
 View all items ({0}),Переглянути всі ({0})
 New documents to approve: {0},Нові документи для погодження: {0}
 All approvals are complete!,Усе погоджено!

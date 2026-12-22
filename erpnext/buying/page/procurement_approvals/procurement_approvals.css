@@ -24,6 +24,87 @@
 	border-bottom: 1px solid var(--approval-border);
 }
 
+.procurement-approvals-navigation,
+.procurement-approval-pagination,
+.procurement-approval-page-links {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.procurement-approvals-navigation .btn[aria-pressed="true"] {
+	background: var(--approval-badge);
+	color: var(--approval-badge-text);
+	font-weight: 600;
+}
+
+.procurement-approval-pagination {
+	padding: 10px 12px;
+	gap: 8px 16px;
+	background: var(--card-bg);
+	border: 1px solid var(--approval-border);
+	border-radius: var(--border-radius-md);
+}
+
+.procurement-approval-page-sizes,
+.procurement-approval-page-summary {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	margin: 0;
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+}
+
+.procurement-approval-page-sizes {
+	gap: 3px;
+	padding: 3px;
+	border: 1px solid var(--approval-border);
+	border-radius: var(--border-radius-md);
+	background: var(--approval-tint);
+}
+
+.procurement-approval-page-summary {
+	font-variant-numeric: tabular-nums;
+}
+
+.procurement-approval-page-summary span + span::before {
+	content: "·";
+	margin-inline-end: 8px;
+}
+
+.procurement-approval-page-links {
+	margin-inline-start: auto;
+	gap: 4px;
+}
+
+.procurement-approval-page-links .btn,
+.procurement-approval-page-sizes .btn {
+	display: inline-grid;
+	place-items: center;
+	min-width: 32px;
+	min-height: 32px;
+	font-variant-numeric: tabular-nums;
+}
+
+.procurement-approval-page-sizes .btn {
+	min-height: 28px;
+	background: transparent;
+}
+
+.procurement-approval-page-sizes .btn:hover {
+	background: var(--card-bg);
+}
+
+.procurement-approval-page-links .btn[aria-current="page"],
+.procurement-approval-page-sizes .btn[aria-pressed="true"] {
+	background: var(--approval-badge);
+	color: var(--approval-badge-text);
+	font-weight: 600;
+}
+
 .procurement-approvals-tabs .form-tabs {
 	flex-wrap: wrap;
 	gap: 8px;
@@ -138,6 +219,16 @@
 	font-size: var(--text-xs);
 }
 
+.procurement-approval-new[data-history-badge="rejected"] {
+	background: var(--bg-red);
+	color: var(--text-on-red);
+}
+
+.procurement-approval-new[data-history-badge="rework"] {
+	background: var(--bg-gray);
+	color: var(--text-on-gray);
+}
+
 .procurement-approval-total {
 	font-size: var(--text-xl);
 	font-variant-numeric: tabular-nums;
@@ -194,6 +285,45 @@
 
 .procurement-approval-items p {
 	margin: 0;
+}
+
+.procurement-approval-activity {
+	display: grid;
+	gap: 8px;
+	padding-top: 12px;
+	border-top: 1px solid var(--approval-border);
+}
+
+.procurement-approval-activity h3 {
+	margin: 0;
+	font-size: var(--text-base);
+}
+
+.procurement-approval-activity p {
+	margin: 0;
+}
+
+.procurement-approval-activity ol {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--approval-border);
+	border-radius: var(--border-radius-md);
+	overflow: hidden;
+}
+
+.procurement-approval-activity li {
+	display: grid;
+	grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto;
+	align-items: baseline;
+	gap: 4px 12px;
+	padding: 8px 12px;
+	background: var(--approval-tint);
+	overflow-wrap: anywhere;
+}
+
+.procurement-approval-activity li + li {
+	border-top: 1px solid var(--approval-border);
 }
 
 .procurement-approval-table {
@@ -326,5 +456,13 @@
 		grid-column: 1 / -1;
 		padding-inline-start: 0;
 		border-inline-start: 0;
+	}
+
+	.procurement-approval-activity li {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	.procurement-approval-activity li > :first-child {
+		grid-column: 1 / -1;
 	}
 }

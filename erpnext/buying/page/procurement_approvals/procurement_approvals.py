@@ -1,11 +1,17 @@
+from collections import defaultdict
+from functools import reduce
+
 import frappe
 from frappe import _
 from frappe.model.workflow import get_transitions, has_approval_access
+from frappe.query_builder.functions import Count
+from frappe.query_builder.terms import ParameterizedValueWrapper
 
 from erpnext.accounts import payment_request_approval
 from erpnext.accounts.payment_workflow_reason import REASON_FIELD as PAYMENT_REASON_FIELD
 from erpnext.accounts.payment_workflow_reason import apply_workflow
 from erpnext.buying.order_justification import FIELD as JUSTIFICATION_FIELD
+from erpnext.buying.page.procurement_approvals.approval_history import HISTORY_STATES, get_activities
 from erpnext.buying.procurement_final_approval import (
 	FINAL_APPROVAL_STATE,
 	FINAL_APPROVER_ROLE,
@@ -25,11 +31,15 @@ STAGE_ROLES = {DEPARTMENT_STATE: DEPARTMENT_HEAD_ROLE, FINAL_APPROVAL_STATE: FIN
 DECISIONS = (REJECT_ACTION, RETURN_ACTION, "Погодити")
 ACTION_DOCTYPE = "Workflow Action"
 PREVIEW_LIMIT = 4
+HISTORY_PAGE_SIZES = (10, 20, 50, 100)
 
 
 @frappe.whitelist(methods=["GET"])
 def get_queue():
-	return [_card(doc, approval, unseen, allowed) for doc, approval, unseen, allowed in _pending_approvals()]
+	return [
+		_card(doc, approval.name, unseen, allowed) | {"queued_at": approval.creation}
+		for doc, approval, unseen, allowed in _pending_approvals()
+	]
 
 
 @frappe.whitelist(methods=["GET"])
@@ -48,7 +58,7 @@ def _pending_approvals(unseen_only=False):
 			"reference_doctype": ["in", DOCTYPES],
 			"workflow_state": ["in", states],
 		},
-		fields=["name", "reference_doctype", "reference_name", "workflow_state"],
+		fields=["name", "reference_doctype", "reference_name", "workflow_state", "creation"],
 		order_by="creation desc, name desc",
 	)
 	if not actions:
@@ -79,7 +89,80 @@ def _pending_approvals(unseen_only=False):
 		allowed = _decisions(doc, roles)
 		if not allowed:
 			continue
-		yield doc, action.name, unseen, allowed
+		yield doc, action, unseen, allowed
+
+
+@frappe.whitelist(methods=["GET"])
+def get_history(status: str, page: int = 1, page_size: int = HISTORY_PAGE_SIZES[0]):
+	_check_access()
+	if status not in HISTORY_STATES:
+		frappe.throw(_("Select an approval history status."))
+	if page_size not in HISTORY_PAGE_SIZES:
+		page_size = HISTORY_PAGE_SIZES[0]
+	queries = []
+	for doctype in DOCTYPES:
+		query = _history_query(doctype, status, ["name", "modified"], run=False, limit=0)
+		if query:
+			queries.append(query.select(ParameterizedValueWrapper(doctype).as_("doctype")))
+
+	total = 0
+	references = []
+	if queries:
+		history = reduce(lambda left, right: left.union_all(right), queries).as_("approval_history")
+		# Use the same permission-filtered rows for the count and for navigation.
+		total = frappe.qb.from_(history).select(Count("*")).run()[0][0]
+		total_pages = (total + page_size - 1) // page_size
+		page = min(max(1, page), max(1, total_pages))
+		references = (
+			frappe.qb.from_(history)
+			.select(history.name, history.doctype)
+			.orderby(history.modified, history.name, history.doctype, order=frappe.qb.desc)
+			.limit(page_size)
+			.offset((page - 1) * page_size)
+			.run(as_dict=True)
+		)
+	else:
+		page, total_pages = 1, 0
+
+	cards = []
+	docs = defaultdict(dict)
+	for row in references:
+		doc = _read_doc(row.doctype, row.name)
+		if doc and doc.workflow_state in HISTORY_STATES[status] and doc.docstatus != 2:
+			docs[row.doctype][row.name] = doc
+			cards.append(_card(doc, None, False, []) | {"state": doc.workflow_state})
+
+	activities = {doctype: get_activities(doctype, documents) for doctype, documents in docs.items()}
+	for card in cards:
+		card["activity"] = [
+			event | {"actor": _full_name(event["actor"])}
+			for event in activities[card["doctype"]][card["name"]]
+		]
+	return {
+		"cards": cards,
+		"page": page,
+		"page_size": page_size,
+		"page_sizes": HISTORY_PAGE_SIZES,
+		"total": total,
+		"total_pages": total_pages,
+	}
+
+
+def _history_query(doctype, status, fields, **options):
+	try:
+		return frappe.get_list(
+			doctype,
+			filters={
+				"workflow_state": ["in", HISTORY_STATES[status]],
+				"docstatus": ["!=", 2],
+			},
+			fields=fields,
+			order_by="modified desc, name desc",
+			**options,
+		)
+	except frappe.PermissionError:
+		frappe.clear_last_message()
+		return []
 
 
 @frappe.whitelist(methods=["POST"])
