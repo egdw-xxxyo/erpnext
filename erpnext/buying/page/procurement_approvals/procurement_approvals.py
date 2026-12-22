@@ -7,12 +7,17 @@ from frappe import _
 from frappe.model.workflow import get_transitions, has_approval_access
 from frappe.query_builder.functions import Count
 from frappe.query_builder.terms import ParameterizedValueWrapper
+from frappe.utils import getdate, nowdate
 
 from erpnext.accounts import payment_request_approval
 from erpnext.accounts.payment_workflow_reason import REASON_FIELD as PAYMENT_REASON_FIELD
 from erpnext.accounts.payment_workflow_reason import apply_workflow
 from erpnext.buying.order_justification import FIELD as JUSTIFICATION_FIELD
-from erpnext.buying.page.procurement_approvals.approval_history import HISTORY_STATES, get_activities
+from erpnext.buying.page.procurement_approvals.approval_history import (
+	APPROVED,
+	HISTORY_STATES,
+	get_activities,
+)
 from erpnext.buying.procurement_final_approval import (
 	APPROVAL_USER_FIELDS,
 	FINAL_APPROVAL_STATE,
@@ -153,12 +158,19 @@ def get_history(status: str, page: int = 1, page_size: int = HISTORY_PAGE_SIZES[
 
 
 @frappe.whitelist(methods=["GET"])
-def get_statistics():
+def get_statistics(year: int | None = None):
 	_check_access()
 	counts = Counter()
 	amounts = defaultdict(Decimal)
 	totals = defaultdict(Decimal)
 	approvals = defaultdict(Counter)
+	current_year = getdate(nowdate()).year
+	first_year = current_year - 1
+	monthly_counts = defaultdict(Counter)
+	monthly_amounts = defaultdict(lambda: defaultdict(Decimal))
+	monthly_totals = defaultdict(lambda: defaultdict(Decimal))
+	monthly_approvals = defaultdict(lambda: defaultdict(Counter))
+	missing_dates = 0
 	for doctype in DOCTYPES:
 		final_fields = (
 			[payment_request_approval.SNAPSHOT, payment_request_approval.VOTES]
@@ -172,39 +184,80 @@ def get_statistics():
 				doctype, {row.name: frappe._dict(row, doctype=doctype) for row in rows}
 			)
 			for row in rows:
+				events = activities[row.name]
+				approved_at = next(
+					(event["at"] for event in reversed(events) if event["state"] == APPROVED), None
+				)
+				month = None
+				if not approved_at:
+					missing_dates += 1
+				elif approved_at.year <= current_year:
+					month = approved_at.strftime("%Y-%m")
+					monthly_counts[month][doctype] += 1
+					first_year = min(first_year, approved_at.year)
 				counts[doctype] += 1
 				if row.currency and row.grand_total is not None:
 					amount = Decimal(str(row.grand_total))
 					amounts[doctype, row.currency] += amount
 					totals[row.currency] += amount
-				for user in {
-					event["actor"] for event in activities[row.name] if event["approved"] and event["actor"]
-				}:
+					if month:
+						monthly_amounts[month][doctype, row.currency] += amount
+						monthly_totals[month][row.currency] += amount
+				for user in {event["actor"] for event in events if event["approved"] and event["actor"]}:
 					approvals[user][doctype] += 1
+					if month:
+						monthly_approvals[month][user][doctype] += 1
 			if len(rows) < 100:
 				break
 			start += len(rows)
 
+	year = min(max(year if year is not None else current_year, first_year), current_year)
+	months = [f"{year:04d}-{number:02d}" for number in range(1, 13)]
+	approver_names = {user: _full_name(user) for user in approvals}
 	return {
 		"total": counts.total(),
-		"amounts": [{"currency": currency, "amount": amount} for currency, amount in sorted(totals.items())],
-		"by_type": [
+		"amounts": _currency_amounts(totals),
+		"by_type": _type_statistics(counts, amounts),
+		"year": year,
+		"first_year": first_year,
+		"last_year": current_year,
+		"by_month": [
 			{
-				"doctype": doctype,
-				"count": counts[doctype],
-				"amounts": [
-					{"currency": currency, "amount": amount}
-					for (group, currency), amount in sorted(amounts.items())
-					if group == doctype
-				],
+				"month": month,
+				"total": monthly_counts[month].total(),
+				"amounts": _currency_amounts(monthly_totals[month]),
+				"by_type": _type_statistics(monthly_counts[month], monthly_amounts[month]),
+				"by_approver": _approver_statistics(monthly_approvals[month], approver_names),
 			}
-			for doctype in DOCTYPES
+			for month in months
 		],
-		"by_approver": [
-			{"name": _full_name(user), "total": entries.total(), "counts": entries}
-			for user, entries in sorted(approvals.items(), key=lambda item: (-item[1].total(), item[0]))
-		],
+		"missing_approval_dates": missing_dates,
+		"by_approver": _approver_statistics(approvals, approver_names),
 	}
+
+
+def _approver_statistics(approvals, names):
+	return [
+		{"name": names[user], "total": entries.total(), "counts": entries}
+		for user, entries in sorted(approvals.items(), key=lambda item: (-item[1].total(), item[0]))
+	]
+
+
+def _currency_amounts(totals):
+	return [{"currency": currency, "amount": amount} for currency, amount in sorted(totals.items())]
+
+
+def _type_statistics(counts, amounts):
+	return [
+		{
+			"doctype": doctype,
+			"count": counts[doctype],
+			"amounts": _currency_amounts(
+				{currency: amount for (group, currency), amount in amounts.items() if group == doctype}
+			),
+		}
+		for doctype in DOCTYPES
+	]
 
 
 def _history_query(doctype, status, fields, **options):
