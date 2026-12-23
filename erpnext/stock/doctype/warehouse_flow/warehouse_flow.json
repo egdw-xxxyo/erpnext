@@ -1,0 +1,263 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "autoname": "field:flow_name",
+ "naming_rule": "By fieldname",
+ "track_changes": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "email": 1,
+   "print": 1,
+   "share": 1
+  },
+  {
+   "role": "Stock Manager",
+   "read": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "email": 1,
+   "print": 1,
+   "share": 1
+  },
+  {
+   "role": "Stock User",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "field_order": [
+  "flow_name",
+  "enabled",
+  "company",
+  "column_break_main",
+  "description",
+  "section_what",
+  "piece_mode",
+  "qty_source",
+  "batch_prefix",
+  "needs_qc",
+  "print_label",
+  "item_group",
+  "items",
+  "section_check",
+  "ask_decision",
+  "default_reason",
+  "inspection_template",
+  "section_warehouses",
+  "source_warehouse",
+  "column_break_warehouses",
+  "target_warehouse",
+  "reject_warehouse",
+  "section_actions",
+  "allow_receipt",
+  "allow_transfer",
+  "column_break_actions",
+  "allow_issue",
+  "allow_disposal",
+  "allow_purchase_receipt"
+ ],
+ "fields": [
+  {
+   "fieldname": "flow_name",
+   "fieldtype": "Data",
+   "label": "Flow Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "section_what",
+   "fieldtype": "Section Break",
+   "label": "What Is Collected"
+  },
+  {
+   "fieldname": "piece_mode",
+   "fieldtype": "Select",
+   "label": "Each Line Is",
+   "options": "New Batch per Piece\nExisting Stock\nItem Quantity",
+   "default": "Existing Stock",
+   "reqd": 1,
+   "description": "New Batch per Piece: every piece gets its own new batch (unaccounted stock, e.g. fiber pieces). Existing Stock: scan batches and serial numbers already in the source warehouse. Item Quantity: scan the item and count it."
+  },
+  {
+   "fieldname": "qty_source",
+   "fieldtype": "Select",
+   "label": "Quantity",
+   "options": "Enter on Each Line\nOne per Scan",
+   "default": "Enter on Each Line",
+   "reqd": 1,
+   "description": "One per Scan: each scan adds one; a batch counts with all of its stock."
+  },
+  {
+   "fieldname": "batch_prefix",
+   "fieldtype": "Data",
+   "label": "New Batch Prefix",
+   "depends_on": "eval:doc.piece_mode=='New Batch per Piece'",
+   "description": "Number for a piece without a barcode: this prefix and a running number, e.g. REEL-. Empty: the item's own batch series."
+  },
+  {
+   "fieldname": "needs_qc",
+   "fieldtype": "Check",
+   "label": "New Batch Awaits Incoming Inspection",
+   "default": "0",
+   "depends_on": "eval:doc.piece_mode=='New Batch per Piece'",
+   "description": "The new batch is marked as awaiting incoming inspection and cannot be used until it passes."
+  },
+  {
+   "fieldname": "print_label",
+   "fieldtype": "Check",
+   "label": "Print a Label for a Piece without Barcode",
+   "default": "0",
+   "depends_on": "eval:doc.piece_mode=='New Batch per Piece'",
+   "description": "The label of purpose «Received» goes to the printer of the item label row or of the workplace."
+  },
+  {
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "label": "Item Group",
+   "options": "Item Group",
+   "description": "Items of this group are accepted. Leave empty and fill the list below to name the items, or leave both empty to accept any item."
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Warehouse Flow Item"
+  },
+  {
+   "fieldname": "section_check",
+   "fieldtype": "Section Break",
+   "label": "Line Check"
+  },
+  {
+   "fieldname": "ask_decision",
+   "fieldtype": "Check",
+   "label": "Decide Keep or Reject on Each Line",
+   "description": "The operator marks every line as good or reject; a reject needs a reason."
+  },
+  {
+   "fieldname": "default_reason",
+   "fieldtype": "Link",
+   "label": "Default Reject Reason",
+   "options": "Disposal Reason",
+   "depends_on": "ask_decision"
+  },
+  {
+   "fieldname": "inspection_template",
+   "fieldtype": "Link",
+   "label": "Inspection Template",
+   "options": "Quality Inspection Template",
+   "description": "Every line is measured by this template on the tablet. The inspection decides good or reject and sets the batch inspection status; the operator does not choose."
+  },
+  {
+   "fieldname": "section_warehouses",
+   "fieldtype": "Section Break",
+   "label": "Warehouses"
+  },
+  {
+   "fieldname": "source_warehouse",
+   "fieldtype": "Link",
+   "label": "Source Warehouse",
+   "options": "Warehouse",
+   "description": "Where the collected stock is now. Needed to move, write off or dispose of it."
+  },
+  {
+   "fieldname": "column_break_warehouses",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "target_warehouse",
+   "fieldtype": "Link",
+   "label": "Good Goes To",
+   "options": "Warehouse"
+  },
+  {
+   "fieldname": "reject_warehouse",
+   "fieldtype": "Link",
+   "label": "Reject Goes To",
+   "options": "Warehouse",
+   "depends_on": "ask_decision"
+  },
+  {
+   "fieldname": "section_actions",
+   "fieldtype": "Section Break",
+   "label": "Actions at the End",
+   "description": "The operator picks one of these when finishing the list."
+  },
+  {
+   "fieldname": "allow_receipt",
+   "fieldtype": "Check",
+   "label": "Receive into Stock"
+  },
+  {
+   "fieldname": "allow_transfer",
+   "fieldtype": "Check",
+   "label": "Move"
+  },
+  {
+   "fieldname": "column_break_actions",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "allow_issue",
+   "fieldtype": "Check",
+   "label": "Write Off"
+  },
+  {
+   "fieldname": "allow_disposal",
+   "fieldtype": "Check",
+   "label": "Disposal Act"
+  },
+  {
+   "fieldname": "allow_purchase_receipt",
+   "fieldtype": "Check",
+   "label": "Purchase Receipt from Supplier",
+   "default": "0",
+   "description": "By a purchase order or straight from a supplier at the item valuation rate. Good goes to the warehouse of the order line or to «Good Goes To»."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 23:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Stock",
+ "name": "Warehouse Flow",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

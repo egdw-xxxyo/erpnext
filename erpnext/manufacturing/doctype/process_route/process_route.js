@@ -278,7 +278,8 @@ const stage_fields = (frm, branch, stage) => [
 		options: "Quality Inspection Template",
 		label: __("Measurement"),
 		depends_on: "inspection",
-		mandatory_depends_on: "eval:doc.inspection === 'Manual'",
+		mandatory_depends_on: "inspection",
+		description: __("Device: a measurement within these limits passes the stage by itself"),
 	},
 	{ fieldtype: "Column Break" },
 	{
@@ -289,6 +290,30 @@ const stage_fields = (frm, branch, stage) => [
 		depends_on: "inspection",
 		description: __("1: every unit. 3: the 3rd, 6th, 9th unit of the order, in the order they arrive"),
 	},
+	{
+		fieldtype: "Section Break",
+		label: __("Post Buttons"),
+		description: __(
+			"«Stage Passed» is always there; these are the extra buttons the post shows on this stage"
+		),
+	},
+	{ fieldname: "allow_repair", fieldtype: "Check", label: __("Button: Send to Repair"), default: 1 },
+	{ fieldname: "allow_cancel", fieldtype: "Check", label: __("Button: Cancel the Stage"), default: 1 },
+	{ fieldtype: "Column Break" },
+	{
+		fieldname: "allow_break",
+		fieldtype: "Check",
+		label: __("Button: Break"),
+		description: __("Needs a Break hook on the stage"),
+	},
+	{ fieldname: "allow_unfit", fieldtype: "Check", label: __("Button: Unfit Part") },
+];
+
+const STAGE_BUTTONS = [
+	["allow_repair", "Button: Send to Repair"],
+	["allow_cancel", "Button: Cancel the Stage"],
+	["allow_break", "Button: Break"],
+	["allow_unfit", "Button: Unfit Part"],
 ];
 
 const rename_operation = (frm, from, to) => {
@@ -316,6 +341,7 @@ const edit_stage = (frm, branch, stage) => {
 				inspection: values.inspection || "",
 				inspection_template: (values.inspection && values.inspection_template) || null,
 				inspection_every: cint(values.inspection_every) || 1,
+				...Object.fromEntries(STAGE_BUTTONS.map(([key]) => [key, values[key] ? 1 : 0])),
 			});
 			dialog.hide();
 			regroup(frm);
@@ -545,9 +571,16 @@ const folded = (frm, s, lines) => {
 	return `${shown.join("")}${toggle}`;
 };
 
+const norm_mark = (row) =>
+	row.blank
+		? `<span class="re-mark">${__("blank")}</span>`
+		: row.scan
+		? `<span class="re-mark">${__("scan")}</span>`
+		: "";
+
 const norm_html = (row) =>
-	`<div class="re-line re-part" title="${re_esc(row.item_code)}"><span>${re_esc(
-		row.item_name
+	`<div class="re-line re-part" title="${re_esc(row.item_code)}"><span>${re_esc(row.item_name)} ${norm_mark(
+		row
 	)}</span><b>${re_num(row.qty)} ${re_esc(row.uom || "")}</b></div>`;
 
 const norms_html = (frm, s) => {
@@ -572,9 +605,142 @@ const inspection_text = (s) =>
 		.filter(Boolean)
 		.join(" · ");
 
+const CHECKLIST_METHOD = "erpnext.manufacturing.flow.checklist";
+
+const checklist_html = (frm, s) => {
+	const info = frm.__route_checklists;
+	if (!info || !s.operation || tracks_at(frm, s.operation) !== "Unit") return "";
+	const row = info.checklists[s.operation];
+	const enforced = hooks_of(frm, s.operation).some((h) => h.action === "check_checklist");
+	if (!row)
+		return `<button class="re-checklist re-add-hook" data-operation="${re_esc(
+			s.operation
+		)}"><i class="fa fa-check-square-o"></i> + ${__("Checklist")}</button>`;
+	const notes = [
+		__("{0} steps, {1} required", [row.steps, row.required]),
+		row.instruction || row.file ? __("instruction") : "",
+		row.item !== info.item ? __("from template {0}", [info.template_name || row.item]) : "",
+		row.enabled ? "" : __("disabled"),
+	].filter(Boolean);
+	return `<div class="re-line re-checklist ${row.enabled ? "" : "re-off"}" data-operation="${re_esc(
+		s.operation
+	)}" title="${re_esc(
+		__("Edit checklist")
+	)}"><div class="re-checklist-head"><i class="fa fa-check-square-o"></i> ${__(
+		"Checklist"
+	)}</div><div>${re_esc(notes.join(" · "))}</div>${
+		enforced || !row.enabled
+			? ""
+			: `<div class="re-checklist-warn">${__("does not block: no «Checklist closed» hook")}</div>`
+	}</div>`;
+};
+
+const checklist_owner_options = (info) => [
+	{ value: info.item, label: __("Only {0}", [info.item_name || info.item]) },
+	...(info.template
+		? [{ value: info.template, label: __("All variants of {0}", [info.template_name || info.template]) }]
+		: []),
+];
+
+const edit_checklist = (frm, operation) => {
+	const info = frm.__route_checklists;
+	const stage = all_stages(frm).find((s) => s.operation === operation);
+	const current = info.checklists[operation];
+	const owner = current?.item || info.item;
+	const dialog = new frappe.ui.Dialog({
+		title: __("Checklist: {0}", [stage?.stage_name || operation]),
+		size: "large",
+		fields: [
+			{
+				fieldname: "owner",
+				fieldtype: "Select",
+				label: __("Applies To"),
+				options: checklist_owner_options(info),
+				default: owner,
+				description: __(
+					"A variant's own checklist wins over the template's. The checklist works without a new route version."
+				),
+			},
+			{ fieldname: "enabled", fieldtype: "Check", label: __("Enabled"), default: 1 },
+			{ fieldname: "instruction", fieldtype: "Text Editor", label: __("Instruction") },
+			{ fieldname: "instruction_file", fieldtype: "Attach", label: __("Instruction File") },
+			{
+				fieldname: "steps",
+				fieldtype: "Table",
+				label: __("Steps"),
+				cannot_add_rows: false,
+				in_place_edit: true,
+				data: [],
+				fields: [
+					{
+						fieldname: "step",
+						fieldtype: "Small Text",
+						label: __("Step"),
+						in_list_view: 1,
+						reqd: 1,
+					},
+					{
+						fieldname: "required",
+						fieldtype: "Check",
+						label: __("Required"),
+						in_list_view: 1,
+						default: 1,
+						columns: 1,
+					},
+					{ fieldname: "row_id", fieldtype: "Data", hidden: 1 },
+				],
+			},
+		],
+		primary_action_label: __("Save"),
+		primary_action: (values) =>
+			frappe
+				.xcall(`${CHECKLIST_METHOD}.save`, {
+					item: values.owner,
+					operation,
+					steps: JSON.stringify(values.steps || []),
+					instruction: values.instruction || null,
+					instruction_file: values.instruction_file || null,
+					enabled: values.enabled ? 1 : 0,
+				})
+				.then(() => {
+					dialog.hide();
+					frappe.show_alert({ message: __("Checklist saved"), indicator: "green" });
+					return load_checklists(frm).then(() => render(frm));
+				}),
+	});
+	const fill = (item) =>
+		frappe.xcall(`${CHECKLIST_METHOD}.load`, { item, operation }).then((doc) => {
+			dialog.set_value("enabled", doc ? doc.enabled : 1);
+			dialog.set_value("instruction", doc?.instruction || "");
+			dialog.set_value("instruction_file", doc?.instruction_file || "");
+			dialog.fields_dict.steps.df.data = (doc?.steps || []).map((row) => ({ ...row }));
+			dialog.fields_dict.steps.grid.refresh();
+		});
+	dialog.fields_dict.owner.$input.on("change", () => fill(dialog.get_value("owner")));
+	dialog.add_custom_action(__("Open the Form"), () =>
+		current ? frappe.set_route("Form", "Operation Checklist", current.name) : null
+	);
+	fill(owner).then(() => dialog.show());
+};
+
+const load_checklists = (frm) =>
+	frm.__route_norms?.bom
+		? frappe
+				.xcall(`${CHECKLIST_METHOD}.for_route`, { route: frm.doc.name, bom: frm.__route_norms.bom })
+				.then((info) => (frm.__route_checklists = info))
+		: Promise.resolve((frm.__route_checklists = null));
+
+const buttons_text = (s) =>
+	STAGE_BUTTONS.filter(([key]) => s[key])
+		.map(([, label]) => __(label).replace(/^.*?:\s*/, ""))
+		.join(" · ");
+
 const settings_html = (frm, s) => {
 	return `
 		${s.needs_workstation ? `<div class="re-line"><i class="fa fa-cog"></i> ${__("Scan the Machine")}</div>` : ""}
+		<div class="re-line re-buttons"><i class="fa fa-hand-pointer-o"></i> ${re_esc(
+			buttons_text(s) || __("Only «Stage Passed»")
+		)}</div>
 		${
 			s.inspection
 				? `<div class="re-line re-inspect"><i class="fa fa-tachometer"></i> ${re_esc(
@@ -583,6 +749,7 @@ const settings_html = (frm, s) => {
 				: ""
 		}
 		${norms_html(frm, s)}
+		${checklist_html(frm, s)}
 		${hooks_of(frm, s.operation)
 			.map((h, i) => hook_html(frm, h, i + 1))
 			.join("")}
@@ -618,9 +785,11 @@ const norm_lines = (frm, s) =>
 
 const norms_only_html = (frm, s, plain) => {
 	const lines = norm_lines(frm, s);
-	return lines.length || plain
-		? folded(frm, s, lines)
-		: `<div class="re-line">${__("This BOM consumes nothing here")}</div>`;
+	return `${
+		lines.length || plain
+			? folded(frm, s, lines)
+			: `<div class="re-line">${__("This BOM consumes nothing here")}</div>`
+	}${checklist_html(frm, s)}`;
 };
 
 const overview_html = (frm, s) => {
@@ -957,7 +1126,7 @@ const show_norms = (frm, bom) =>
 		: Promise.resolve(null)
 	).then((rows) => {
 		frm.__route_norms = rows ? { bom, rows } : null;
-		render(frm);
+		return load_checklists(frm).then(() => render(frm));
 	});
 
 const toolbar_html = (frm) => {
@@ -1166,14 +1335,16 @@ const bind_settings = (frm, $root) => {
 		all_stages(frm).find((s) => s.name === $(el).closest(".re-card").attr("data-name"));
 	const branch_of = (el) => $(el).closest(".re-column").attr("data-branch");
 	$root.find(".re-column:not(.re-tier) .re-card").on("click", (e) => {
-		if ($(e.target).closest(".re-hook, .re-add-hook, .re-more").length) return;
+		if ($(e.target).closest(".re-hook, .re-add-hook, .re-more, .re-checklist").length) return;
 		edit_stage(frm, branch_of(e.currentTarget), stage_at(e.currentTarget));
 	});
 	$root.find(".re-hook").on("click", (e) => {
 		const hook = frm.doc.stage_hooks.find((h) => h.name === $(e.currentTarget).attr("data-hook"));
 		edit_hook(frm, hook.operation, hook);
 	});
-	$root.find(".re-add-hook").on("click", (e) => edit_hook(frm, $(e.currentTarget).attr("data-operation")));
+	$root
+		.find(".re-add-hook:not(.re-checklist)")
+		.on("click", (e) => edit_hook(frm, $(e.currentTarget).attr("data-operation")));
 	$root.find(".re-add-stage").on("click", (e) => edit_stage(frm, branch_of(e.currentTarget)));
 	$root.find(".re-column:not(.re-tier) .re-head").on("click", (e) => {
 		const row = branch_row(frm, branch_of(e.currentTarget));
@@ -1311,8 +1482,14 @@ const render = (frm) => {
 	});
 	$(document)
 		.off("keydown.route-tree")
-		.on("keydown.route-tree", (e) => e.key === "Escape" && frm.__route_tree && toggle_tree(frm, false));
+		.on("keydown.route-tree", (e) => {
+			if (e.key === "Escape" && frm.__route_tree) toggle_tree(frm, false);
+		});
 	field.$wrapper.find(".re-fill").on("click", () => fill_from_bom(frm));
+	field.$wrapper.find(".re-checklist").on("click", (e) => {
+		e.stopPropagation();
+		edit_checklist(frm, $(e.currentTarget).attr("data-operation"));
+	});
 	if (!overview) bind_settings(frm, $root);
 	if (frm.__route_tree) {
 		const scroll = $root[0].closest(".re-scroll");
@@ -1344,14 +1521,21 @@ const inject_styles = () => {
 		.route-editor .re-name { font-weight: 600; }
 		.route-editor .re-no { display: inline-block; min-width: 20px; color: var(--text-muted); font-weight: 500; }
 		.route-editor .re-line { font-size: 12px; margin-top: 4px; color: var(--text-muted); }
+		.route-editor .re-checklist { cursor: pointer; }
+		.route-editor div.re-checklist { display: block; border-top: 1px dashed var(--border-color); padding-top: 4px; }
+		.route-editor div.re-checklist:hover .re-checklist-head { text-decoration: underline; }
+		.route-editor .re-checklist-head { color: var(--text-color); font-weight: 600; }
+		.route-editor .re-checklist-warn { color: var(--orange-600); }
+		.route-editor .re-checklist.re-off { opacity: .6; }
 		.route-editor .re-inspect { color: var(--text-on-blue); }
 		.route-editor .re-part { display: flex; justify-content: space-between; gap: 8px; }
 		.route-editor .re-part b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+		.route-editor .re-mark { font-size: 10px; color: var(--text-muted); border: 1px solid var(--border-color); border-radius: 6px; padding: 0 4px; margin-left: 4px; white-space: nowrap; }
 		.route-editor .re-short, .route-editor .re-short b { color: var(--text-on-red); }
 		.route-editor .re-hook { display: block; width: 100%; text-align: left; border: 0; border-radius: 6px; background: var(--bg-purple); color: var(--text-on-purple); font-size: 12px; padding: 3px 8px; margin-top: 4px; }
 		.route-editor .re-hook span { opacity: 0.75; }
 		.route-editor .re-hook span::after { content: " →"; }
-		.route-editor .re-add-hook { border: 0; background: none; color: var(--text-muted); font-size: 12px; padding: 4px 0 0; }
+		.route-editor .re-add-hook { display: block; text-align: left; border: 0; background: none; color: var(--text-muted); font-size: 12px; padding: 4px 0 0; }
 		.route-editor .re-add-stage { margin-top: 8px; }
 		.route-editor .re-counts { display: flex; flex-wrap: wrap; gap: 4px; }
 		.route-editor .re-count { display: inline-block; font-size: 12px; border-radius: 8px; padding: 1px 8px; margin-top: 4px; background: var(--bg-gray); color: var(--text-on-gray); }
@@ -1421,6 +1605,7 @@ frappe.ui.form.on("Process Route", {
 		frm.__route_order = null;
 		frm.__route_sales_order = null;
 		frm.__route_norms = null;
+		frm.__route_checklists = null;
 		frm.__route_view = null;
 		frm.__route_tree = false;
 		frm.__route_open = [];

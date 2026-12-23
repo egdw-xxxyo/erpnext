@@ -12,7 +12,7 @@ def _route_items(route):
 	return {
 		code
 		for bom in routes.route_boms(route, is_active=1)
-		for code, _op, _qty in requirements.bom_items(bom)
+		for code, _op, _qty, _flags in requirements.bom_items(bom)
 	}
 
 

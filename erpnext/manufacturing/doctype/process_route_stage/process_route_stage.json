@@ -16,7 +16,13 @@
   "inspection",
   "inspection_template",
   "column_break_inspection",
-  "inspection_every"
+  "inspection_every",
+  "buttons_section",
+  "allow_repair",
+  "allow_cancel",
+  "column_break_buttons",
+  "allow_break",
+  "allow_unfit"
  ],
  "fields": [
   {
@@ -78,7 +84,7 @@
    "options": "Quality Inspection Template",
    "description": "Readings the worker or a device records before the stage can pass",
    "depends_on": "inspection",
-   "mandatory_depends_on": "eval:doc.inspection === 'Manual'"
+   "mandatory_depends_on": "inspection"
   },
   {
    "fieldname": "column_break_inspection",
@@ -91,11 +97,45 @@
    "default": "1",
    "depends_on": "inspection",
    "description": "1: every unit. 3: the 3rd, 6th, 9th unit of the order, in the order they arrive"
+  },
+  {
+   "fieldname": "buttons_section",
+   "fieldtype": "Section Break",
+   "label": "Post Buttons"
+  },
+  {
+   "fieldname": "allow_repair",
+   "fieldtype": "Check",
+   "label": "Button: Send to Repair",
+   "default": "1"
+  },
+  {
+   "fieldname": "allow_cancel",
+   "fieldtype": "Check",
+   "label": "Button: Cancel the Stage",
+   "default": "1"
+  },
+  {
+   "fieldname": "column_break_buttons",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "allow_break",
+   "fieldtype": "Check",
+   "label": "Button: Break",
+   "default": "0",
+   "description": "Needs a Break hook on the stage"
+  },
+  {
+   "fieldname": "allow_unfit",
+   "fieldtype": "Check",
+   "label": "Button: Unfit Part",
+   "default": "0"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-23 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Process Route Stage",

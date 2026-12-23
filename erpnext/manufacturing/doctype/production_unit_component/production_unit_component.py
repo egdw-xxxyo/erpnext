@@ -15,6 +15,8 @@ class ProductionUnitComponent(Document):
 		parentfield: DF.Data
 		parenttype: DF.Data
 		qty: DF.Float
+		returned: DF.Check
+		returned_to: DF.Link | None
 		rewound_from: DF.Link | None
 		serial_no: DF.Link | None
 		source_warehouse: DF.Link | None

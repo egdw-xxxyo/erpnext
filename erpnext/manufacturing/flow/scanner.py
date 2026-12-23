@@ -1,27 +1,45 @@
 import frappe
 from frappe import _
+from frappe.utils import flt
 
-from erpnext.manufacturing.flow import breaks, components, engine, parts, requirements, routes
+from erpnext.manufacturing.flow import (
+	active_order,
+	blank_post,
+	breaks,
+	components,
+	engine,
+	nonconforming,
+	parts,
+	requirements,
+	routes,
+)
 
 IDLE = "idle"
 IN_STAGE = "in_stage"
 MACHINE = "machine"
 BROKEN = "break"
+NONCONFORM = nonconforming.STATE
+REPAIRING = "repair"
 
 DONE = "CMD-PU-DONE"
 REPAIR = "CMD-PU-REPAIR"
 BREAK = "CMD-PU-BREAK"
 CANCEL = "CMD-PU-CANCEL"
 END_SHIFT = "CMD-PU-END-SHIFT"
+UNFIT = "CMD-PU-UNFIT"
 
 RESULTS = {DONE: "Passed", REPAIR: "Repair"}
 
 COMMANDS = {
 	DONE: ("Етап пройдено", "Етап виробу: виріб пройшов етап"),
-	REPAIR: ("В ремонт", "Етап виробу: виріб у ремонт, рішення ставиться на картці виробу"),
+	REPAIR: (
+		"Відправити в ремонт",
+		"Етап виробу: виріб у ремонт з причиною, рішення ставиться на картці виробу",
+	),
 	BREAK: ("Обрив", "Етап виробу: обрив волокна, залишок повертається на бобіну"),
 	CANCEL: ("Скасувати етап виробу", "Етап виробу: скасувати етап у роботі"),
 	END_SHIFT: ("Завершити зміну виробів", "Етап виробу: закрити зміну працівника"),
+	UNFIT: ("Непридатна деталь", "Етап виробу: списати некондиційну деталь понад норму"),
 }
 
 COMPONENT_SCANS = ("serial_no", "batch", "item")
@@ -106,17 +124,21 @@ def _missing_parts(unit, row):
 	return parts.missing(unit, routes.stage(unit.route, row.stage_no)) if row else []
 
 
+def _order(e, unit_name):
+	chosen = e.state.context.get("work_order")
+	if frappe.db.get_value("Production Unit", unit_name, "status") != "Free":
+		return chosen
+	return active_order.resolve(e.workplace.name, chosen, unit_name)
+
+
 def _start(e, unit_name, workstation=None, codes=()):
 	return components.start(
-		unit_name, e.workplace.name, _employee(e), e.state.context.get("work_order"), workstation, codes
+		unit_name, e.workplace.name, _employee(e), _order(e, unit_name), workstation, codes
 	)
 
 
 def _needs_machine(e, unit_name):
-	unit = frappe.get_doc("Production Unit", unit_name)
-	if unit.status == "Free" and not e.state.context.get("work_order"):
-		frappe.throw(_("Unit {0} is new: choose a Work Order to start it").format(unit_name))
-	return engine.stage_here(unit_name, e.workplace.name, e.state.context.get("work_order")).needs_workstation
+	return engine.stage_here(unit_name, e.workplace.name, _order(e, unit_name)).needs_workstation
 
 
 def _busy(workstation, unit_name):
@@ -209,13 +231,13 @@ def _just_loaded(loaded, codes):
 
 
 def _loading(e, unit_name, codes):
-	plan = components.ahead(unit_name, e.workplace.name, e.state.context.get("work_order"), codes)
+	plan = components.ahead(unit_name, e.workplace.name, _order(e, unit_name), codes)
 	_go(e, MACHINE, unit=unit_name, codes=codes)
 	intro = (
 		[]
 		if codes
 		else [
-			engine.stage_here(unit_name, e.workplace.name, e.state.context.get("work_order")).stage_name,
+			engine.stage_here(unit_name, e.workplace.name, _order(e, unit_name)).stage_name,
 			_("Unit {0}: this stage runs on a machine").format(unit_name),
 		]
 	)
@@ -265,10 +287,29 @@ def idle(e):
 	last = e.state.context.get("last")
 	if command == CANCEL and last:
 		return _reopen(e, last)
+	if command in (blank_post.OK, blank_post.BAD):
+		return _blank(e, command)
 	unit = _unit_of(e)
 	if unit:
 		return _take_unit(e, unit)
 	frappe.throw(_("Scan a unit"))
+
+
+def _blank(e, command):
+	workplace = e.workplace and e.workplace.name
+	employee = _employee(e)
+	chosen = e.state.context.get("base_item")
+	if command == blank_post.BAD:
+		item, entry = blank_post.reject(workplace, chosen, employee)
+		_go(e, IDLE, base_item=chosen)
+		return _reply(_("Blank {0} written off: {1}").format(item, entry), _("Take the next blank"))
+	unit, item, notes = blank_post.accept(workplace, chosen, employee)
+	_go(e, IDLE, base_item=chosen)
+	return _reply(
+		"\n".join([_("Unit {0} is marked as {1}").format(unit, item), *notes]),
+		_("Stick the label and take the next blank"),
+		unit,
+	)
 
 
 def _install(e, unit):
@@ -285,8 +326,10 @@ def _install(e, unit):
 	)
 
 
-def _finish(e, unit, result, length=None):
-	done = engine.finish_stage(unit, result, employee=_employee(e), length=length)
+def _finish(e, unit, result, length=None, reason=None, repair_reason=None):
+	done = engine.finish_stage(
+		unit, result, reason=reason, employee=_employee(e), length=length, repair_reason=repair_reason
+	)
 	_go(e, IDLE, last=unit)
 	return _reply(
 		"\n".join(
@@ -346,12 +389,31 @@ def in_stage(e):
 		return _end_shift(e)
 	if command == BREAK:
 		return _break(e, unit)
+	if command == UNFIT:
+		_open_stage_button(unit, "allow_unfit")
+		_go(e, NONCONFORM, unit=unit, unfit_qty=1)
+		return _reply(
+			_("Unit {0}: which part is unfit?").format(unit), _("Scan or choose the unfit part"), unit
+		)
+	if command == REPAIR:
+		_open_stage_button(unit, "allow_repair")
+		_go(e, REPAIRING, unit=unit)
+		return _reply(
+			_("Unit {0}: why does it go to repair?").format(unit),
+			_("Choose the reason or write a comment, then press «Send to repair»"),
+			unit,
+		)
 	if command not in RESULTS:
 		frappe.throw(_still_needed(unit))
 	failed = command == DONE and _measure(e, unit)
 	if failed:
 		return failed
 	return _finish(e, unit, RESULTS[command])
+
+
+def _open_stage_button(unit_name, flag):
+	unit = frappe.get_doc("Production Unit", unit_name)
+	engine.check_button(routes.stage(unit.route, engine.open_row(unit).stage_no), flag)
 
 
 def _break(e, unit_name):
@@ -387,7 +449,46 @@ def broken(e):
 	return _finish(e, unit, "Break", length)
 
 
-HANDLERS = {IDLE: idle, IN_STAGE: in_stage, MACHINE: machine, BROKEN: broken}
+def repairing(e):
+	command = _command(e)
+	unit = e.state.context.get("unit")
+	if command == CANCEL:
+		return _started(e, frappe.get_doc("Production Unit", unit))
+	reason = e.state.context.get("repair_reason")
+	comment = (e.state.context.get("repair_comment") or "").strip()
+	if command != REPAIR or not (reason or comment):
+		frappe.throw(_("Choose the reason or write a comment, then press «Send to repair»"))
+	return _finish(e, unit, "Repair", reason=comment or None, repair_reason=reason)
+
+
+def nonconform(e):
+	unit = e.state.context.get("unit")
+	if _command(e) == CANCEL:
+		return _started(e, frappe.get_doc("Production Unit", unit))
+	if e.scan_type not in COMPONENT_SCANS:
+		frappe.throw(_("Scan or choose the unfit part"))
+	row = nonconforming.write_off(
+		unit, e.scan_type, e.doc, e.state.context.get("unfit_qty"), _employee(e), e.workplace.name
+	)
+	_go(e, IN_STAGE, unit=unit)
+	return _reply(
+		_("Written off as unfit: {0} {1}").format(
+			row.item_code,
+			row.serial_no or " ".join(part for part in [row.batch_no, f"× {flt(row.qty):g}"] if part),
+		),
+		_still_needed(unit),
+		unit,
+	)
+
+
+HANDLERS = {
+	IDLE: idle,
+	IN_STAGE: in_stage,
+	MACHINE: machine,
+	BROKEN: broken,
+	NONCONFORM: nonconform,
+	REPAIRING: repairing,
+}
 
 
 def on_scan(e, state):

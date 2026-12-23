@@ -1,0 +1,89 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 20:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Manufacturing",
+ "name": "Repair Reason",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "modified": "2026-12-23 20:00:00.000000",
+ "states": [],
+ "links": [],
+ "field_order": [
+  "reason_name",
+  "enabled",
+  "description",
+  "operations"
+ ],
+ "fields": [
+  {
+   "fieldname": "reason_name",
+   "fieldtype": "Data",
+   "label": "Reason",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "operations",
+   "fieldtype": "Table MultiSelect",
+   "label": "Operations",
+   "options": "Repair Reason Operation",
+   "description": "The posts of these operations offer this reason. Empty — every operation."
+  }
+ ],
+ "autoname": "field:reason_name",
+ "naming_rule": "By fieldname",
+ "allow_rename": 1,
+ "title_field": "reason_name",
+ "sort_field": "reason_name",
+ "sort_order": "ASC",
+ "track_changes": 1,
+ "search_fields": "description",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Manufacturing Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Manufacturing User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ]
+}

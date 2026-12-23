@@ -22,6 +22,7 @@
   "allowed_employees",
   "scanner_tab",
   "workplace_script",
+  "warehouse_flow",
   "otdr_configuration",
   "printers_tab",
   "printers"
@@ -110,6 +111,13 @@
    "description": "Automatically linked from the Workplace Script that references this workplace"
   },
   {
+   "fieldname": "warehouse_flow",
+   "fieldtype": "Link",
+   "label": "Warehouse Flow",
+   "options": "Warehouse Flow",
+   "description": "The post collects stock by this flow (count, receive, move, write off, dispose). A workplace script, if assigned, takes precedence."
+  },
+  {
    "fieldname": "otdr_configuration",
    "fieldtype": "Link",
    "label": "OTDR Configuration",
@@ -137,7 +145,7 @@
    "table_fieldname": "workplaces"
   }
  ],
- "modified": "2026-09-17 12:00:00.000000",
+ "modified": "2026-12-22 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Workplace",

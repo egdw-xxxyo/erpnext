@@ -20228,3 +20228,276 @@ In Hand at This Rate,На руки на цій ставці
 "Foreign Passport","Паспорт іноземця"
 "Residence Permit","Посвідка на проживання"
 "Disability Established On","Інвалідність встановлено"
+Fixed to Workplace,Закріплений за робочим місцем
+A handheld scanner that stays at its workplace. Its scans go into the session of whoever picked this workplace in the app; a badge scan hands it over to the badge owner.,"Ручний сканер, що лишається на своєму робочому місці. Його скани йдуть у сесію того, хто обрав це місце в застосунку; скан бейджа передає сканер власникові бейджа."
+Works Through,Працює через
+The app scanner whose session this scanner's scans currently go into.,"Сканер застосунку, у сесію якого зараз ідуть скани цього сканера."
+From Handheld Scanner,З ручного сканера
+Operation Checklist,Чек-лист операції
+Operation Checklist Step,Пункт чек-листа операції
+A template covers all of its variants that have no checklist of their own.,"Шаблон діє на всі свої варіанти, у яких немає власного чек-листа."
+Instruction File,Файл інструкції
+A PDF the worker opens on the tablet.,"PDF, який працівник відкриває на планшеті."
+Checklist,Чек-лист
+"Ticked one by one on the tablet. With the hook «Чек-лист закрито» on the stage, the unit does not pass the stage until every required step is ticked.","Пункти відмічають по одному на планшеті. Якщо на етапі стоїть хук «Чек-лист закрито», виріб не пройде етап, поки не відмічено всі обов'язкові пункти."
+Checklist Ticks,Відмітки чек-листа
+"Add an instruction, a file or at least one step","Додайте інструкцію, файл або хоча б один пункт"
+Tick every checklist step first: {0},Спершу відмітьте всі пункти чек-листа: {0}
+Stage {0} has no checklist,На етапі {0} немає чек-листа
+The step is not in checklist {0},Цього пункту немає в чек-листі {0}
+No checklist on this post right now,Зараз на цьому пості немає чек-листа
+"Work Order {0}: {1} of {1} units are already started, choose the next Work Order","Наряд {0}: уже запущено {1} з {1} виробів, оберіть наступний наряд"
+"Unit {0} is new, and no running Work Order with room left starts at this post","Виріб {0} новий, а на цьому посту не починається жоден наряд у роботі, де ще є місце"
+Unit {0} has no stage in work,Виріб {0} не має етапу в роботі
+{0} has serial numbers: scan the serial number of the unfit part,{0} має серійні номери: проскануйте серійний номер непридатної деталі
+{0} is tracked by batch: scan the batch of the unfit part,{0} обліковується партіями: проскануйте партію непридатної деталі
+Scan or choose the unfit part,Проскануйте або оберіть непридатну деталь
+Unit {0}: unfit part written off at stage {1},Виріб {0}: непридатну деталь списано на етапі {1}
+Unit {0}: which part is unfit?,Виріб {0}: яка деталь непридатна?
+Written off as unfit: {0} {1},Списано як непридатну: {0} {1}
+Unit {0} is already in stock as a product: its parts cannot be returned,Виріб {0} уже оприбутковано як готовий: його деталі повернути не можна
+Some of the chosen components are no longer on the unit,Деяких обраних компонентів уже немає на виробі
+Unit {0} scrapped: surviving components returned to stock,Виріб {0} списано: уцілілі компоненти повернуто на склад
+Returned to stock: {0},Повернуто на склад: {0}
+"Survived the reject, returned to {0}","Уцілів при браку, повернуто на {0}"
+"Unfit, written off over the norm at stage {0}: {1}","Непридатна, списана понад норму на етапі {0}: {1}"
+Survived: return to stock,Уціліло: повернути на склад
+Tick the components that survived: they go back to the warehouse they came from. Everything else is written off. Remove surviving parts first with Remove Part.,"Відмітьте компоненти, що вціліли: вони повернуться на склад, з якого прийшли. Усе інше списується. Уцілілі частини спершу зніміть кнопкою «Зняти частину»."
+Returned to {0},Повернуто на {0}
+Unfit at {0}: {1},Непридатна на {0}: {1}
+Production Unit Nonconformity,Некондиція виробу
+Nonconforming Parts,Непридатні деталі
+Parts written off at a stage over the norm: found unfit before installing,"Деталі, списані на етапі понад норму: виявились непридатними до встановлення"
+Written Off From,Списано зі складу
+Written Off On,Коли списано
+Returned to Stock,Повернуто на склад
+Returned To,Куди повернуто
+"The unit was scrapped, this component survived and went back to stock","Виріб списано, а цей компонент уцілів і повернувся на склад"
+Workplace {0} has no warehouse flow,Робоче місце {0} не має складського флоу
+{0} is not collected by flow {1},{0} не збирається флоу {1}
+{0} is already in the system: this flow takes new pieces only,{0} уже є в системі: цей флоу бере лише нові одиниці
+Batch {0} already exists,Партія {0} уже існує
+Serial No {0} is not in {1},Серійного номера {0} немає на {1}
+{0} is tracked by batch or serial number: scan that instead,{0} обліковується партіями або серійними номерами: скануйте їх
+"Scan a batch, a serial number or an item","Проскануйте партію, серійний номер або номенклатуру"
+"Choose the item first, or scan its barcode",Спершу оберіть номенклатуру або проскануйте її штрихкод
+{0} has no batches: a new piece needs a batch,{0} без партій: нова одиниця потребує партії
+new batch,нова партія
+{0} is already on the list,{0} уже в переліку
+Line {0},Рядок {0}
+Enter the quantity{0} and save the line,Вкажіть кількість{0} і збережіть рядок
+", the decision",", рішення"
+Choose the reject reason,Оберіть причину браку
+Added: {0} × {1}{2},Додано: {0} × {1}{2}
+Scan the next one,Скануйте наступне
+The list is empty,Перелік порожній
+Removed: {0},Прибрано: {0}
+List closed without stock movement,Перелік закрито без руху по складу
+Scan to start a new list,"Скануйте, щоб почати новий перелік"
+Flow {0} is missing: {1},У флоу {0} не заповнено: {1}
+"The list has new pieces: they are not in stock yet, receive them first","У переліку нові одиниці: їх ще немає на складі, спершу оприбуткуйте"
+"Warehouse flow {0}, list {1}","Складський флоу {0}, перелік {1}"
+Nothing to move: every line stays in {0},Нічого переміщувати: усі рядки лишаються на {0}
+Flow {0} does not allow: {1},Флоу {0} не дозволяє: {1}
+Nothing collected yet,Ще нічого не зібрано
+Item: {0},Номенклатура: {0}
+Scan the piece label or press «Piece without barcode»,Проскануйте етикетку одиниці або натисніть «Одиниця без штрихкоду»
+Flow {0} takes stock that already has barcodes,"Флоу {0} бере лише те, що вже має штрихкоди"
+Line cancelled,Рядок скасовано
+Save or cancel line {0} first,Спершу збережіть або скасуйте рядок {0}
+Scan the first one,Скануйте перше
+This post takes no measurements,Цей пост не приймає замірів
+Allow at least one action at the end,Дозвольте хоча б одну дію в кінці
+Fill in the warehouses the chosen actions need: {0},"Заповніть склади, потрібні обраним діям: {0}"
+New pieces are not in stock yet: the only action for them is Receive into Stock,Нових одиниць ще немає на складі: єдина дія для них — «Оприбуткувати»
+New pieces need items with batches: {0},Нові одиниці потребують номенклатури з партіями: {0}
+Warehouse {0} belongs to another company,Склад {0} належить іншій компанії
+Warehouse Flow,Складський флоу
+Flow Name,Назва флоу
+What Is Collected,Що збираємо
+Each Line Is,Кожен рядок — це
+"New Batch per Piece: every piece gets its own new batch (unaccounted stock, e.g. fiber pieces). Existing Stock: scan batches and serial numbers already in the source warehouse. Item Quantity: scan the item and count it.","Нова партія на одиницю: кожна одиниця отримує власну нову партію (необліковані залишки, напр. шматки волокна). Наявні залишки: скануються партії й серійні номери, що вже є на складі-джерелі. Кількість номенклатури: скануєте номенклатуру й рахуєте."
+New Batch per Piece,Нова партія на одиницю
+Existing Stock,Наявні залишки
+Item Quantity,Кількість номенклатури
+One per Scan: each scan adds one; a batch counts with all of its stock.,Одна за скан: кожен скан додає одну; партія йде з усім своїм залишком.
+Enter on Each Line,Вводити в кожному рядку
+One per Scan,Одна за скан
+New Batch Prefix,Префікс нових партій
+"Number for a piece without a barcode: this prefix and a running number, e.g. REEL-. Empty: the item's own batch series.","Номер для одиниці без штрихкоду: цей префікс і порядковий номер, напр. REEL-. Порожньо — власна серія партій номенклатури."
+"Items of this group are accepted. Leave empty and fill the list below to name the items, or leave both empty to accept any item.","Приймається номенклатура цієї групи. Або лишіть порожнім і перелічіть номенклатуру нижче; якщо порожнє і те, і те — приймається будь-яка."
+Line Check,Перевірка рядків
+Decide Keep or Reject on Each Line,Рішення «годне / брак» у кожному рядку
+The operator marks every line as good or reject; a reject needs a reason.,Оператор позначає кожен рядок як годне чи брак; для браку потрібна причина.
+Default Reject Reason,Причина браку за замовчуванням
+"Where the collected stock is now. Needed to move, write off or dispose of it.","Де зараз те, що збираємо. Потрібен для переміщення, списання та утилізації."
+Good Goes To,Годне — на склад
+Reject Goes To,Брак — на склад
+Actions at the End,Дії в кінці
+The operator picks one of these when finishing the list.,"Завершуючи перелік, оператор обирає одну з них."
+Receive into Stock,Оприбуткувати
+Warehouse Count Item,Рядок складського переліку
+Good,Годне
+New Batch,Нова партія
+New Batch ID,Номер нової партії
+Warehouse Flow Item,Номенклатура складського флоу
+Warehouse Count,Складський перелік
+Collecting,Збір
+"The post collects stock by this flow (count, receive, move, write off, dispose). A workplace script, if assigned, takes precedence.","Пост збирає перелік за цим флоу (перерахунок, оприбуткування, переміщення, списання, утилізація). Призначений скрипт робочого місця має перевагу."
+{0} is a template: choose one of its variants,{0} — шаблон: оберіть один з його варіантів
+"Templates cannot be counted, list their variants: {0}","Шаблони не рахуються, перелічіть їх варіанти: {0}"
+"Stock Entry {0} submitted, lines: {1}","Складський документ {0} проведено, рядків: {1}"
+"Stock Entry {0} is being submitted in the background, lines: {1}. This takes a few minutes","Складський документ {0} проводиться у фоні, рядків: {1}. Це займе кілька хвилин"
+"Disposal Act {0} drafted, lines: {1}. Submit it to write the stock off","Складено чернетку акта утилізації {0}, рядків: {1}. Проведіть його, щоб списати"
+reject,брак,Warehouse Flow
+good,годне,Warehouse Flow
+Removed: {0} × {1},Прибрано: {0} × {1}
+List {0} is for {1}: finish or close it before switching the order or the supplier,"Перелік {0} — для {1}: завершіть або закрийте його, перш ніж змінювати замовлення чи постачальника"
+no supplier,без постачальника
+"{0} {1} is being submitted in the background, lines: {2}. This takes a few minutes","{0} {1} проводиться у фоні, рядків: {2}. Це займе кілька хвилин"
+"{0} {1} submitted, lines: {2}","{0} {1} проведено, рядків: {2}"
+Order {0} has no room left for line {1},У замовленні {0} немає місця для рядка {1}
+Choose a supplier or a purchase order before the first line,Оберіть постачальника або замовлення до першого рядка
+New Batch Awaits Incoming Inspection,Нова партія чекає вхідного контролю
+The new batch is marked as awaiting incoming inspection and cannot be used until it passes.,"Нову партію позначено як таку, що чекає вхідного контролю; до його проходження її не можна використати."
+Print a Label for a Piece without Barcode,Друкувати етикетку на одиницю без штрихкоду
+The label of purpose «Received» goes to the printer of the item label row or of the workplace.,Етикетка призначення «Received» іде на принтер з рядка етикеток номенклатури або робочого місця.
+Purchase Receipt from Supplier,Прихідна від постачальника
+By a purchase order or straight from a supplier at the item valuation rate. Good goes to the warehouse of the order line or to «Good Goes To».,За замовленням постачальнику або напряму від постачальника за оціночною ціною номенклатури. Годне йде на склад рядка замовлення або на «Годне — на склад».
+New pieces are not in stock yet: they can only be received into stock or by a purchase receipt,Нових одиниць ще немає на складі: їх можна лише оприбуткувати або провести прихідною
+Order {0} has only {1} {2} of {3} left to receive,У замовленні {0} лишилося прийняти лише {1} {2} номенклатури {3}
+", the readings",", заміри"
+Warehouse flow {0},Складський флоу {0}
+Workplace {0} does not mark {1},Робоче місце {0} не маркує {1}
+Choose which blank you are marking: {0},"Оберіть, яку заготовку маркуєте: {0}"
+Set the default warehouse of {0} to write the blank off,"Вкажіть склад за замовчуванням для {0}, щоб списати заготовку"
+"Blank rejected at marking on {0}, {1}","Заготовку відбраковано при маркуванні на {0}, {1}"
+Blank {0} written off: {1},Заготовку {0} списано: {1}
+Take the next blank,Беріть наступну заготовку
+Unit {0} is marked as {1},Виріб {0} позначено як {1}
+Stick the label and take the next blank,Наклейте етикетку і беріть наступну заготовку
+Inspection Template,Шаблон контролю
+Every line is measured by this template on the tablet. The inspection decides good or reject and sets the batch inspection status; the operator does not choose.,"Кожен рядок вимірюється за цим шаблоном на планшеті. Годне чи брак вирішує інспекція, вона ж ставить статус контролю партії; оператор не обирає."
+OTDR Measures What Is Open on the Post,"OTDR вимірює те, що відкрито на посту"
+"A reflectometer measurement from this workplace goes to the unit, piece or reel open in the post session, without a badge or a spool from the day plan.","Замір рефлектометра з цього робочого місця йде у виріб, шматок чи бобіну, відкриті в сесії поста, без бейджа і без шпулі з денного плану."
+A scenario belongs to either a process route or a warehouse flow,"Сценарій належить або маршруту, або складському флоу"
+Active Work Order,Активний наряд
+Already written off,Уже списано
+Back to the last step,До останнього кроку
+Buttons,Кнопки
+By queue,По черзі
+Checklist step,Пункт чек-листа
+Code to scan,Код для скану
+Every press replays all steps on live data and rolls everything back,Кожне натискання проганяє всі кроки на живих даних і все відкочує
+First failure: step {0},Перша помилка: крок {0}
+Loading…,Завантаження…
+New unit,Новий виріб
+New unit without a label,Новий виріб без етикетки
+OTDR measurement,Замір OTDR
+OTDR measurement: {0} dB,Замір OTDR: {0} дБ
+Other workplace…,Інше робоче місце…
+Posts,Пости
+Press buttons on the tablet on the right as an operator would. Every press becomes a step and runs at once on live data; everything is rolled back afterwards.,"Натискайте кнопки на планшеті праворуч, як оператор. Кожне натискання стає кроком і одразу виконується на живих даних; потім усе відкочується."
+Press «{0}»,Натиснуто «{0}»
+Scan the unit,Скан виробу
+Scan {0},Скан {0}
+Scan {0}: {1},Скан {0}: {1}
+Set «{0}»: {1},«{0}»: {1}
+Show the tablet after this step,Показати планшет після цього кроку
+Simulator: {0},Симулятор: {0}
+Start over,Почати спочатку
+Tablet state after step {0}. Buttons are off.,Стан планшета після кроку {0}. Кнопки вимкнено.
+Tick,Відмітка
+Tick every required checklist step first,Спершу відмітьте всі обов'язкові пункти чек-листа
+Tick «{0}»,Відмічено «{0}»
+Ticked {0} of {1} required,Відмічено {0} з {1} обов'язкових
+Ticked: {0},Відмічено: {0}
+Unfit part,Непридатна деталь
+Untick «{0}»,Знято відмітку «{0}»
+Unticked: {0},Знято відмітку: {0}
+Waiting for a unit,Очікує виріб
+Warehouse flow,Складський флоу
+What we mark,Що маркуємо
+by queue / empty,по черзі / порожньо
+next unit goes to {0},новий виріб піде в {0}
+started {0} of {1},запущено {0} з {1}
+system,система
+ticked by {0},відмітив {0}
+{0} steps,Кроків: {0}
+Workplace {0} is disabled: the post does nothing until it is enabled,"Робоче місце {0} вимкнене: пост нічого не робить, доки його не ввімкнуть"
+disabled,вимкнене
+"{0} steps, {1} required","пунктів: {0}, обов'язкових: {1}"
+instruction,інструкція
+from template {0},від шаблону {0}
+does not block: no «Checklist closed» hook,не блокує: немає хука «Чек-лист закрито»
+Edit checklist,Редагувати чек-лист
+Only {0},Лише {0}
+All variants of {0},Усі варіанти {0}
+Checklist: {0},Чек-лист: {0}
+A variant's own checklist wins over the template's. The checklist works without a new route version.,Власний чек-лист варіанта має перевагу над чек-листом шаблону. Чек-лист діє без нової версії маршруту.
+Checklist saved,Чек-лист збережено
+Open the Form,Відкрити форму
+Add at least one checklist step,Додайте хоча б один пункт чек-листа
+"An operation can be only one stage: {0}. For parallel lines create a separate operation per line, for example «Print housing» and «Print lid»","Операція може бути лише одним етапом: {0}. Для паралельних ліній створіть окрему операцію на кожну лінію, наприклад «Друк корпусу» і «Друк кришки»"
+Open the instruction,Відкрити інструкцію
+Main line,Основна лінія
+"Any code: unit, part, batch, command","Будь-який код: виріб, деталь, партія, команда"
+Simulator unit row,Виріб
+Simulator workstation row,Верстат
+Simulator device row,Прилад
+"The run has no unit yet: first mark a blank, scan a unit or add a new unit","У прогоні ще немає виробу: спершу «Заготовка годна», скан виробу або «Новий виріб»"
+Take a unit in work…,Взяти виріб у роботі…
+Unit is due here,чекає
+Post Buttons,Кнопки на посту
+Button: To Repair,Кнопка: на ремонт
+Button: Cancel the Stage,Кнопка: скасувати етап
+Button: Break,Кнопка: обрив
+Button: Unfit Part,Кнопка: непридатна деталь
+Needs a Break hook on the stage,Потрібен хук «Обрив» на етапі
+«Stage Passed» is always there; these are the extra buttons the post shows on this stage,"«Етап пройдено» є завжди; тут — додаткові кнопки, які пост показує на цьому етапі"
+Only «Stage Passed»,Лише «Етап пройдено»
+To Repair,На ремонт
+Cancel the Stage,Скасувати етап
+Unfit Part,Непридатна деталь
+Stage {0} has no «{1}» button: enable it on the stage of the route,На етапі «{0}» немає кнопки «{1}»: увімкніть її на етапі маршруту
+Stages {0} have the «Break» button but no Break hook: add the hook or turn the button off,"Етапи {0} мають кнопку «Обрив», але без хука обриву: додайте хук або вимкніть кнопку"
+Stages {0} have a Break hook but the «Break» button is off: turn it on or remove the hook,"Етапи {0} мають хук обриву, але кнопка «Обрив» вимкнена: увімкніть її або приберіть хук"
+Unit {0}: why does it go to repair?,Виріб {0}: чому в ремонт?
+"Choose the reason or write a comment, then press «Send to repair»",Оберіть причину або напишіть коментар і натисніть «Відправити в ремонт»
+Choose the reason or write a comment,Оберіть причину або напишіть коментар
+Repair Reason,Причина ремонту
+Repair Reason Operation,Операція причини ремонту
+Repairs by Stage and Reason,Ремонти за етапами і причинами
+The posts of these operations offer this reason. Empty — every operation.,Пости цих операцій пропонують цю причину. Порожньо — усі операції.
+Repairs,Ремонтів
+"Share, %","Частка, %"
+By Stage and Reason,За етапами і причинами
+Every Repair,Кожен ремонт
+Sent to repair at stage {0},Відправлено в ремонт на етапі {0}
+Send unit {0} to repair,Відправити виріб {0} в ремонт
+Button: Send to Repair,Кнопка «Відправити в ремонт»
+What goes on at this stage,Що ставимо на етапі
+scan: {0} of {1},сканувати: {0} з {1}
+written off by the norm,списується за нормою
+every {0}th unit,кожен {0}-й виріб
+every unit,кожен виріб
+This unit needs a measurement ({0}),Цьому виробу потрібен замір ({0})
+This unit goes without a measurement ({0}),Цей виріб без заміру ({0})
+Report View,Вигляд
+Batch {0} lies only in production or reject warehouses: {1},Партія {0} лежить лише на складах виробництва чи браку: {1}
+Batch {0} is not in stock,Партії {0} немає на складі
+Batch {0} lies in several warehouses: {1}. Move it to one,Партія {0} лежить на кількох складах: {1}. Перемістіть її на один
+"Batch {0} has {1} left in {2}, the stage needs {3}","У партії {0} на складі {2} лишилось {1}, етапу потрібно {3}"
+BOM {0} is on several active routes: {1}. Keep it on one,Норма {0} стоїть у кількох активних маршрутах: {1}. Залиште в одному
+Device: a measurement within these limits passes the stage by itself,Прилад: замір у цих межах сам закриває етап
+Scan at Stage,Сканувати на етапі
+Blank Marked in a Branch,Заготовка з гілки маркування
+The worker scans this part at the stage of its operation. Off: the part is written off by the norm when the stage passes. Serial and batch parts must be scanned,"Працівник сканує деталь на етапі її операції. Вимкнено — деталь списується за нормою, коли етап пройдено. Серійні та партійні деталі сканувати обов'язково"
+"This part comes as a unit of a blank branch of the process route, marked there and installed at the stage the branch joins","Деталь приходить виробом гілки-заготовки маршруту: маркується там і ставиться на етапі, де гілка приєднується"
+{0} has serial numbers or batches: tick «Scan at Stage» in the bill of materials,{0} має серійні номери чи партії: позначте «Сканувати на етапі» в нормі
+{0}: «Scan at Stage» is only for serial or batch parts,{0}: «Сканувати на етапі» — лише для серійних чи партійних деталей
+{0}: a blank is one piece without serial numbers or batches,{0}: заготовка — одна штука без серійних номерів і партій
+"{0}: a blank at operation {1}, but no blank branch joins there","{0}: заготовка на операції {1}, але жодна гілка-заготовка туди не приєднується"
+blank,заготовка
+scan,сканувати
+blank from the marking branch,заготовка з гілки маркування

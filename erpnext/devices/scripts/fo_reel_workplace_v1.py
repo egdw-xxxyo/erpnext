@@ -51,6 +51,7 @@ def _definition(name, states, transitions, context_fields, measured=False):
 		"doctype": "Workplace Script",
 		"script_name": name,
 		"is_active": 0,
+		"otdr_session": int(name == RECEIVING_SCRIPT),
 		"script": _main(name, measured),
 		"states": [{**row, "on_enter_script": _state_body(row["state"])} for row in states],
 		"transitions": [_transition(*row) for row in transitions],
@@ -253,6 +254,7 @@ def inventory():
 		"doctype": "Workplace Script",
 		"script_name": INVENTORY_SCRIPT,
 		"is_active": 0,
+		"otdr_session": 1,
 		"script": INVENTORY_MAIN,
 		"states": [
 			{"state": "inventory", "label": "Інвентаризація волокна", "is_initial": 1},

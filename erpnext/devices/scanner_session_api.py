@@ -29,6 +29,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from erpnext.devices import scanner_relay
 from erpnext.devices.doctype.scanner.scanner_api import (
 	_clear_state,
 	_get_workplace_script,
@@ -58,6 +59,7 @@ SCAN_LOG_FIELDS = [
 	"status",
 	"resolved_action",
 	"scanner_state",
+	"relayed_from",
 	"target_doctype",
 	"target_document",
 	"result_message",
@@ -400,6 +402,7 @@ def _apply_context(value, context):
 IN_PURCHASE_ORDER = "_in_purchase_order"
 WITH_ITEMS = "_with_items"
 MARKED_WITH_UNITS = "_marked_with_units"
+REPAIR_REASONS_OF = "_repair_reasons_of"
 OPTIONAL = "\u2205 optional"
 
 
@@ -420,6 +423,11 @@ def _resolve_link_filters(doctype, filters):
 	room = cint(filters.pop(ROOM_FOR_PACKING, 0))
 	order = filters.pop(IN_PURCHASE_ORDER, None)
 	with_items = filters.pop(WITH_ITEMS, None)
+	reasons_of = filters.pop(REPAIR_REASONS_OF, None)
+	if doctype == "Repair Reason" and reasons_of not in (None, "", UNANSWERED):
+		from erpnext.manufacturing.flow.repair_reasons import for_unit
+
+		filters["name"] = ["in", for_unit(reasons_of) or [""]]
 	if cint(filters.pop(MARKED_WITH_UNITS, 0)) and doctype == "Item":
 		from erpnext.manufacturing.flow.marking import markable_items
 
@@ -753,7 +761,77 @@ def _read_session(scanner_row, probe_printer=False):
 		),
 		"expires_in": max(int(timeout - (time.time() - updated_at)), 0) if updated_at else None,
 		"context_fields": fields,
+		"header": _header(declared, context),
+		"handhelds": _relays(scanner_row),
+		**_panels(declared, context, scanner_row, root_script, frame.get("state")),
 	}
+
+
+def _linked(declared, context, doctype):
+	return next(
+		(
+			context.get(key)
+			for key, decl in declared.items()
+			if _link_doctype(decl) == doctype and context.get(key)
+		),
+		None,
+	)
+
+
+def _header_order(declared, context):
+	unit = _linked(declared, context, "Production Unit")
+	return (frappe.db.get_value("Production Unit", unit, "work_order") if unit else None) or _linked(
+		declared, context, "Work Order"
+	)
+
+
+def _header(declared, context):
+	order = _header_order(declared, context)
+	row = (
+		frappe.db.get_value(
+			"Work Order",
+			order,
+			["name", "sales_order", "production_item", "item_name", "qty", "produced_qty"],
+			as_dict=True,
+		)
+		if order
+		else None
+	)
+	sales_order = (row.sales_order if row else None) or _linked(declared, context, "Sales Order")
+	if not row and not sales_order:
+		return None
+	return {
+		"work_order": row.name if row else None,
+		"sales_order": sales_order,
+		"customer": frappe.db.get_value("Sales Order", sales_order, "customer_name") if sales_order else None,
+		"item_code": row.production_item if row else None,
+		"item_name": row.item_name if row else None,
+		"qty": flt(row.qty) if row else None,
+		"produced_qty": flt(row.produced_qty) if row else None,
+	}
+
+
+def _panels(declared, context, scanner_row, script, state):
+	session = frappe._dict(
+		linked=lambda doctype: _linked(declared, context, doctype),
+		context=context,
+		workplace=scanner_row.get("workplace"),
+		script=script,
+		state=state,
+	)
+	parts = [frappe.get_attr(path)(session) for path in frappe.get_hooks("scanner_session_panels")]
+	return {
+		key: [item for part in parts for item in part.get(key) or []] if isinstance(value, list) else value
+		for part in parts
+		for key, value in part.items()
+	}
+
+
+def _relays(scanner_row):
+	return [
+		{"name": row.name, "label": row.scanner_name or row.name}
+		for row in scanner_relay.handhelds_of(scanner_row.name)
+	]
 
 
 class _Blank(dict):
@@ -1308,6 +1386,9 @@ def set_scanner_workplace(scanner=None, workplace=None):
 	if row.workplace != workplace:
 		frappe.db.set_value("Scanner", row.name, "workplace", workplace)
 		_clear_state(row.name)
+	if cint(frappe.db.get_value("Scanner", row.name, "is_virtual")):
+		scanner_relay.detach(row.name)
+		scanner_relay.attach(row.name, workplace)
 	_touch_last_active(row.name)
 
 	row = _scanner_row(row.name)
@@ -1344,6 +1425,7 @@ def claim_virtual_scanner():
 
 	name = free[0][0]
 	frappe.db.set_value("Scanner", name, {"employee": employee, "workplace": None})
+	scanner_relay.detach(name)
 	_drop_session(name)
 	_touch_last_active(name)
 	return _claimed(name)
@@ -1373,6 +1455,7 @@ def forget_scanner(scanner=None):
 	owner = _owner_user(row.name)
 
 	frappe.db.set_value("Scanner", row.name, {"employee": None, "workplace": None})
+	scanner_relay.detach(row.name)
 	_drop_session(row.name)
 
 	row = _scanner_row(row.name)

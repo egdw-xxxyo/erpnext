@@ -131,7 +131,9 @@ class UnitPost {
 	bind_scan() {
 		const $code = this.$body.find(".up-code");
 		const open = (code) => code && this.open(code);
-		$code.on("keydown", (e) => e.key === "Enter" && open($code.val().trim()));
+		$code.on("keydown", (e) => {
+			if (e.key === "Enter") open($code.val().trim());
+		});
 		this.$body.find(".up-find").on("click", () => open($code.val().trim()));
 		this.$body.find(".up-camera").on("click", () => up_camera(open));
 		this.$body.find(".up-new").on("click", () => this.new_unit());
@@ -501,15 +503,19 @@ class UnitPost {
 			<div class="up-actions">
 				<button class="btn btn-success up-pass"><i class="fa fa-check"></i> ${__("Passed")}</button>
 				${this.repair_html()}
-				<button class="btn btn-default up-cancel">${__("Cancel")}</button>
+				${this.unit.open?.can_cancel ? `<button class="btn btn-default up-cancel">${__("Cancel")}</button>` : ""}
 			</div>
 		`;
 	}
 
 	repair_html() {
-		return `<button class="btn btn-warning up-repair"><i class="fa fa-wrench"></i> ${__(
-			"Send to Repair"
-		)}</button>${
+		return `${
+			this.unit.open?.can_repair
+				? `<button class="btn btn-warning up-repair"><i class="fa fa-wrench"></i> ${__(
+						"Send to Repair"
+				  )}</button>`
+				: ""
+		}${
 			this.unit.open?.can_break
 				? `<button class="btn btn-danger up-break"><i class="fa fa-chain-broken"></i> ${__(
 						"Fiber Break"
@@ -549,13 +555,7 @@ class UnitPost {
 		this.files = [];
 		$card.find(".up-begin").on("click", () => this.begin());
 		$card.find(".up-pass").on("click", () => this.finish("Passed"));
-		$card
-			.find(".up-repair")
-			.on("click", () =>
-				frappe.confirm(__("Send unit {0} to repair?", [up_esc(this.unit.name)]), () =>
-					this.finish("Repair")
-				)
-			);
+		$card.find(".up-repair").on("click", () => this.send_to_repair());
 		$card
 			.find(".up-undo")
 			.on("click", () =>
@@ -575,7 +575,9 @@ class UnitPost {
 				this.$body.find(".up-component").trigger("focus")
 			);
 		const $component = $card.find(".up-component");
-		$component.on("keydown", (e) => e.key === "Enter" && install($component.val().trim()));
+		$component.on("keydown", (e) => {
+			if (e.key === "Enter") install($component.val().trim());
+		});
 		$card.find(".up-install").on("click", () => install($component.val().trim()));
 		$card.find(".up-component-camera").on("click", () => up_camera(install));
 		$card
@@ -613,8 +615,31 @@ class UnitPost {
 		});
 	}
 
-	finish(result, length = null) {
-		return this.act("finish", { result, length });
+	finish(result, length = null, extra = {}) {
+		return this.act("finish", { result, length, ...extra });
+	}
+
+	send_to_repair() {
+		const reasons = this.unit.open.repair_reasons || [];
+		frappe.prompt(
+			[
+				{
+					fieldname: "repair_reason",
+					fieldtype: "Select",
+					label: __("Repair Reason"),
+					options: ["", ...reasons].join("\n"),
+				},
+				{ fieldname: "comment", fieldtype: "Small Text", label: __("Comment") },
+			],
+			(values) => {
+				if (!values.repair_reason && !(values.comment || "").trim()) {
+					frappe.throw(__("Choose the reason or write a comment"));
+				}
+				this.finish("Repair", null, values);
+			},
+			__("Send unit {0} to repair", [up_esc(this.unit.name)]),
+			__("Send to Repair")
+		);
 	}
 
 	break_unit() {

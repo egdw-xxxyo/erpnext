@@ -61,6 +61,7 @@ class ProcessRoute(Document):
 		self.validate_branches()
 		self.validate_inspections()
 		self.validate_hooks()
+		self.validate_buttons()
 		self.validate_boms()
 		self.validate_locked_stages()
 
@@ -71,7 +72,11 @@ class ProcessRoute(Document):
 		operations = [row.operation for row in self.stages]
 		repeated = sorted({operation for operation in operations if operations.count(operation) > 1})
 		if repeated:
-			frappe.throw(_("An operation can be only one stage: {0}").format(", ".join(repeated)))
+			frappe.throw(
+				_(
+					"An operation can be only one stage: {0}. For parallel lines create a separate operation per line, for example «Print housing» and «Print lid»"
+				).format(", ".join(repeated))
+			)
 
 	def validate_branches(self):
 		names = [row.branch_name for row in self.branches]
@@ -118,7 +123,7 @@ class ProcessRoute(Document):
 		[
 			frappe.throw(_("Row {0}: choose what is measured").format(row.idx))
 			for row in self.stages
-			if row.inspection == "Manual" and not row.inspection_template
+			if row.inspection and not row.inspection_template
 		]
 		[
 			frappe.throw(_("Row {0}: inspect every unit or every Nth, N from 1").format(row.idx))
@@ -231,6 +236,23 @@ class ProcessRoute(Document):
 	def bom_stages(self):
 		return [row for row in self.stages if not row.branch or self.branch_row(row.branch).tracks == "Unit"]
 
+	def validate_buttons(self):
+		hooked = {row.operation for row in self.stage_hooks if row.event == actions.BREAK}
+		no_hook = [row.stage_name for row in self.stages if row.allow_break and row.operation not in hooked]
+		no_button = [row.stage_name for row in self.stages if not row.allow_break and row.operation in hooked]
+		if no_hook:
+			frappe.throw(
+				_(
+					"Stages {0} have the «Break» button but no Break hook: add the hook or turn the button off"
+				).format(", ".join(no_hook))
+			)
+		if no_button:
+			frappe.throw(
+				_(
+					"Stages {0} have a Break hook but the «Break» button is off: turn it on or remove the hook"
+				).format(", ".join(no_button))
+			)
+
 	def validate_locked_stages(self):
 		before = self.get_doc_before_save()
 		if not before or before.status == "Draft" or not self.has_live_units():
@@ -266,5 +288,5 @@ def layout_of(doc):
 	return (
 		_rows(doc.stages, STAGE_FIELDS),
 		_rows(doc.branches, BRANCH_FIELDS),
-		_rows(doc.stage_hooks, HOOK_FIELDS),
+		_rows([row for row in doc.stage_hooks if row.action == actions.ENTER_STOCK], HOOK_FIELDS),
 	)

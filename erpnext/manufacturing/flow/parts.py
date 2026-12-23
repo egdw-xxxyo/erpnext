@@ -53,7 +53,7 @@ def _make_up(route, branch, bom):
 	}
 	return sorted(
 		(code, operation, round(qty, 6))
-		for code, operation, qty in requirements.bom_items(bom)
+		for code, operation, qty, _flags in requirements.bom_items(bom)
 		if operation in operations
 	)
 

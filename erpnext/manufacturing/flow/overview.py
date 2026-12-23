@@ -126,7 +126,7 @@ def _order_demand(orders):
 	return [
 		(code, operation, qty * _left(order))
 		for order in orders
-		for code, operation, qty in requirements.work_order_items(order.name)
+		for code, operation, qty, _flags in requirements.work_order_items(order.name)
 	]
 
 
@@ -353,6 +353,8 @@ def _norms(doc, bom):
 			"item_name": row.item_name,
 			"qty": flt(row.qty, 6),
 			"uom": row.uom,
+			"scan": row.scan,
+			"blank": row.blank,
 		}
 		for row in requirements.layout(doc.name, requirements.bom_items(bom))
 	]

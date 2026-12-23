@@ -12,9 +12,17 @@ SCAN = "Scan"
 FIELD = "Field"
 OTDR = "OTDR"
 NEW_UNIT = "New Unit"
-ACTIONS = (SCAN, FIELD, OTDR, NEW_UNIT)
+TICK = "Tick"
+ACTIONS = (SCAN, FIELD, OTDR, NEW_UNIT, TICK)
 UNIT_PLACEHOLDER = "{unit}"
-DOCUMENTS = ("Stock Entry", "Purchase Receipt", "Quality Inspection", "Print Job")
+DOCUMENTS = (
+	"Stock Entry",
+	"Purchase Receipt",
+	"Quality Inspection",
+	"Disposal Act",
+	"Warehouse Count",
+	"Print Job",
+)
 
 
 def _json_safe(value):
@@ -46,7 +54,10 @@ def _employee(employee):
 
 
 def _scanner(run, post):
-	if post not in run.scanners:
+	if not frappe.db.get_value("Workplace", post, "is_active"):
+		frappe.throw(_("Workplace {0} is disabled: the post does nothing until it is enabled").format(post))
+	if post not in run.scanners or not frappe.db.exists("Scanner", run.scanners[post]):
+		run.post = None
 		run.scanners[post] = (
 			frappe.get_doc(
 				{
@@ -68,13 +79,25 @@ def _scanner(run, post):
 
 
 def _code(run, code):
-	return (code or "").replace(UNIT_PLACEHOLDER, run.unit or "")
+	code = "" if code is None else str(code)
+	if UNIT_PLACEHOLDER in code and not run.unit:
+		frappe.throw(_("The run has no unit yet: first mark a blank, scan a unit or add a new unit"))
+	return code.replace(UNIT_PLACEHOLDER, run.unit or "")
 
 
 def _scan(run, step):
 	from erpnext.devices.scanner_session_api import send_scan
 
-	return send_scan(_scanner(run, step.post), _code(run, step.code))
+	reply = send_scan(_scanner(run, step.post), _code(run, step.code))
+	result = reply.get("result") or {}
+	target = (
+		frappe.db.get_value(
+			"Scanner Scan Log Entry", result["scan_log"], ["target_doctype", "target_document"], as_dict=True
+		)
+		if result.get("scan_log")
+		else None
+	)
+	return {**reply, "result": {**result, **(target or {})}}
 
 
 def _field(run, step):
@@ -109,7 +132,29 @@ def _new_unit(run, step):
 	return {"result": {"success": True, "message": _("New unit {0}").format(name), "target_document": name}}
 
 
-HANDLERS = {SCAN: _scan, FIELD: _field, OTDR: _otdr, NEW_UNIT: _new_unit}
+def _tick(run, step):
+	from erpnext.manufacturing.flow.checklist import tick_step
+
+	done = cint(step.value if step.value not in (None, "") else 1)
+	session = tick_step(_scanner(run, step.post), step.code, done)
+	text = next(
+		(
+			row.get("text")
+			for row in (session.get("checklist") or {}).get("steps") or []
+			if row.get("id") == step.code
+		),
+		step.note or step.code,
+	)
+	return {
+		"result": {
+			"success": True,
+			"message": (_("Ticked: {0}") if done else _("Unticked: {0}")).format(text),
+		},
+		"session": session,
+	}
+
+
+HANDLERS = {SCAN: _scan, FIELD: _field, OTDR: _otdr, NEW_UNIT: _new_unit, TICK: _tick}
 
 
 def _documents():
@@ -242,7 +287,7 @@ def _run_step(run, step):
 			"idx": step.idx,
 			"action": step.action,
 			"post": step.post,
-			"code": _code(run, step.code),
+			"code": str(step.code or "").replace(UNIT_PLACEHOLDER, run.unit or UNIT_PLACEHOLDER),
 			"success": result.get("success") is not False,
 			"message": result.get("message"),
 			"error": result.get("error"),
@@ -271,15 +316,34 @@ def _check(steps):
 		frappe.throw(_("Step {0}: choose the workplace").format(missing[0].idx))
 
 
-def simulate(steps, employee=None):
+def _tablet(run, post):
+	from erpnext.devices.scanner_session_api import get_scanner_session
+
+	if not post:
+		return None
+	frappe.local.message_log = []
+	try:
+		return _json_safe({**get_scanner_session(_scanner(run, post)), "unit_card": _unit(run.unit)})
+	except Exception as error:
+		return {"error": frappe.utils.strip_html_tags(str(error) or type(error).__name__), "workplace": post}
+	finally:
+		frappe.local.message_log = []
+
+
+def _simulate(steps, employee=None, post=None):
 	frappe.only_for(("Manufacturing Manager", "System Manager"))
 	steps = _steps(steps)
 	_check(steps)
 	run = frappe._dict(employee=_employee(employee), scanners={}, post=None, unit=None)
 	with _sandbox():
 		results = [_run_step(run, step) for step in steps]
+		tablet = _tablet(run, post)
 	[_forget_scanner(value) for value in run.scanners.values()]
-	return results
+	return results, tablet
+
+
+def simulate(steps, employee=None):
+	return _simulate(steps, employee)[0]
 
 
 def _forget_scanner(name):
@@ -292,6 +356,12 @@ def _forget_scanner(name):
 @frappe.whitelist(methods=["POST"])
 def run_steps(steps: str | list, employee: str | None = None):
 	return simulate(frappe.parse_json(steps) or [], employee)
+
+
+@frappe.whitelist(methods=["POST"])
+def play(steps: str | list, employee: str | None = None, post: str | None = None):
+	results, tablet = _simulate(frappe.parse_json(steps) or [], employee, post)
+	return {"results": results, "tablet": tablet}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -312,13 +382,23 @@ def _route_posts(route):
 		{row.parent for row in rows},
 		key=lambda post: min(order[r.operation].idx for r in rows if r.parent == post),
 	)
+	served = {
+		post: [
+			order[r.operation]
+			for r in sorted((r for r in rows if r.parent == post), key=lambda r: order[r.operation].idx)
+		]
+		for post in posts
+	}
 	return [
 		{
 			"post": post,
-			"stages": [
-				f"{order[r.operation].idx}. {order[r.operation].stage_name}"
-				for r in sorted((r for r in rows if r.parent == post), key=lambda r: order[r.operation].idx)
-			],
+			"disabled": not frappe.db.get_value("Workplace", post, "is_active"),
+			"stages": [f"{stage.idx}. {stage.stage_name}" for stage in served[post]],
+			"stage_names": [stage.stage_name for stage in served[post]],
+			"first_stage": served[post][0].idx,
+			"branch": served[post][0].branch or "",
+			"workstation": any(stage.needs_workstation for stage in served[post]),
+			"device": any(stage.inspection == "Device" for stage in served[post]),
 		}
 		for post in posts
 	]
@@ -337,7 +417,7 @@ def _parts(route):
 			"codes": _codes(row),
 		}
 		for row in layout
-		if row.has_serial_no or row.has_batch_no
+		if row.scan
 	]
 
 
@@ -363,31 +443,78 @@ def _codes(row):
 	return [name for name, _qty in sorted(held.items(), key=lambda pair: -pair[1])][:8]
 
 
-@frappe.whitelist()
-def palette(route: str):
-	frappe.has_permission("Process Route", "read", throw=True)
-	from erpnext.manufacturing.flow import post_flow, routes
+def _command_labels():
+	from erpnext.manufacturing.flow import post_flow
 	from erpnext.manufacturing.flow import scanner as flow_scanner
 
-	doc = routes.route_doc(route)
+	return [
+		{"code": code, "label": _(flow_scanner.COMMANDS[code][0])}
+		for code in dict.fromkeys(command for _source, command, _target in post_flow.COMMANDS)
+		if code in flow_scanner.COMMANDS
+	] + [
+		{"code": row.barcode_id, "label": row.name}
+		for row in frappe.get_all("Scanner Command", fields=["name", "barcode_id"], order_by="name")
+		if row.barcode_id
+	]
+
+
+def _common_palette():
 	return {
-		"posts": _route_posts(doc),
 		"workplaces": frappe.get_all("Workplace", filters={"is_active": 1}, pluck="name", order_by="name"),
-		"commands": [
-			{"code": code, "label": _(flow_scanner.COMMANDS[code][0])}
-			for code in dict.fromkeys(command for _source, command, _target in post_flow.COMMANDS)
-		]
-		+ [
-			{"code": row.barcode_id, "label": row.name}
-			for row in frappe.get_all("Scanner Command", fields=["name", "barcode_id"], order_by="name")
-			if row.barcode_id and not row.barcode_id.startswith("CMD-PU-")
-		],
+		"commands": list({row["code"]: row for row in _command_labels()}.values()),
 		"workstations": [
 			{"code": row.barcode or row.name, "label": row.name}
 			for row in frappe.get_all(
 				"Workstation", filters={"disabled": 0}, fields=["name", "barcode"], order_by="name"
 			)
 		],
+		"employee": frappe.db.get_value("Employee", {"user_id": frappe.session.user}, "name"),
+	}
+
+
+def _due_post(route, stage, posts):
+	serving = [row for row in posts if stage and f"{stage.idx}. {stage.stage_name}" in row["stages"]]
+	return next((row["post"] for row in serving if not row["disabled"]), None) or (
+		serving[0]["post"] if serving else None
+	)
+
+
+def _units_in_work(route, posts):
+	from erpnext.manufacturing.flow import engine, routes
+
+	units = frappe.get_all(
+		"Production Unit",
+		filters={"route": route.name, "status": "In Work"},
+		pluck="name",
+		order_by="creation desc",
+		limit=50,
+	)
+	return [
+		{
+			"unit": unit.name,
+			"work_order": unit.work_order,
+			"stage": f"{stage.idx}. {stage.stage_name}" if stage else "",
+			"started": bool(row),
+			"post": _due_post(route, stage, posts),
+		}
+		for unit in (frappe.get_doc("Production Unit", name) for name in units)
+		for row in [engine.open_row(unit)]
+		for number in [row.stage_no if row else unit.next_stage]
+		for stage in [routes.stage(unit.route, number) if 0 < (number or 0) <= len(route.stages) else None]
+		if stage
+	]
+
+
+def _route_palette(route):
+	from erpnext.manufacturing.flow import post_flow, routes
+
+	doc = routes.route_doc(route)
+	posts = _route_posts(doc)
+	return {
+		"kind": "route",
+		"title": doc.get("route_name") or doc.name,
+		"posts": posts,
+		"units": _units_in_work(doc, posts),
 		"parts": _parts(doc),
 		"fields": [{"key": row["key"], "label": _(row["label"])} for row in post_flow.CONTEXT_FIELDS],
 		"work_orders": frappe.get_all(
@@ -401,5 +528,54 @@ def palette(route: str):
 			order_by="creation desc",
 			limit=20,
 		),
-		"employee": frappe.db.get_value("Employee", {"user_id": frappe.session.user}, "name"),
 	}
+
+
+def _flow_items(flow):
+	from erpnext.stock.warehouse_flow import _group_items
+
+	named = [row.item_code for row in flow.items]
+	return list(
+		dict.fromkeys([*named, *(sorted(_group_items(flow.item_group))[:30] if flow.item_group else [])])
+	)
+
+
+def _flow_palette(name):
+	from erpnext.stock import warehouse_flow
+
+	flow = frappe.get_doc("Warehouse Flow", name)
+	items = [
+		frappe._dict(row)
+		for row in frappe.get_all(
+			"Item",
+			filters={"name": ("in", _flow_items(flow) or [""])},
+			fields=["name as item_code", "has_serial_no", "has_batch_no"],
+		)
+	]
+	return {
+		"kind": "flow",
+		"title": flow.flow_name or flow.name,
+		"posts": [
+			{"post": post, "stages": [_("Warehouse flow")]}
+			for post in frappe.get_all(
+				"Workplace", filters={"warehouse_flow": name}, pluck="name", order_by="name"
+			)
+		],
+		"parts": [
+			{"item_code": row.item_code, "stage_no": None, "qty": 1, "codes": _codes(row)}
+			for row in items
+			if row.has_serial_no or row.has_batch_no
+		],
+		"items": [row.item_code for row in items],
+		"fields": [{"key": row["key"], "label": _(row["label"])} for row in warehouse_flow.CONTEXT_FIELDS],
+		"work_orders": [],
+	}
+
+
+@frappe.whitelist()
+def palette(route: str | None = None, flow: str | None = None):
+	if flow:
+		frappe.has_permission("Warehouse Flow", "read", throw=True)
+		return {**_common_palette(), **_flow_palette(flow)}
+	frappe.has_permission("Process Route", "read", throw=True)
+	return {**_common_palette(), **_route_palette(route)}

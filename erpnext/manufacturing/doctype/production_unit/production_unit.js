@@ -36,20 +36,50 @@ const return_to_stage = (frm) =>
 		)
 	);
 
+const salvage_label = (c) =>
+	[
+		`${c.item_name || c.item_code}`,
+		c.serial_no || c.batch_no || "",
+		`× ${c.qty} ${c.uom || ""}`,
+		c.to ? `→ ${c.to}` : "",
+	]
+		.filter(Boolean)
+		.map(frappe.utils.escape_html)
+		.join(" · ");
+
+const salvage_field = (salvageable) =>
+	salvageable.length
+		? [
+				{
+					fieldname: "keep",
+					fieldtype: "MultiCheck",
+					label: __("Survived: return to stock"),
+					columns: 1,
+					options: salvageable.map((c) => ({ label: salvage_label(c), value: c.name })),
+					description: __(
+						"Tick the components that survived: they go back to the warehouse they came from. Everything else is written off. Remove surviving parts first with Remove Part."
+					),
+				},
+		  ]
+		: [];
+
 const scrap_unit = (frm) =>
-	frappe.prompt(
-		[
-			repair_note_field(frm),
-			{
-				fieldtype: "HTML",
-				options: `<div class="text-muted small">${__(
-					"The unit is closed and its components are written off. This cannot be undone here."
-				)}</div>`,
-			},
-		],
-		(values) => decide_repair(frm, "scrap", { note: values.note }),
-		__("Scrap Unit"),
-		__("Scrap Unit")
+	frappe.xcall(`${REPAIR_METHOD}.salvageable`, { unit_name: frm.doc.name }).then((salvageable) =>
+		frappe.prompt(
+			[
+				repair_note_field(frm),
+				...salvage_field(salvageable),
+				{
+					fieldtype: "HTML",
+					options: `<div class="text-muted small">${__(
+						"The unit is closed and its components are written off. This cannot be undone here."
+					)}</div>`,
+				},
+			],
+			(values) => decide_repair(frm, "scrap", { note: values.note, keep: values.keep || [] }),
+			__("Scrap Unit"),
+			__("Scrap Unit")
+		)
 	);
 
 const detach_part = (frm) =>
@@ -86,7 +116,25 @@ const genealogy_component = (c) => `
 		<span class="text-muted">${genealogy_esc(c.serial_no || c.batch_no || "")} × ${c.qty} ${genealogy_esc(
 	c.uom || ""
 )} · ${__("stage {0}", [c.stage_no])}</span>
+		${
+			c.returned
+				? `<span class="indicator-pill green">${genealogy_esc(
+						__("Returned to {0}", [c.returned_to])
+				  )}</span>`
+				: ""
+		}
 		${c.unit ? genealogy_tree(c.unit) : ""}
+	</li>`;
+
+const genealogy_unfit = (c) => `
+	<li>
+		${erpnext.entity.item({ item_code: c.item_code, item_name: c.item_name }, { size: 18 })}
+		<span class="text-muted">${genealogy_esc(c.serial_no || c.batch_no || "")} × ${c.qty} ${genealogy_esc(
+	c.uom || ""
+)}</span>
+		<span class="indicator-pill red">${genealogy_esc(
+			__("Unfit at {0}: {1}", [c.stage_name, c.employee_name || "-"])
+		)}</span>
 	</li>`;
 
 const genealogy_tree = (node) => `
@@ -99,7 +147,7 @@ const genealogy_tree = (node) => `
 			<ul>${
 				(node.components || []).map(genealogy_component).join("") ||
 				`<li class="text-muted">${__("No components")}</li>`
-			}</ul>
+			}${(node.unfit || []).map(genealogy_unfit).join("")}</ul>
 		</li>
 	</ul>`;
 
@@ -114,8 +162,28 @@ const render_genealogy = (frm) =>
 			);
 		});
 
+const last_repair = (frm) => [...(frm.doc.stages || [])].reverse().find((row) => row.result === "Repair");
+
+const show_repair_reason = (frm) => {
+	const row = frm.doc.status === "Under Repair" && last_repair(frm);
+	if (!row) return;
+	const esc = frappe.utils.escape_html;
+	frm.set_intro(
+		[
+			__("Sent to repair at stage {0}", [esc(row.stage_name)]),
+			row.repair_reason ? `${__("Reason")}: ${esc(row.repair_reason)}` : "",
+			row.reason ? `${__("Comment")}: ${esc(row.reason)}` : "",
+			row.employee_name ? esc(row.employee_name) : "",
+		]
+			.filter(Boolean)
+			.join(" · "),
+		"orange"
+	);
+};
+
 frappe.ui.form.on("Production Unit", {
 	refresh(frm) {
+		show_repair_reason(frm);
 		if (!frm.is_new()) {
 			render_genealogy(frm);
 			frm.add_custom_button(__("Unit Genealogy"), () =>
