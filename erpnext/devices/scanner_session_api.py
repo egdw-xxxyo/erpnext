@@ -1371,7 +1371,7 @@ def get_my_workplaces():
 
 
 @frappe.whitelist(methods=["POST"])
-def set_scanner_workplace(scanner=None, workplace=None):
+def set_scanner_workplace(scanner: str | None = None, workplace: str | None = None):
 	"""What scanning a workplace barcode does, from the app.
 
 	The state is dropped: it belongs to the previous workplace's script and its states
@@ -1445,7 +1445,7 @@ def _claimed(scanner_name):
 
 
 @frappe.whitelist(methods=["POST"])
-def forget_scanner(scanner=None):
+def forget_scanner(scanner: str | None = None):
 	"""Let go of the scanner: unassign it and reset its state.
 
 	The same outcome as the idle expiry, on demand. A physical scanner is claimed again by
