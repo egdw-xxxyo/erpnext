@@ -75,3 +75,16 @@ frappe.ui.form.on("Delivery Note Package", {
 		}
 	},
 });
+
+// Cancelling the document that shipped a box puts the box back to Packed (server `revert_shipped`);
+// the box itself is never cancelled with it, so keep it out of the "Cancel All Documents" dialog.
+["Delivery Note", "Sales Invoice", "Stock Entry"].forEach((doctype) => {
+	frappe.ui.form.on(doctype, {
+		refresh(frm) {
+			const ignored = frm.ignore_doctypes_on_cancel_all || [];
+			if (!ignored.includes("Package")) {
+				frm.ignore_doctypes_on_cancel_all = [...ignored, "Package"];
+			}
+		},
+	});
+});
