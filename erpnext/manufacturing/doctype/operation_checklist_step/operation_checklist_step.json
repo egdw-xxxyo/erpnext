@@ -1,0 +1,40 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "istable": 1,
+ "module": "Manufacturing",
+ "name": "Operation Checklist Step",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "modified": "2026-12-22 12:00:00.000000",
+ "permissions": [],
+ "states": [],
+ "links": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "field_order": [
+  "step",
+  "required"
+ ],
+ "fields": [
+  {
+   "fieldname": "step",
+   "fieldtype": "Small Text",
+   "label": "Step",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 8
+  },
+  {
+   "fieldname": "required",
+   "fieldtype": "Check",
+   "label": "Required",
+   "default": "1",
+   "in_list_view": 1,
+   "columns": 2
+  }
+ ]
+}

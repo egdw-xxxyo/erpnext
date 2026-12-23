@@ -10,6 +10,8 @@
   "item_name",
   "operation",
   "operation_row_id",
+  "scan_at_stage",
+  "flow_blank",
   "column_break_3",
   "do_not_explode",
   "bom_no",
@@ -322,13 +324,31 @@
    "fieldtype": "Check",
    "label": "Is Phantom Item",
    "read_only": 1
+  },
+  {
+   "fieldname": "scan_at_stage",
+   "fieldtype": "Check",
+   "label": "Scan at Stage",
+   "default": "0",
+   "allow_on_submit": 1,
+   "depends_on": "eval:parent.with_operations == 1",
+   "description": "The worker scans this part at the stage of its operation. Off: the part is written off by the norm when the stage passes. Serial and batch parts must be scanned"
+  },
+  {
+   "fieldname": "flow_blank",
+   "fieldtype": "Check",
+   "label": "Blank Marked in a Branch",
+   "default": "0",
+   "allow_on_submit": 1,
+   "depends_on": "eval:parent.with_operations == 1",
+   "description": "This part comes as a unit of a blank branch of the process route, marked there and installed at the stage the branch joins"
   }
  ],
  "idx": 1,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-08-07 17:31:31.732720",
+ "modified": "2026-12-23 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "BOM Item",

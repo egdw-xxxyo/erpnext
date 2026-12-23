@@ -13,12 +13,20 @@ STATUSES = ("Needs Inspection", "Passed", "Failed", RETURNED)
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
+	filters.attribute = filters.attribute or THICKNESS_ATTRIBUTE
+	filters.attribute_value = filters.attribute_value or filters.thickness
 	reels = [reel for reel in _reels(filters) if (reel.km > 0 or filters.show_empty) and _fits(reel, filters)]
 	summary = [*_unmeasured_summary(reels), *_gap_summary(reels)]
 	if filters.view == BY_REEL:
-		return _reel_columns(), reels, None, None, summary
+		return _reel_columns(filters.attribute), reels, None, None, summary
 	empty = [(0, 0)] if filters.show_empty else []
-	return _range_columns(), _range_rows(reels, [*empty, *_bounds(filters.ranges)]), None, None, summary
+	return (
+		_range_columns(filters.attribute),
+		_range_rows(reels, [*empty, *_bounds(filters.ranges)]),
+		None,
+		None,
+		summary,
+	)
 
 
 def _unmeasured_summary(reels):
@@ -90,7 +98,12 @@ def _batches(filters):
 				("item", "=", filters.item_code),
 				("supplier", "=", filters.supplier),
 				("batch_manufacturer", "=", filters.manufacturer),
-				("item", "in", filters.thickness and (_with_thickness(filters.thickness) or [""])),
+				(
+					"item",
+					"in",
+					filters.attribute_value
+					and (_with_value(filters.attribute, filters.attribute_value) or [""]),
+				),
 				("needs_measurement", "=", filters.needs_measurement and 1),
 				("creation", ">=", filters.from_date),
 				("creation", "<", filters.to_date and frappe.utils.add_days(filters.to_date, 1)),
@@ -122,13 +135,13 @@ def _as_list(value):
 	return frappe.parse_json(value) if isinstance(value, str) and value.startswith("[") else value
 
 
-def _with_thickness(value):
+def _with_value(attribute, value):
 	values = _as_list(value)
 	return frappe.get_all(
 		"Item Variant Attribute",
 		filters={
 			"parenttype": "Item",
-			"attribute": THICKNESS_ATTRIBUTE,
+			"attribute": attribute,
 			"attribute_value": ("in", values) if isinstance(values, list) else values,
 		},
 		pluck="parent",
@@ -136,11 +149,11 @@ def _with_thickness(value):
 
 
 @frappe.whitelist()
-def thickness_options(txt: str | None = None):
+def attribute_options(attribute: str | None = None, txt: str | None = None):
 	frappe.has_permission("Batch", "read", throw=True)
 	values = frappe.get_all(
 		"Item Attribute Value",
-		filters={"parent": THICKNESS_ATTRIBUTE, "parenttype": "Item Attribute"},
+		filters={"parent": attribute or THICKNESS_ATTRIBUTE, "parenttype": "Item Attribute"},
 		fields=["attribute_value"],
 		order_by="idx",
 		pluck="attribute_value",
@@ -148,13 +161,13 @@ def thickness_options(txt: str | None = None):
 	return [{"value": value, "description": ""} for value in values if (txt or "").lower() in value.lower()]
 
 
-def _thickness(items):
+def _attribute_values(attribute, items):
 	return dict(
 		frappe.get_all(
 			"Item Variant Attribute",
 			filters={
 				"parenttype": "Item",
-				"attribute": THICKNESS_ATTRIBUTE,
+				"attribute": attribute,
 				"parent": ("in", list(items) or [""]),
 			},
 			fields=["parent", "attribute_value"],
@@ -206,7 +219,7 @@ def _held(reels):
 def _reels(filters):
 	batches = [reel for reel in _batches(filters) if not filters.status or _status(reel) == filters.status]
 	stock, held = _stock(batches, filters.company), _held(batches)
-	thickness = _thickness({reel.item for reel in batches})
+	attribute_values = _attribute_values(filters.attribute, {reel.item for reel in batches})
 	return [
 		frappe._dict(
 			reel=reel.name,
@@ -220,7 +233,7 @@ def _reels(filters):
 			needs_measurement=cint(reel.needs_measurement),
 			gap_km=flt(reel.measured_km - reel.reel_km, 3) if reel.measured_km and reel.reel_km else None,
 			warehouse=warehouse,
-			thickness=thickness.get(reel.item),
+			attribute_value=attribute_values.get(reel.item),
 			manufacturer=reel.batch_manufacturer,
 			supplier=reel.supplier,
 			received_on=reel.creation.date(),
@@ -316,18 +329,18 @@ def _pair(prefix, label):
 	]
 
 
-def _range_columns():
+def _range_columns(attribute):
 	details = {"reel", "status", "km"}
 	return [
 		{"fieldname": "range", "label": _("Fiber Left"), "fieldtype": "Data", "width": 170},
 		*(column for status in STATUSES for column in _pair(frappe.scrub(status), _status_label(status))),
 		*_pair("total", _("Total")),
 		*_pair("unmeasured", _("Needs measurement")),
-		*(column for column in _reel_columns() if column["fieldname"] not in details),
+		*(column for column in _reel_columns(attribute) if column["fieldname"] not in details),
 	]
 
 
-def _reel_columns():
+def _reel_columns(attribute):
 	return [
 		{"fieldname": "reel", "label": _("Reel"), "fieldtype": "Link", "options": "Batch", "width": 160},
 		{"fieldname": "item_code", "label": _("Fiber"), "fieldtype": "Link", "options": "Item", "width": 180},
@@ -362,7 +375,7 @@ def _reel_columns():
 			"width": 120,
 		},
 		{"fieldname": "warehouse", "label": _("Warehouse"), "fieldtype": "Data", "width": 160},
-		{"fieldname": "thickness", "label": _("Thickness"), "fieldtype": "Data", "width": 100},
+		{"fieldname": "attribute_value", "label": _(attribute), "fieldtype": "Data", "width": 120},
 		{
 			"fieldname": "manufacturer",
 			"label": _("Manufacturer"),

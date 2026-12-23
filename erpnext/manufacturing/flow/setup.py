@@ -5,7 +5,9 @@ from pathlib import Path
 import frappe
 
 from erpnext.devices.scripts import unit_marking_workplace_v1
+from erpnext.manufacturing.flow.blank_post import COMMANDS as BLANK_COMMANDS
 from erpnext.manufacturing.flow.scanner import COMMANDS
+from erpnext.stock.warehouse_flow import COMMANDS as WAREHOUSE_COMMANDS
 
 
 def _free_name(label):
@@ -15,7 +17,7 @@ def _free_name(label):
 def seed_scanner_commands():
 	missing = [
 		(barcode, label, description)
-		for barcode, (label, description) in COMMANDS.items()
+		for barcode, (label, description) in {**COMMANDS, **BLANK_COMMANDS, **WAREHOUSE_COMMANDS}.items()
 		if not frappe.db.exists("Scanner Command", {"barcode_id": barcode})
 	]
 	[

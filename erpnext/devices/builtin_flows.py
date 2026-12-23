@@ -32,7 +32,9 @@ def for_workplace(workplace):
 
 
 def script_row(spec):
-	return frappe._dict(name=spec["name"], script=None, builtin=1)
+	return frappe._dict(
+		name=spec["name"], script=None, builtin=1, otdr_session=int(bool(spec.get("otdr_session")))
+	)
 
 
 def initial_state(spec):
@@ -53,9 +55,9 @@ def context_fields(spec):
 
 def transitions(spec, state):
 	return [
-		{"event": command, "to_state": target}
-		for source, command, target in spec["commands"]
-		if source == (state or initial_state(spec))
+		{"event": row[1], "to_state": row[2], **({"confirm": row[3]} if len(row) > 3 else {})}
+		for row in spec["commands"]
+		if row[0] == (state or initial_state(spec))
 	]
 
 

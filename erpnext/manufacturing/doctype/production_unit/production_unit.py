@@ -12,6 +12,9 @@ class ProductionUnit(Document):
 		from erpnext.manufacturing.doctype.production_unit_component.production_unit_component import (
 			ProductionUnitComponent,
 		)
+		from erpnext.manufacturing.doctype.production_unit_nonconformity.production_unit_nonconformity import (
+			ProductionUnitNonconformity,
+		)
 		from erpnext.manufacturing.doctype.production_unit_stage.production_unit_stage import (
 			ProductionUnitStage,
 		)
@@ -27,6 +30,7 @@ class ProductionUnit(Document):
 		material_qty: DF.Float
 		merged_into: DF.Link | None
 		next_stage: DF.Int
+		nonconforming: DF.Table[ProductionUnitNonconformity]
 		production_line: DF.Link | None
 		rewound_from: DF.Link | None
 		repair_note: DF.SmallText | None

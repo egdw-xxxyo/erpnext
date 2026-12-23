@@ -42,19 +42,37 @@ def rewinding_onto(unit_name):
 	)
 
 
-def _batch_warehouse(batch_no, item_code, unit, qty):
+def _batch_stock(batch_no, item_code):
 	from erpnext.stock.doctype.batch.batch import get_batch_qty
 
-	excluded = _excluded(unit)
-	stock_rows = [
-		row
+	return [
+		(row.get("warehouse"), flt(flt(row.get("qty")) - held_qty(batch_no, row.get("warehouse")), 6))
 		for row in get_batch_qty(batch_no=batch_no, item_code=item_code) or []
-		if row.get("warehouse") not in excluded
-		and flt(flt(row.get("qty")) - held_qty(batch_no, row.get("warehouse")), 6) >= qty
+		if flt(row.get("qty")) > 0
 	]
-	if not stock_rows:
-		frappe.throw(_("Batch {0} has less than {1} in stock").format(batch_no, qty))
-	return max(stock_rows, key=lambda row: flt(row.get("qty")))["warehouse"]
+
+
+def _batch_warehouse(batch_no, item_code, unit, qty):
+	excluded = _excluded(unit)
+	stock_rows = _batch_stock(batch_no, item_code)
+	free = [(warehouse, left) for warehouse, left in stock_rows if warehouse not in excluded]
+	where = ", ".join(f"{warehouse} ({left:g})" for warehouse, left in stock_rows)
+	if not free:
+		frappe.throw(
+			_("Batch {0} lies only in production or reject warehouses: {1}").format(batch_no, where)
+			if stock_rows
+			else _("Batch {0} is not in stock").format(batch_no)
+		)
+	if len(free) > 1:
+		frappe.throw(_("Batch {0} lies in several warehouses: {1}. Move it to one").format(batch_no, where))
+	warehouse, left = free[0]
+	if left < qty:
+		frappe.throw(
+			_("Batch {0} has {1} left in {2}, the stage needs {3}").format(
+				batch_no, f"{left:g}", warehouse, f"{qty:g}"
+			)
+		)
+	return warehouse
 
 
 def repair_unit(code):

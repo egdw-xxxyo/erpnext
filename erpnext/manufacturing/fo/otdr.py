@@ -50,7 +50,17 @@ def _source_batch(unit):
 def _measure(unit_name, workplace, employee, payload, cfg, log):
 	row = _ensure_open(unit_name, workplace.name, employee)
 	unit = frappe.get_doc("Production Unit", unit_name)
-	qi = spool_qc.build_quality_inspection(unit.item_code, payload, cfg, log, batch_no=_source_batch(unit))
+	stage = routes.stage(unit.route, row.stage_no)
+	if not stage.inspection_template:
+		frappe.throw(_("Stage {0} has no measurement").format(stage.stage_name))
+	qi = spool_qc.build_quality_inspection(
+		unit.item_code,
+		payload,
+		cfg,
+		log,
+		batch_no=_source_batch(unit),
+		template=stage.inspection_template,
+	)
 	if not qi:
 		return None
 	qi.flags.ignore_permissions = True

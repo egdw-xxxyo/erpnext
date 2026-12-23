@@ -4,7 +4,16 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_datetime, now_datetime
 
-from erpnext.manufacturing.flow import actions, marking, parts, requirements, routes, sampling, stock
+from erpnext.manufacturing.flow import (
+	actions,
+	active_order,
+	marking,
+	parts,
+	requirements,
+	routes,
+	sampling,
+	stock,
+)
 
 RESULTS = ("Passed", "Repair", "Break")
 LIVE_WORK_ORDER = ("Not Started", "In Process")
@@ -120,6 +129,7 @@ def first_stage(work_order, workplace, unit_name):
 	route = routes.active_route(wo.bom_no)
 	requirements.check_layout(route, wo.bom_no)
 	stage = routes.entry(route, workplace, wo.bom_no, unit_name)
+	active_order.check_room(wo.name, stage)
 	if stage.branch:
 		marking.check_not_blank(unit_name)
 	else:
@@ -301,11 +311,30 @@ def _started_row(unit):
 	return row
 
 
+BUTTONS = {
+	"allow_repair": "Send to Repair",
+	"allow_cancel": "Cancel the Stage",
+	"allow_break": "Break",
+	"allow_unfit": "Unfit Part",
+}
+RESULT_BUTTONS = {"Repair": "allow_repair", "Break": "allow_break"}
+
+
+def check_button(stage, flag):
+	if not stage.get(flag):
+		frappe.throw(
+			_("Stage {0} has no «{1}» button: enable it on the stage of the route").format(
+				stage.stage_name, _(BUTTONS[flag])
+			)
+		)
+
+
 @atomic
 def cancel_stage(unit_name):
 	unit = frappe.get_doc("Production Unit", unit_name)
 	row = _started_row(unit)
 	stage = routes.stage(unit.route, row.stage_no)
+	check_button(stage, "allow_cancel")
 	row.update({"finished_on": now_datetime(), "result": "Cancelled"})
 	unit.set("components", [c for c in unit.components if not c.reserved])
 	unit.material_qty = material_qty(unit)
@@ -401,12 +430,16 @@ def reopen_stage(unit_name, workplace):
 
 
 @atomic
-def finish_stage(unit_name, result, reason=None, quality_inspection=None, employee=None, length=None):
+def finish_stage(
+	unit_name, result, reason=None, quality_inspection=None, employee=None, length=None, repair_reason=None
+):
 	if result not in RESULTS:
 		frappe.throw(_("Unknown stage result {0}").format(result))
 	unit = frappe.get_doc("Production Unit", unit_name)
 	row = _started_row(unit)
 	stage = routes.stage(unit.route, row.stage_no)
+	if result in RESULT_BUTTONS:
+		check_button(stage, RESULT_BUTTONS[result])
 	row.quality_inspection = quality_inspection or row.quality_inspection
 	if result == "Passed":
 		_check_pass(unit, row, stage)
@@ -418,6 +451,7 @@ def finish_stage(unit_name, result, reason=None, quality_inspection=None, employ
 			"result": "Repair" if result == "Break" else result,
 			"qty": unit.material_qty,
 			"reason": reason,
+			"repair_reason": repair_reason,
 		}
 	)
 	unit.flags.break_length = length
@@ -491,7 +525,8 @@ def _repair(unit, row, stage, broken=False):
 def break_stage(unit, row):
 	if unit.serial_no or not actions.hooks_of(unit.route, row.operation, actions.BREAK):
 		return None
-	return routes.stage(unit.route, row.stage_no)
+	stage = routes.stage(unit.route, row.stage_no)
+	return stage if stage.allow_break else None
 
 
 def break_length(unit, row):

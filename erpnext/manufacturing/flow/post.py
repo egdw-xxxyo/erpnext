@@ -5,7 +5,7 @@ from frappe import _
 from frappe.utils import flt
 
 from erpnext.manufacturing.flow import components as flow_components
-from erpnext.manufacturing.flow import engine, measure, parts, requirements, routes
+from erpnext.manufacturing.flow import engine, measure, parts, repair_reasons, requirements, routes
 
 MANAGER_ROLES = ("Manufacturing Manager", "System Manager")
 HISTORY = 12
@@ -175,6 +175,9 @@ def _stage_info(unit, row):
 		"instructions": stage.instructions,
 		"readings": measure.template_readings(stage.inspection_template) if row.inspection_required else [],
 		"can_break": bool(engine.break_stage(unit, row)),
+		"can_repair": bool(stage.allow_repair),
+		"repair_reasons": repair_reasons.for_operation(row.operation),
+		"can_cancel": bool(stage.allow_cancel),
 		"break_length": engine.break_length(unit, row),
 		"missing_parts": parts.missing(unit, stage),
 		"parts": _parts_here(unit, stage),
@@ -364,10 +367,26 @@ def measure_stage(unit: str, workplace: str, values: str | dict, files: str | li
 
 
 @frappe.whitelist()
-def finish(unit: str, workplace: str, result: str, length: str | float | None = None):
+def finish(
+	unit: str,
+	workplace: str,
+	result: str,
+	length: str | float | None = None,
+	repair_reason: str | None = None,
+	comment: str | None = None,
+):
 	employee = _guard(unit, workplace)
 	engine.open_shift(employee.name, workplace)
-	done = engine.finish_stage(unit, result, employee=employee.name, length=length)
+	if result == "Repair" and not (repair_reason or (comment or "").strip()):
+		frappe.throw(_("Choose the reason or write a comment"))
+	done = engine.finish_stage(
+		unit,
+		result,
+		reason=(comment or "").strip() or None,
+		employee=employee.name,
+		length=length,
+		repair_reason=repair_reason or None,
+	)
 	return _with_notes(done, workplace)
 
 

@@ -1,0 +1,29 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 20:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Manufacturing",
+ "name": "Repair Reason Operation",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "modified": "2026-12-23 20:00:00.000000",
+ "states": [],
+ "links": [],
+ "field_order": [
+  "operation"
+ ],
+ "fields": [
+  {
+   "fieldname": "operation",
+   "fieldtype": "Link",
+   "label": "Operation",
+   "options": "Operation",
+   "in_list_view": 1,
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

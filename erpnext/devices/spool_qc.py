@@ -369,9 +369,9 @@ def make_quality_inspection(serial_no, item_code, payload, cfg, log, workplace=N
 	return qi
 
 
-def build_quality_inspection(item_code, payload, cfg, log, batch_no=None):
+def build_quality_inspection(item_code, payload, cfg, log, batch_no=None, template=None):
 	"""An unsaved Quality Inspection with the trace's readings filled in, or None."""
-	template = _resolve_qi_template(item_code)
+	template = template or _resolve_qi_template(item_code)
 	if not template:
 		log(
 			"No Quality Inspection Template for item, skipping inspection",

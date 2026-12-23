@@ -141,6 +141,7 @@ doctype_js = {
 	],
 	"Serial No": "public/js/custom/unit_genealogy.js",
 	"Process Route": "manufacturing/doctype/process_route/route_simulator.js",
+	"Warehouse Flow": "manufacturing/doctype/process_route/route_simulator.js",
 	"Workstation": "public/js/custom/fo_workstation.js",
 	# prefill the Responsible Employee dimension with the Employee of the current user
 	"Stock Entry": [
@@ -255,7 +256,20 @@ flow_measurement_handlers = ["erpnext.manufacturing.fo.otdr.measurement_handler"
 
 flow_length_sources = ["erpnext.manufacturing.fo.otdr.fiber_length"]
 
-builtin_workplace_flows = ["erpnext.manufacturing.flow.post_flow.flow"]
+builtin_workplace_flows = [
+	"erpnext.stock.warehouse_flow.flow",
+	"erpnext.manufacturing.flow.post_flow.flow",
+]
+
+scanner_session_panels = [
+	"erpnext.manufacturing.flow.checklist.session_panel",
+	"erpnext.manufacturing.flow.stage_materials.session_panel",
+	"erpnext.manufacturing.flow.active_order.session_panel",
+	"erpnext.manufacturing.flow.nonconforming.session_panel",
+	"erpnext.manufacturing.flow.blank_post.session_panel",
+	"erpnext.manufacturing.flow.post_flow.session_panel",
+	"erpnext.stock.warehouse_flow.session_panel",
+]
 
 scanner_context_fields = [
 	"erpnext.manufacturing.flow.measure.session_fields",

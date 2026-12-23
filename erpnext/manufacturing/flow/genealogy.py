@@ -15,6 +15,20 @@ COMPONENT_FIELDS = [
 	"added_on",
 	"from_rejected",
 	"rewound_from",
+	"returned",
+	"returned_to",
+]
+UNFIT_FIELDS = [
+	"item_code",
+	"item_name",
+	"serial_no",
+	"batch_no",
+	"qty",
+	"uom",
+	"stage_no",
+	"stage_name",
+	"employee_name",
+	"added_on",
 ]
 UNIT_FIELDS = [
 	"name",
@@ -51,7 +65,25 @@ def component_marks(row):
 	return [
 		_("Component from reject") if row.get("from_rejected") else "",
 		_("Rewound from {0}").format(row.get("rewound_from")) if row.get("rewound_from") else "",
+		_("Survived the reject, returned to {0}").format(row.get("returned_to"))
+		if row.get("returned")
+		else "",
 	]
+
+
+def unfit_mark(row):
+	return _("Unfit, written off over the norm at stage {0}: {1}").format(
+		row.get("stage_name"), row.get("employee_name") or "-"
+	)
+
+
+def _unfit(unit_name):
+	return frappe.get_all(
+		"Production Unit Nonconformity",
+		filters={"parent": unit_name, "parenttype": "Production Unit"},
+		fields=UNFIT_FIELDS,
+		order_by="idx asc",
+	)
 
 
 def marks(*groups):
@@ -78,6 +110,7 @@ def tree(unit_name, depth=0, seen=frozenset()):
 		**head,
 		"item_name": frappe.get_cached_value("Item", head.item_code, "item_name") if head.item_code else None,
 		"components": [_node(row, depth, visited) for row in _components(unit_name)],
+		"unfit": _unfit(unit_name),
 		"parts": [tree(name, depth + 1, visited) for name in parts.of(unit_name)],
 	}
 
@@ -144,7 +177,25 @@ def _flatten(node, indent=0, parent=None, extra=()):
 		head,
 		*[line for part in node.get("parts", []) for line in _flatten(part, indent + 1, key)],
 		*[line for c in node.get("components", []) for line in _component_lines(c, indent + 1, key)],
+		*[_unfit_line(row, number, indent + 1, key) for number, row in enumerate(node.get("unfit", []), 1)],
 	]
+
+
+def _unfit_line(row, number, indent, parent):
+	return {
+		"id": f"{parent}:unfit:{number}",
+		"parent_id": parent,
+		"indent": indent,
+		"unit": None,
+		"item_code": row.get("item_code"),
+		"item_name": row.get("item_name"),
+		"serial_no": row.get("serial_no"),
+		"batch_no": row.get("batch_no"),
+		"qty": row.get("qty"),
+		"stage_no": row.get("stage_no"),
+		"status": None,
+		"mark": unfit_mark(row),
+	}
 
 
 def _component_lines(component, indent, parent):
