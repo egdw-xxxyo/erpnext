@@ -12,6 +12,7 @@
 	const purchase_receipt = "Purchase Receipt";
 	const recurring_purchase = "Recurring Purchase";
 	const sales_order = "Sales Order";
+	const production_request = "Production Request";
 	const doctypes = [
 		consolidated,
 		material_request,
@@ -21,6 +22,7 @@
 		purchase_receipt,
 		recurring_purchase,
 		sales_order,
+		production_request,
 	];
 	const new_titles = {
 		[consolidated]: "New Consolidated Purchase Order",
@@ -31,6 +33,7 @@
 		[purchase_receipt]: "New Purchase Receipt",
 		[recurring_purchase]: "New Recurring Purchase",
 		[sales_order]: "New Sales Order",
+		[production_request]: "New Production Request",
 	};
 
 	function is_standard(doctype) {
@@ -142,10 +145,13 @@
 		const sales_title =
 			frm.doctype === sales_order && !Number(frm.get_field("title")?.df.mask) && frm.doc.title;
 		const recurring_title = is_new && frm.doctype === recurring_purchase && frm.doc.title;
+		const request_title =
+			frm.doctype === production_request && !is_new && erpnext.production_request_form?.get_title(frm);
 		const title =
 			sales_title ||
 			customer ||
 			recurring_title ||
+			request_title ||
 			(is_new ? __(new_titles[frm.doctype]) : (!is_consolidated && frm.doc.title) || frm.doc.name);
 		header
 			.find(".procurement-form-context")
@@ -154,9 +160,14 @@
 
 		const procurement_status =
 			is_consolidated && !is_new && !frm.is_dirty() && frm.doc.procurement_completion_status;
+		const request_indicator =
+			frm.doctype === production_request &&
+			!is_new &&
+			!frm.is_dirty() &&
+			erpnext.production_request_form?.get_indicator(frm);
 		const [label, color] = procurement_status
 			? [__(procurement_status), erpnext.buying.get_procurement_status_color(procurement_status)]
-			: frappe.get_indicator(frm.doc) || [];
+			: request_indicator || frappe.get_indicator(frm.doc) || [];
 		header
 			.find(".procurement-form-status")
 			.attr("class", `procurement-form-status indicator-pill no-indicator-dot ${color || ""}`)
@@ -239,12 +250,14 @@
 			[purchase_invoice]: erpnext.purchase_invoice_form,
 			[purchase_receipt]: erpnext.purchase_receipt_form,
 			[sales_order]: erpnext.sales_order_form,
+			[production_request]: erpnext.production_request_form,
 		}[frm.doctype];
 		const wrapper = $(frm.wrapper);
 		wrapper.toggleClass(scope, enabled).off("dirty.procurement-form");
 		wrapper.toggleClass("procurement-consolidated-form", enabled && is_consolidated);
 		wrapper.toggleClass("procurement-purchase-invoice-form", enabled && frm.doctype === purchase_invoice);
 		wrapper.toggleClass("procurement-recurring-purchase-form", frm.doctype === recurring_purchase);
+		wrapper.toggleClass("production-request-form", enabled && frm.doctype === production_request);
 		update_dialog_theme();
 		if (is_consolidated) frm.trigger("render_supplier_invoice_actions");
 		frm.body.find(".procurement-section-caption").remove();
@@ -286,7 +299,10 @@
 	function refresh(frm) {
 		frm.page.menu.find(".procurement-form-switch").closest("li").remove();
 		const new_view =
-			frm.doctype === sales_order ? __("Use New Sales Order UI") : __("Use New Procurement UI");
+			{
+				[sales_order]: __("Use New Sales Order UI"),
+				[production_request]: __("Use New Production Request UI"),
+			}[frm.doctype] || __("Use New Procurement UI");
 		frm.page
 			.add_menu_item(
 				is_standard(frm.doctype) ? new_view : __("Return to Standard Frappe UI"),

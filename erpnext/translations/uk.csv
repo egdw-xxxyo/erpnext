@@ -20294,3 +20294,6 @@ Select a variant of the item template in this request.,Виберіть варі
 Add Attribute,Додати атрибут
 Clear {0},Очистити значення для {0}
 Remove {0},Видалити {0}
+New Production Request,Новий запит на виробництво
+Use New Production Request UI,Увімкнути новий інтерфейс запиту на виробництво
+No review history yet,Історія розгляду поки порожня

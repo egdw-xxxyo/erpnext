@@ -1020,6 +1020,126 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	min-width: 12rem;
 }
 
+.production-request-form :is(.production-request-compact-field, .production-request-tab-hidden),
+.production-request-form .production-request-history-section > .section-head {
+	display: none;
+}
+.production-request-form .production-request-context .form-column:not(
+	:has(.frappe-control:not(.hide-control, .production-request-compact-field))
+) {
+	display: none;
+}
+.production-request-form .production-request-context > .section-body:not(
+	:has(.frappe-control:not(.hide-control, .production-request-compact-field))
+) {
+	display: none;
+}
+.production-request-form .form-tabs button.nav-link {
+	background: transparent;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	cursor: pointer;
+}
+.production-request-form .form-tabs button.nav-link.active {
+	border-bottom-color: var(--procurement-accent);
+}
+.production-request-form :is(.production-request-overview, .production-request-notes) {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+	gap: 12px 16px;
+	margin: 0;
+}
+.production-request-form .production-request-overview {
+	padding: 12px 16px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 10px;
+	background: var(--procurement-tint);
+}
+.production-request-form .production-request-overview + .section-body {
+	margin-top: 16px;
+}
+.production-request-form dt {
+	color: var(--procurement-muted);
+	font-size: var(--text-sm);
+	font-weight: 400;
+}
+.production-request-form dd {
+	margin: 3px 0 0;
+	overflow-wrap: anywhere;
+}
+.production-request-form .production-request-overview dd {
+	font-weight: 600;
+}
+.production-request-form .production-request-overview a,
+.production-request-form .production-request-history-card summary {
+	color: var(--procurement-accent);
+}
+.production-request-form .production-request-notes dd,
+.production-request-form .production-request-history-note {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.production-request-form .production-request-notes.production-request-generated {
+	padding-top: 12px;
+	border-top: 1px solid var(--procurement-border);
+}
+.production-request-form [data-fieldname="attributes_editor"] .table-responsive {
+	border: 1px solid var(--procurement-border);
+	border-radius: 10px;
+}
+.production-request-form .sales-item-variant-request-table {
+	margin: 0;
+}
+.production-request-form .sales-item-variant-request-table thead th {
+	border-top: 0;
+	border-bottom: 1px solid var(--procurement-border);
+	background: var(--procurement-tint);
+	color: var(--procurement-muted);
+}
+.production-request-form .sales-item-variant-request-table :is(td, th) {
+	border-color: var(--procurement-border);
+}
+.production-request-form .production-request-add-attribute {
+	margin-top: 8px;
+	background: var(--procurement-selected);
+	color: var(--procurement-accent);
+}
+.production-request-form .production-request-history {
+	display: grid;
+	gap: 10px;
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+.production-request-form .production-request-history-card {
+	display: grid;
+	gap: 8px;
+	padding: 12px 14px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 10px;
+	background: var(--procurement-tint);
+}
+.production-request-form .production-request-history-card header,
+.production-request-form .production-request-history-card header > div {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 12px;
+}
+.production-request-form .production-request-history-card time {
+	color: var(--procurement-muted);
+}
+.production-request-form .production-request-history-card p {
+	margin: 0;
+}
+.production-request-form .production-request-history-card summary {
+	cursor: pointer;
+}
+.production-request-form .production-request-history-card details[open] dl {
+	margin-top: 10px;
+}
+
 .sales-order-contact-card .ent-name {
 	white-space: normal;
 	overflow-wrap: anywhere;

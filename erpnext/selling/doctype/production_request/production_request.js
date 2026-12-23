@@ -101,8 +101,8 @@
 			$('<div class="table-responsive">').appendTo(root)
 		);
 		const heading = $("<tr>").appendTo($("<thead>").appendTo(table));
-		for (const title of ["Attribute", "Existing Value", "Propose a New Value"]) {
-			$('<th scope="col">').text(__(title)).appendTo(heading);
+		for (const title of [__("Attribute"), __("Existing Value"), __("Propose a New Value")]) {
+			$('<th scope="col">').text(title).appendTo(heading);
 		}
 		if (editable) $('<th scope="col">').attr("aria-label", __("Actions")).appendTo(heading);
 		const body = $("<tbody>").appendTo(table);
@@ -158,7 +158,7 @@
 			}
 		}
 		if (editable) {
-			$('<button type="button" class="btn btn-default btn-sm">')
+			$('<button type="button" class="btn btn-default btn-sm production-request-add-attribute">')
 				.text(__("Add Attribute"))
 				.on("click", () => add_attribute(frm))
 				.appendTo(root);

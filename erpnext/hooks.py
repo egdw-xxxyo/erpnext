@@ -191,7 +191,11 @@ doctype_js = {
 		"public/js/custom/sales_item_variants.js",
 		"public/js/custom/sales_order_variant_picker.js",
 	],
-	"Production Request": "public/js/custom/sales_item_variants.js",
+	"Production Request": [
+		"public/js/custom/sales_item_variants.js",
+		"public/js/custom/production_request_form.js",
+		"public/js/custom/procurement_form.js",
+	],
 	"Delivery Note": [
 		"public/js/responsible_employee.js",
 		"public/js/custom/package_shipping.js",
