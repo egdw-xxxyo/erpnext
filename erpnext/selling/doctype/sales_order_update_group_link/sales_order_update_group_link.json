@@ -1,0 +1,22 @@
+{
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "group"
+ ],
+ "fields": [
+  {
+   "fieldname": "group",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Sales Order Update Group",
+   "options": "Sales Order Update Group",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-23 00:00:00.000000",
+ "module": "Selling",
+ "name": "Sales Order Update Group Link",
+ "permissions": []
+}

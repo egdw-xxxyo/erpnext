@@ -33,7 +33,8 @@ from erpnext.manufacturing.doctype.production_plan.production_plan import (
 )
 from erpnext.selling.doctype.customer.customer import check_credit_limit
 from erpnext.selling.doctype.sales_order.order_notifications import notify_sales_order_updates
-from erpnext.selling.doctype.sales_order.order_setup import default_recipients, validate_recipients
+from erpnext.selling.doctype.sales_order.order_setup import validate_recipients
+from erpnext.selling.doctype.sales_order.recipient_groups import default_groups, validate_groups
 from erpnext.setup.doctype.item_group.item_group import get_item_group_defaults
 from erpnext.stock.doctype.item.item import get_item_defaults
 from erpnext.stock.doctype.stock_reservation_entry.stock_reservation_entry import (
@@ -346,9 +347,13 @@ class SalesOrder(SellingController):
 
 	def before_insert(self):
 		super().before_insert()
-		if not self.get("update_recipients_initialized") and not self.get("update_recipients"):
-			for user in default_recipients():
-				self.append("update_recipients", {"user": user})
+		if (
+			not self.get("update_recipients_initialized")
+			and not self.get("update_recipients")
+			and not self.get("update_recipient_groups")
+		):
+			for group in default_groups():
+				self.append("update_recipient_groups", {"group": group})
 		self.update_recipients_initialized = 1
 
 	def _get_missing_mandatory_fields(self):
@@ -361,6 +366,7 @@ class SalesOrder(SellingController):
 		from erpnext.selling.doctype.sales_order.attachment_resolver import sync_items_from_attachments
 
 		validate_recipients(self, "update_recipients")
+		validate_groups(self)
 		if not frappe.flags.saving_sales_order_wizard_step:
 			previous = self.get_doc_before_save()
 			self.order_wizard_step = previous.get("order_wizard_step") if previous else 0

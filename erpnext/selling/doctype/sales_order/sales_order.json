@@ -110,6 +110,7 @@
   "pricing_rules",
   "update_recipients_tab",
   "update_recipients_section",
+  "update_recipient_groups",
   "update_recipients",
   "contact_info",
   "billing_address_column",
@@ -207,9 +208,16 @@
    "fieldtype": "Section Break"
   },
   {
+   "fieldname": "update_recipient_groups",
+   "fieldtype": "Table MultiSelect",
+   "label": "Update Groups",
+   "no_copy": 1,
+   "options": "Sales Order Update Group Link"
+  },
+  {
    "fieldname": "update_recipients",
    "fieldtype": "Table MultiSelect",
-   "label": "Update Recipients",
+   "label": "Additional Update Recipients",
    "no_copy": 1,
    "options": "Sales Order Update Recipient"
   },

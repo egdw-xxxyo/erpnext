@@ -1,6 +1,7 @@
 (() => {
-	const defaults_method = "erpnext.selling.doctype.sales_order.order_setup.get_default_recipients";
+	const groups_method = "erpnext.selling.doctype.sales_order.recipient_groups.get_order_groups";
 	const mounts = new WeakMap();
+	const group_requests = new WeakMap();
 	const contact_cache = new Map();
 
 	function rows(frm) {
@@ -9,6 +10,78 @@
 
 	function can_edit(frm) {
 		return frm.get_field("update_recipients")?.get_status() === "Write" && !Number(frm.doc.docstatus);
+	}
+
+	function group_rows(frm) {
+		return frm.doc.update_recipient_groups || [];
+	}
+
+	function load_groups(frm) {
+		const doc = frm.doc;
+		if (!group_requests.has(doc)) {
+			const args = frm.is_new() ? {} : { sales_order: doc.name };
+			const request = frappe.xcall(groups_method, args, "GET").catch((error) => {
+				group_requests.delete(doc);
+				throw error;
+			});
+			group_requests.set(doc, request);
+		}
+		return group_requests.get(doc);
+	}
+
+	function recipients_for(frm, groups) {
+		const recipients = new Map();
+		for (const row of rows(frm)) {
+			if (row.user) recipients.set(row.user, { row, groups: [] });
+		}
+		const selected = new Set(group_rows(frm).map((row) => row.group));
+		for (const group of groups) {
+			if (!selected.has(group.name)) continue;
+			for (const user of group.members) {
+				if (!recipients.has(user)) recipients.set(user, { groups: [] });
+				recipients.get(user).groups.push(group.group_name);
+			}
+		}
+		return recipients;
+	}
+
+	function render_groups(frm, view) {
+		const { groups, group_list } = view;
+		const doc = frm.doc;
+		const selected = new Set(group_rows(frm).map((row) => row.group));
+		const field = frm.get_field("update_recipient_groups");
+		const editable = can_edit(frm) && field?.get_status() === "Write";
+		group_list.empty();
+		for (const group of groups) {
+			const checked = selected.has(group.name);
+			if (!editable && !checked) continue;
+			const card = $('<label class="sales-order-group-card sales-order-group-choice">')
+				.toggleClass("is-selected", checked)
+				.appendTo(group_list);
+			$('<input type="checkbox">')
+				.prop({ checked, disabled: !editable })
+				.appendTo(card)
+				.on("change", (event) => {
+					if (frm.doc !== doc || !can_edit(frm)) return;
+					const row = group_rows(frm).find((entry) => entry.group === group.name);
+					if (event.currentTarget.checked && !row) {
+						frm.add_child("update_recipient_groups", { group: group.name });
+					} else if (!event.currentTarget.checked && row) {
+						frappe.model.clear_doc(row.doctype, row.name);
+					}
+					frm.dirty();
+					card.toggleClass("is-selected", event.currentTarget.checked);
+					frm.refresh_field("update_recipient_groups");
+					render(frm);
+				});
+			$("<strong>").text(group.group_name).appendTo(card);
+			$('<span class="text-muted">')
+				.text(__("{0} users", [group.members.length]))
+				.appendTo(card);
+		}
+		if (!group_list.children().length && editable) {
+			$('<p class="text-muted m-0">').text(__("No update groups yet")).appendTo(group_list);
+		}
 	}
 
 	async function open_chat(user, button) {
@@ -34,7 +107,7 @@
 		}
 	}
 
-	function add_recipient(frm) {
+	function add_recipient(frm, view) {
 		const doc = frm.doc;
 		const dialog = new frappe.ui.Dialog({
 			title: __("Add Update Recipient"),
@@ -49,15 +122,16 @@
 						filters: {
 							enabled: 1,
 							user_type: "System User",
-							name: ["not in", ["Guest", ...rows(frm).map((row) => row.user)]],
+							name: ["not in", ["Guest", ...recipients_for(frm, view.groups).keys()]],
 						},
 					}),
 				},
 			],
 			primary_action_label: __("Add"),
 			primary_action: ({ user }) => {
-				if (frm.doc !== doc || !can_edit(frm) || rows(frm).some((row) => row.user === user)) return;
+				if (frm.doc !== doc || !can_edit(frm) || recipients_for(frm, view.groups).has(user)) return;
 				frm.add_child("update_recipients", { user });
+				frm.dirty();
 				frm.refresh_field("update_recipients");
 				dialog.hide();
 				render(frm);
@@ -67,17 +141,17 @@
 	}
 
 	function render(frm) {
-		const mount = mounts.get(frm);
+		const view = mounts.get(frm);
 		const field = frm.get_field("update_recipients");
-		if (!mount || !field || field.get_status() === "None") return;
+		if (!view || !field || field.get_status() === "None") return;
+		const { contacts: mount, groups } = view;
 		const doc = frm.doc;
 		const editable = can_edit(frm);
 		const { messenger_number, append_messenger_buttons } = erpnext.sales_order_form;
 		mount.empty();
-		const recipients = rows(frm).filter((row) => row.user);
+		const recipients = recipients_for(frm, groups);
 
-		for (const row of recipients) {
-			const user = row.user;
+		for (const [user, { row, groups: sources }] of recipients) {
 			const contact = contact_cache.get(user);
 			const profile = frappe.user_info(user);
 			const phone = contact?.mobile_no || contact?.phone;
@@ -93,6 +167,11 @@
 					key: user,
 				})
 			);
+			if (sources.length) {
+				$('<div class="sales-order-recipient-phone text-muted">')
+					.text(sources.join(", "))
+					.appendTo(identity);
+			}
 			const phone_line = $('<div class="sales-order-recipient-phone text-muted">').appendTo(identity);
 			if (number) $("<a>").attr("href", `tel:+${number}`).text(phone).appendTo(phone_line);
 			else if (contact !== undefined || !frappe.model.can_read("User")) {
@@ -111,7 +190,7 @@
 					.appendTo(actions);
 				chat.on("click", () => open_chat(user, chat));
 			}
-			if (editable) {
+			if (editable && row) {
 				const label = __("Remove Update Recipient");
 				$('<button type="button" class="btn btn-xs btn-default">')
 					.attr({ title: label, "aria-label": label })
@@ -127,19 +206,10 @@
 			}
 		}
 
-		if (!recipients.length)
+		if (!recipients.size)
 			$('<p class="text-muted m-0">').text(__("No update recipients selected")).appendTo(mount);
-		if (editable) {
-			$('<button type="button" class="btn btn-sm btn-default sales-order-recipient-add">')
-				.text(` ${__("Add Update Recipient")}`)
-				.prepend(frappe.utils.icon("plus", "sm"))
-				.on("click", () => add_recipient(frm))
-				.appendTo(mount);
-		}
 
-		const missing = [...new Set(recipients.map((row) => row.user))].filter(
-			(user) => !contact_cache.has(user)
-		);
+		const missing = [...recipients.keys()].filter((user) => !contact_cache.has(user));
 		if (missing.length && frappe.model.can_read("User")) {
 			for (const user of missing) contact_cache.set(user, undefined);
 			frappe
@@ -164,14 +234,37 @@
 
 	function apply(frm, enabled) {
 		const field = frm.get_field("update_recipients");
+		const groups_field = frm.get_field("update_recipient_groups");
 		const existing = mounts.get(frm);
-		existing?.remove();
+		existing?.root.remove();
 		mounts.delete(frm);
 		field?.$wrapper.toggleClass("sales-order-update-recipients-native", Boolean(enabled));
+		groups_field?.$wrapper.toggleClass("sales-order-update-recipients-native", Boolean(enabled));
 		if (!enabled || !field || field.get_status() === "None") return;
-		const mount = $('<div class="sales-order-update-recipients">').insertBefore(field.$wrapper);
-		mounts.set(frm, mount);
+		const root = $('<div class="sales-order-update-recipients">').insertBefore(field.$wrapper);
+		const group_list = $('<div class="sales-order-group-list">').appendTo(root);
+		const view = { root, group_list, groups: [] };
+		if (can_edit(frm)) {
+			$('<button type="button" class="btn btn-sm btn-default sales-order-group-action">')
+				.append(frappe.utils.icon("plus", "sm"), document.createTextNode(__("Add Update Recipient")))
+				.on("click", () => add_recipient(frm, view))
+				.appendTo(root);
+		}
+		view.contacts = $('<div class="sales-order-update-recipients">').appendTo(root);
+		mounts.set(frm, view);
 		render(frm);
+		if (!groups_field || groups_field.get_status() === "None") return;
+		group_list.text(__("Loading..."));
+		load_groups(frm)
+			.then((groups) => {
+				if (mounts.get(frm) !== view) return;
+				view.groups = groups;
+				render_groups(frm, view);
+				render(frm);
+			})
+			.catch(() => {
+				if (mounts.get(frm) === view) group_list.text(__("Could not load update groups"));
+			});
 	}
 
 	frappe.ui.form.on("Sales Order", {
@@ -179,20 +272,23 @@
 			if (
 				!frm.is_new() ||
 				!frm.has_perm("create") ||
-				!frm.get_field("update_recipients") ||
+				frm.get_field("update_recipient_groups")?.get_status() !== "Write" ||
 				frm.doc.update_recipients_initialized
 			)
 				return;
 			const doc = frm.doc;
-			if (!rows(frm).length) {
-				const users = await frappe.xcall(defaults_method);
+			if (!rows(frm).length && !group_rows(frm).length) {
+				const groups = await load_groups(frm);
 				if (frm.doc !== doc || !frm.is_new()) return;
-				if (!rows(frm).length) {
-					for (const user of users) frm.add_child("update_recipients", { user });
+				if (!rows(frm).length && !group_rows(frm).length) {
+					for (const group of groups) {
+						if (group.select_by_default)
+							frm.add_child("update_recipient_groups", { group: group.name });
+					}
 				}
 			}
 			doc.update_recipients_initialized = 1;
-			frm.refresh_field("update_recipients");
+			frm.refresh_field("update_recipient_groups");
 			render(frm);
 		},
 	});

@@ -6,7 +6,7 @@ from frappe.desk.doctype.notification_log.notification_log import enqueue_create
 from frappe.translate import get_user_lang
 from frappe.utils import cstr, escape_html, flt
 
-from erpnext.selling.doctype.sales_order.order_setup import enabled_users
+from erpnext.selling.doctype.sales_order.recipient_groups import notification_users
 
 
 def _visible_fields(meta, names):
@@ -93,7 +93,7 @@ def _changes(order, previous, lang):
 def notify_sales_order_updates(order):
 	if order.get("creation_notification_pending"):
 		return
-	users = enabled_users({row.user for row in order.get("update_recipients", []) if row.user})
+	users = notification_users(order)
 	if not users:
 		return
 

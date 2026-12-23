@@ -1,0 +1,62 @@
+{
+ "autoname": "hash",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "group_name",
+  "select_by_default",
+  "members"
+ ],
+ "fields": [
+  {
+   "fieldname": "group_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Group Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "select_by_default",
+   "fieldtype": "Check",
+   "label": "Select for New Sales Orders"
+  },
+  {
+   "fieldname": "members",
+   "fieldtype": "Table MultiSelect",
+   "label": "Members",
+   "options": "Sales Order Update Recipient",
+   "reqd": 1
+  }
+ ],
+ "modified": "2026-12-23 00:00:00.000000",
+ "module": "Selling",
+ "name": "Sales Order Update Group",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "Sales Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "role": "Sales User",
+   "select": 1
+  }
+ ],
+ "search_fields": "group_name",
+ "show_title_field_in_link": 1,
+ "sort_field": "group_name",
+ "sort_order": "ASC",
+ "title_field": "group_name",
+ "track_changes": 1
+}

@@ -46,8 +46,6 @@
   "allow_zero_qty_in_quotation",
   "column_break_zwvf",
   "allow_zero_qty_in_sales_order",
-  "sales_order_updates_section",
-  "sales_order_update_recipients",
   "blanket_orders_section",
   "blanket_order_allowance",
   "advanced_features_tab",
@@ -63,18 +61,32 @@
   "column_break_mla9",
   "deliver_secondary_items",
   "default_naming_tab",
-  "transaction_naming_html"
+  "transaction_naming_html",
+  "sales_order_updates_tab",
+  "sales_order_updates_section",
+  "sales_order_update_groups",
+  "sales_order_update_recipients"
  ],
  "fields": [
+  {
+   "fieldname": "sales_order_updates_tab",
+   "fieldtype": "Tab Break",
+   "label": "Update Groups"
+  },
   {
    "fieldname": "sales_order_updates_section",
    "fieldtype": "Section Break",
    "label": "Sales Order Updates"
   },
   {
-   "description": "Copied into newly created sales orders. Each order can have its own recipients.",
+   "fieldname": "sales_order_update_groups",
+   "fieldtype": "HTML",
+   "label": "Update Groups"
+  },
+  {
    "fieldname": "sales_order_update_recipients",
    "fieldtype": "Table MultiSelect",
+   "hidden": 1,
    "label": "Default Sales Order Update Recipients",
    "options": "Sales Order Update Recipient"
   },

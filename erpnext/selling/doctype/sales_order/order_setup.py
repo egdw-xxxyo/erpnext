@@ -19,17 +19,13 @@ def enabled_users(users):
 	) - {"Guest"}
 
 
-def default_recipients():
-	settings = frappe.get_cached_doc("Selling Settings")
-	users = list(dict.fromkeys(row.user for row in settings.get("sales_order_update_recipients", [])))
-	enabled = enabled_users(users)
-	return [user for user in users if user in enabled]
-
-
 @frappe.whitelist()
 def get_default_recipients():
+	from erpnext.selling.doctype.sales_order.recipient_groups import default_groups, group_users
+
 	frappe.has_permission("Sales Order", "create", throw=True)
-	return default_recipients()
+	members = group_users(default_groups())
+	return sorted(enabled_users({user for users in members.values() for user in users}))
 
 
 def validate_recipients(doc, fieldname):

@@ -20297,3 +20297,15 @@ Remove {0},Видалити {0}
 New Production Request,Новий запит на виробництво
 Use New Production Request UI,Увімкнути новий інтерфейс запиту на виробництво
 No review history yet,Історія розгляду поки порожня
+Sales Order Update Group,Група сповіщень замовлення клієнта
+Sales Order Update Group Link,Група сповіщень у замовленні
+Update Groups,Групи сповіщень
+Additional Update Recipients,Додаткові отримувачі сповіщень
+Add Update Group,Додати групу
+Edit Update Group,Редагувати групу
+Members,Учасники
+Select for New Sales Orders,Вибирати в нових замовленнях клієнтів
+Selected by Default,За замовчуванням
+No update groups yet,Груп сповіщень ще немає
+Could not load update groups,Не вдалося завантажити групи сповіщень
+Each update group can only be selected once.,Кожну групу сповіщень можна вибрати лише один раз.

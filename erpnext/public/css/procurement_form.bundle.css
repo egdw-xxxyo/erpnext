@@ -19,7 +19,7 @@
 	display: none;
 }
 
-:is(.procurement-form-ui, .procurement-dialog-theme, .procurement-assistant-toggle, .procurement-assistant-controls) {
+:is(.procurement-form-ui, .procurement-dialog-theme, .procurement-assistant-toggle, .procurement-assistant-controls, .sales-order-group-manager) {
 	--procurement-accent: #5557aa;
 	--procurement-focus: #6366a8;
 	--procurement-border: #dcdce7;
@@ -29,7 +29,7 @@
 	--procurement-muted: #686b80;
 	--procurement-action: #17795d;
 }
-[data-theme="dark"] :is(.procurement-form-ui, .procurement-dialog-theme, .procurement-assistant-toggle, .procurement-assistant-controls) {
+[data-theme="dark"] :is(.procurement-form-ui, .procurement-dialog-theme, .procurement-assistant-toggle, .procurement-assistant-controls, .sales-order-group-manager) {
 	--procurement-accent: #b8b4ff;
 	--procurement-focus: #b8b4ff;
 	--procurement-border: #41414d;
@@ -653,8 +653,55 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 .procurement-form-ui .sales-order-recipient-actions {
 	margin: 0;
 }
-.sales-order-recipient-add {
+.sales-order-group-manager,
+.sales-order-group-list {
+	display: grid;
+	gap: 8px;
+}
+.sales-order-group-card {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 12px;
+	margin: 0;
+	padding: 10px 14px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 9px;
+	background: var(--procurement-tint);
+}
+.sales-order-group-card p {
+	margin: 4px 0 0;
+	color: var(--procurement-muted);
+	overflow-wrap: anywhere;
+}
+.sales-order-group-card .indicator-pill {
+	margin-inline-start: 8px;
+}
+.sales-order-group-choice {
+	justify-content: flex-start;
+	cursor: pointer;
+}
+.sales-order-group-choice strong {
+	flex: 1 1 160px;
+	overflow-wrap: anywhere;
+}
+.sales-order-group-choice.is-selected {
+	border-color: var(--procurement-accent);
+	background: var(--procurement-selected);
+}
+.btn.sales-order-group-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
 	justify-self: start;
+	background: var(--procurement-selected);
+	color: var(--procurement-accent);
+}
+.sales-order-group-dialog .multiselect-list .dropdown-menu {
+	position: static;
+	float: none;
+	min-width: 0;
 }
 .procurement-form-ui .sales-order-entry-mode {
 	display: inline-flex;
