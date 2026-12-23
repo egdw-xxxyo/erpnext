@@ -1017,6 +1017,19 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	align-items: flex-start;
 }
 
+.sales-order-variant-components {
+	flex: 0 0 100%;
+	min-width: 0;
+	padding-top: 8px;
+	border-top: 1px solid var(--procurement-border, var(--border-color));
+}
+.sales-order-variant-components h6 {
+	margin: 0 0 6px;
+}
+.sales-order-variant-components .table {
+	margin: 0;
+}
+
 .procurement-form-ui .sales-order-variant-picker :is(.sales-item-variant-results, .sales-order-variant-heading) .btn {
 	min-height: 34px;
 	border: 1px solid var(--procurement-border);

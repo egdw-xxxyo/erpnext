@@ -17,7 +17,7 @@
 	}
 
 	class VariantPicker {
-		constructor(frm, wrapper, selected_wrapper, components_wrapper) {
+		constructor(frm, wrapper, selected_wrapper) {
 			this.frm = frm;
 			this.doc = frm.doc;
 			this.selection = saved_selection(this.doc);
@@ -25,6 +25,7 @@
 			this.item_buttons = new Map();
 			this.selected_prices = new Map();
 			this.assembly_materials = {};
+			this.component_panels = new Map();
 			this.adding = new Set();
 			this.editable = !Number(this.doc.docstatus) && frm.has_perm(frm.is_new() ? "create" : "write");
 			this.search_number = 0;
@@ -33,9 +34,6 @@
 			this.selected = $(
 				'<section class="sales-item-variant-results sales-order-variant-matches sales-order-selected-variants">'
 			).appendTo(selected_wrapper.empty());
-			this.components = $(
-				'<section class="sales-item-variant-results sales-order-variant-matches sales-order-selected-variants">'
-			).appendTo(components_wrapper.empty());
 			this.render_selected();
 			if (!frm.is_new()) {
 				this.load_requests();
@@ -393,7 +391,7 @@
 			const selections = this.doc.selected_variants || [];
 			this.selected.empty().toggle(selections.length > 0);
 			this.selected_prices.clear();
-			this.render_components();
+			this.component_panels.clear();
 			if (!selections.length) return;
 			const components_by_variant = new Map();
 			for (const row of this.doc.items || []) {
@@ -437,8 +435,13 @@
 				if (this.editable) {
 					button(actions, __("Remove"), () => this.remove_variant(variant));
 				}
+				if (variant.component_snapshot) {
+					const panel = $('<section class="sales-order-variant-components">').appendTo(card);
+					this.component_panels.set(variant.item_code, panel);
+				}
 			}
 			this.update_selected_prices();
+			this.render_components();
 		}
 
 		async load_assembly_materials() {
@@ -453,17 +456,22 @@
 		}
 
 		render_components() {
-			const selections = (this.doc.selected_variants || []).filter((row) => row.component_snapshot);
-			this.components.empty().toggle(selections.length > 0);
-			if (!selections.length) return;
-			$("<h5>").text(__("Assembly Components")).appendTo(this.components);
-			for (const variant of selections) {
-				const panel = $('<div class="sales-item-variant-card">').appendTo(this.components);
-				$("<strong>")
-					.text(variant.item_name || variant.item_code)
-					.appendTo(panel);
+			if (!this.component_panels.size) return;
+			const quantities = new Map();
+			for (const row of this.doc.items || []) {
+				if (!row.selected_variant || row.selected_variant !== row.item_code) continue;
+				const qty = flt(row.qty) * (flt(row.conversion_factor) || 1);
+				quantities.set(row.item_code, (quantities.get(row.item_code) || 0) + qty);
+			}
+			for (const variant of this.doc.selected_variants || []) {
+				const panel = this.component_panels.get(variant.item_code);
+				if (!panel) continue;
+				$("<h6>").text(__("Assembly Components")).appendTo(panel.empty());
 				const parts = new Map(
-					read_component_snapshot(variant.component_snapshot).map((part) => [part.item_code, part])
+					read_component_snapshot(variant.component_snapshot).map((part) => [
+						part.item_code,
+						{ ...part, required_qty: quantities.get(variant.item_code) },
+					])
 				);
 				for (const part of this.assembly_materials[variant.item_code] || [])
 					parts.set(part.item_code, part);
@@ -473,12 +481,17 @@
 						.appendTo(panel);
 					continue;
 				}
-				const table = $('<table class="table mb-0">').appendTo(
-					$('<div class="table-responsive mt-2">').appendTo(panel)
+				const table = $('<table class="table">').appendTo(
+					$('<div class="table-responsive">').appendTo(panel)
 				);
 				const header = $("<tr>").appendTo($("<thead>").appendTo(table));
-				for (const heading of ["Item", "UOM", "Required Qty", "Consumed in Assembly"]) {
-					$('<th scope="col">').text(__(heading)).appendTo(header);
+				for (const heading of [
+					__("Item"),
+					__("UOM"),
+					__("Required Qty"),
+					__("Consumed in Assembly"),
+				]) {
+					$('<th scope="col">').text(heading).appendTo(header);
 				}
 				header.children().slice(2).addClass("text-right");
 				const body = $("<tbody>").appendTo(table);
@@ -627,9 +640,8 @@
 		refresh(frm) {
 			const wrapper = frm.get_field("variant_picker")?.$wrapper;
 			const selected_wrapper = frm.get_field("selected_variants_panel")?.$wrapper;
-			const components_wrapper = frm.get_field("selected_components_panel")?.$wrapper;
-			if (wrapper?.length && selected_wrapper?.length && components_wrapper?.length) {
-				pickers.set(frm, new VariantPicker(frm, wrapper, selected_wrapper, components_wrapper));
+			if (wrapper?.length && selected_wrapper?.length) {
+				pickers.set(frm, new VariantPicker(frm, wrapper, selected_wrapper));
 			}
 		},
 		currency(frm) {
@@ -643,7 +655,14 @@
 		},
 	});
 
+	function refresh_assembly_quantities(frm, cdt, cdn) {
+		const picker = pickers.get(frm);
+		if (picker?.current && frappe.get_doc(cdt, cdn)?.selected_variant) picker.render_components();
+	}
+
 	frappe.ui.form.on("Sales Order Item", {
+		qty: refresh_assembly_quantities,
+		conversion_factor: refresh_assembly_quantities,
 		items_add(frm) {
 			pickers.get(frm)?.refresh_selected();
 		},

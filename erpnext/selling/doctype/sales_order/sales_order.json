@@ -51,7 +51,6 @@
   "items_section",
   "selected_variants_panel",
   "items",
-  "selected_components_panel",
   "variant_picker",
   "variant_selection",
   "selected_variants",
@@ -702,10 +701,6 @@
    "oldfieldtype": "Table",
    "options": "Sales Order Item",
    "reqd": 1
-  },
-  {
-   "fieldname": "selected_components_panel",
-   "fieldtype": "HTML"
   },
   {
    "fieldname": "variant_picker",
