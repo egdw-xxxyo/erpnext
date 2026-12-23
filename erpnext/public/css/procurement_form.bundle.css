@@ -19,7 +19,7 @@
 	display: none;
 }
 
-:is(.procurement-form-ui, .procurement-dialog-theme, .procurement-assistant-toggle, .procurement-assistant-controls, .sales-order-group-manager) {
+:is(.procurement-form-ui, .procurement-dialog-theme, .procurement-assistant-toggle, .procurement-assistant-controls, .sales-order-group-manager, .sales-order-cards-page) {
 	--procurement-accent: #5557aa;
 	--procurement-focus: #6366a8;
 	--procurement-border: #dcdce7;
@@ -29,7 +29,7 @@
 	--procurement-muted: #686b80;
 	--procurement-action: #17795d;
 }
-[data-theme="dark"] :is(.procurement-form-ui, .procurement-dialog-theme, .procurement-assistant-toggle, .procurement-assistant-controls, .sales-order-group-manager) {
+[data-theme="dark"] :is(.procurement-form-ui, .procurement-dialog-theme, .procurement-assistant-toggle, .procurement-assistant-controls, .sales-order-group-manager, .sales-order-cards-page) {
 	--procurement-accent: #b8b4ff;
 	--procurement-focus: #b8b4ff;
 	--procurement-border: #41414d;
@@ -1900,6 +1900,165 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 :is(.sales-order-progress, .sales-order-bpak-progress) progress::-moz-progress-bar {
 	border-radius: inherit;
 	background: var(--procurement-accent);
+}
+.sales-order-cards-page :is(.page-form, .list-paging-area) {
+	--control-bg: var(--procurement-tint);
+	--btn-default-hover-bg: var(--procurement-selected);
+	--border-color: var(--procurement-border);
+}
+.sales-order-cards-page .page-form .form-control {
+	--control-bg: var(--procurement-input);
+}
+.sales-order-cards-page .list-paging-area .btn-group .btn-paging.btn-info,
+.sales-order-cards-page .page-form .filter-button.btn-primary-light {
+	background-color: var(--procurement-selected);
+	color: var(--procurement-accent);
+}
+.sales-order-cards-page .result {
+	padding: 0 clamp(10px, 1.5vw, 20px) 12px;
+	background: var(--procurement-tint);
+}
+.sales-order-cards-page .list-row-head {
+	gap: 8px;
+	padding-inline: 10px;
+	border: 0;
+	background: transparent;
+}
+.sales-order-cards-select-all {
+	gap: 8px;
+	margin: 0;
+}
+.sales-order-cards-page .frappe-list .result-container .result .sales-order-card {
+	container-type: inline-size;
+	display: grid;
+	width: 100%;
+	gap: 12px;
+	margin-bottom: 10px;
+	padding: 14px 16px 0;
+	border: 1px solid var(--procurement-border);
+	border-radius: 14px;
+	background: var(--card-bg);
+}
+.sales-order-cards-page :is(a, button, summary, input, .sales-order-card):focus-visible {
+	outline: 2px solid var(--procurement-focus);
+	outline-offset: 2px;
+}
+.sales-order-card-heading {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: start;
+	gap: 10px;
+}
+.sales-order-card-heading input {
+	margin-top: 3px;
+}
+.sales-order-card-heading .indicator-pill {
+	max-width: min(40cqw, 280px);
+}
+.sales-order-card-title {
+	color: var(--procurement-accent);
+	font-size: 15px;
+	font-weight: 650;
+}
+.sales-order-card :is(a, dd, small) {
+	overflow-wrap: anywhere;
+}
+.sales-order-card small {
+	display: block;
+	color: var(--procurement-muted);
+}
+.sales-order-card dl {
+	display: grid;
+	gap: 10px 16px;
+	margin: 0;
+}
+.sales-order-card dt {
+	color: var(--procurement-muted);
+	font-size: 12px;
+	font-weight: 400;
+}
+.sales-order-card dd {
+	margin: 3px 0 0;
+	color: var(--text-color);
+	font-weight: 550;
+}
+.sales-order-card .sales-order-card-details {
+	grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
+}
+.sales-order-card-details > :last-child {
+	text-align: end;
+}
+.sales-order-card .sales-order-progress {
+	padding: 9px 12px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 9px;
+	background: var(--procurement-tint);
+}
+.sales-order-card-metric progress[hidden] {
+	display: none;
+}
+.sales-order-card-items {
+	border-top: 1px solid var(--procurement-border);
+}
+.sales-order-card-items summary {
+	display: flex;
+	align-items: center;
+	min-height: 39px;
+	color: var(--procurement-accent);
+	font-weight: 600;
+	cursor: pointer;
+	list-style: none;
+}
+.sales-order-card-items-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin-inline-start: auto;
+}
+.sales-order-card-items summary::-webkit-details-marker {
+	display: none;
+}
+.sales-order-card-items[open] .sales-order-card-items-label > svg {
+	transform: rotate(180deg);
+}
+.sales-order-card-items-content {
+	display: grid;
+	gap: 8px;
+	margin-bottom: 14px;
+}
+.sales-order-item-card {
+	display: grid;
+	gap: 10px;
+	padding: 12px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 9px;
+	background: var(--procurement-tint);
+}
+.sales-order-item-card-heading {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(240px, 40%);
+	gap: 10px 16px;
+}
+.sales-order-item-totals {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	text-align: end;
+}
+.sales-order-item-attributes {
+	grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+	border-top: 1px solid var(--procurement-border);
+	padding-top: 10px;
+}
+@container (max-width: 40rem) {
+	.sales-order-card .sales-order-card-details {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.sales-order-card-details > :last-child,
+	.sales-order-item-totals {
+		text-align: start;
+	}
+	.sales-order-item-card-heading {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 .procurement-form-ui .sales-order-packing {
 	min-width: 0;

@@ -25,6 +25,7 @@ develop_version = "15.x.x-develop"
 app_include_js = [
 	"erpnext.bundle.js",
 	"/assets/erpnext/js/custom/todo_planner.js",
+	"/assets/erpnext/js/custom/sales_order_cards.js",
 	"/assets/erpnext/js/custom/doc_help.js",
 	"/assets/erpnext/js/custom/helper_guide.js",
 ]

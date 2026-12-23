@@ -1,0 +1,179 @@
+from collections import defaultdict
+
+import frappe
+from frappe.model import get_permitted_fields
+from frappe.utils import flt
+
+from erpnext.selling.doctype.sales_order.progress import packing_percentage
+
+SALES_ORDER = "Sales Order"
+
+
+@frappe.whitelist(methods=["POST"])
+def get_packing_summaries(orders: list[str] | str | None = None) -> dict:
+	"""Return packing progress for a bounded batch of visible, readable orders."""
+	if isinstance(orders, str):
+		try:
+			orders = frappe.parse_json(orders)
+		except ValueError:
+			return {}
+	if (
+		not isinstance(orders, list)
+		or not orders
+		or len(orders) > 100
+		or not all(isinstance(name, str) for name in orders)
+		or not frappe.has_permission(SALES_ORDER, "read")
+	):
+		return {}
+
+	readable = frappe.get_list(
+		SALES_ORDER, filters={"name": ["in", orders], "docstatus": 1}, pluck="name", limit=0
+	)
+	if not readable:
+		return {}
+
+	meta = frappe.get_meta(SALES_ORDER)
+	read_levels = {0, *meta.get_permlevel_access("read")}
+	permitted = {field.fieldname for field in meta.get_table_fields() if field.permlevel in read_levels}
+	item_fields = get_permitted_fields("Sales Order Item", parenttype=SALES_ORDER, permission_type="read")
+	if "items" not in permitted or not {"item_code", "qty"}.issubset(item_fields):
+		return {}
+
+	packages_by_order = defaultdict(set)
+	for doctype, fieldname, link in (
+		("Sales Order Package", "packages", "package"),
+		("Sales Order Pallet", "pallets", "pallet"),
+		("Sales Order BpAK", "bpaks", "bpak"),
+	):
+		if fieldname not in permitted:
+			continue
+		links = frappe.get_all(
+			doctype,
+			filters={"parent": ["in", readable], "parenttype": SALES_ORDER, "parentfield": fieldname},
+			fields=["parent", link],
+		)
+		if link == "package":
+			for row in links:
+				if row.package:
+					packages_by_order[row.parent].add(row.package)
+			continue
+
+		orders_by_link = defaultdict(set)
+		for row in links:
+			if row.get(link):
+				orders_by_link[row[link]].add(row.parent)
+		if orders_by_link:
+			for package in frappe.get_all(
+				"Package",
+				filters={link: ["in", list(orders_by_link)], "docstatus": ["<", 2]},
+				fields=["name", link],
+			):
+				for order in orders_by_link[package[link]]:
+					packages_by_order[order].add(package.name)
+		# An order can have an empty pallet or BpAK and still show 0 packed.
+		for row in links:
+			if row.get(link):
+				packages_by_order.setdefault(row.parent, set())
+
+	if not packages_by_order:
+		return {}
+
+	planned = defaultdict(float)
+	fields = ["parent", "item_code", "qty"]
+	if frappe.get_meta("Sales Order Item").has_field("source_type"):
+		fields.append("source_type")
+	for item in frappe.get_all(
+		"Sales Order Item",
+		filters={
+			"parent": ["in", list(packages_by_order)],
+			"parenttype": SALES_ORDER,
+			"parentfield": "items",
+		},
+		fields=fields,
+	):
+		if item.item_code and (item.source_type or "Direct") == "Direct":
+			planned[item.parent] += flt(item.qty)
+
+	attached = defaultdict(float)
+	package_names = set().union(*packages_by_order.values())
+	if package_names:
+		for item in frappe.get_all(
+			"Package Item",
+			filters={
+				"parent": ["in", list(package_names)],
+				"parenttype": "Package",
+				"item_code": ["is", "set"],
+			},
+			fields=["parent", {"SUM": "qty", "as": "qty"}],
+			group_by="parent",
+		):
+			attached[item.parent] = flt(item.qty)
+
+	result = {}
+	for order, packages in packages_by_order.items():
+		if planned[order] <= 0:
+			continue
+		packed = sum(attached[package] for package in packages)
+		result[order] = {
+			"planned": planned[order],
+			"packed": packed,
+			"percent": packing_percentage(planned[order], packed),
+		}
+	return result
+
+
+@frappe.whitelist()
+def get_items(order: str) -> list[dict]:
+	sales_order = frappe.get_doc(SALES_ORDER, order, check_permission="read")
+	sales_order.apply_fieldlevel_read_permissions()
+	items = sales_order.get("items") or []
+	if not items:
+		return []
+
+	saved_configurations = {
+		row.item_code: row.configuration_summary
+		for row in sales_order.get("selected_variants") or []
+		if row.get("item_code") and row.get("configuration_summary")
+	}
+	attributes = get_item_attributes({row.item_code for row in items if row.get("item_code")})
+
+	result = []
+	for item in items:
+		summary = saved_configurations.get(item.get("selected_variant"))
+		values = attributes.get(item.get("item_code"), [])
+		if summary:
+			values = []
+			for line in summary.splitlines():
+				label, _, value = line.partition(": ")
+				if value:
+					values.append({"label": label, "value": value})
+		result.append(
+			{
+				**{field: item.get(field) for field in ("item_code", "item_name", "qty", "uom", "rate", "amount")},
+				"attributes": values,
+			}
+		)
+	return result
+
+
+def get_item_attributes(item_codes):
+	attributes = defaultdict(list)
+	if not item_codes or not frappe.has_permission("Item", "read"):
+		return attributes
+
+	readable = frappe.get_list("Item", filters={"name": ["in", list(item_codes)]}, pluck="name", limit=0)
+	fields = get_permitted_fields("Item Variant Attribute", parenttype="Item", permission_type="read")
+	if not readable or not {"parent", "attribute", "attribute_value"}.issubset(fields):
+		return attributes
+
+	for row in frappe.get_list(
+		"Item Variant Attribute",
+		parent_doctype="Item",
+		filters={"parent": ["in", readable], "parenttype": "Item", "parentfield": "attributes"},
+		fields=["parent", "attribute", "attribute_value"],
+		order_by="idx asc",
+		limit=0,
+	):
+		if row.attribute_value not in (None, ""):
+			attributes[row.parent].append({"label": row.attribute, "value": row.attribute_value})
+	return attributes
