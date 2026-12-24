@@ -1,4 +1,6 @@
-// Центр імпорту: файл → розпізнавання скрипту → перегляд → що зміниться → імпорт.
+// Центр імпорту: файли → розпізнавання скрипту → перегляд → що зміниться → імпорт.
+// Кожен файл — окремий запуск зі своєю карткою; «Імпортувати все» проводить готові по черзі,
+// бо різні скрипти можуть писати в ту саму картку працівника.
 
 const IMPORT_CENTER = "erpnext.import_center.engine";
 
@@ -8,16 +10,17 @@ frappe.pages["import-file"].on_page_load = function (wrapper) {
 		title: __("File Import"),
 		single_column: true,
 	});
-	const state = { run: null, data: null };
+	const state = { items: [], queue: [], seq: 0 };
 	const $body = $(`<div class="import-center" style="padding: 16px 24px"></div>`).appendTo(page.main);
 
 	page.set_secondary_action(__("New Import"), () => reset(), "refresh");
 
 	frappe.realtime.on("import_center_progress", (msg) => {
-		if (!state.run || msg.run !== state.run) return;
-		if (msg.failed) return load();
-		if (msg.percent !== undefined) set_bar(msg.stage, msg.percent, msg.message);
-		if (msg.done) load();
+		const item = state.items.find((i) => i.run && i.run === msg.run);
+		if (!item) return;
+		if (msg.failed) return load(item);
+		if (msg.percent !== undefined) set_bar(item, msg.stage, msg.percent, msg.message);
+		if (msg.done) load(item);
 	});
 
 	reset();
@@ -27,43 +30,97 @@ frappe.pages["import-file"].on_page_load = function (wrapper) {
 	}
 
 	function reset() {
-		state.run = null;
-		state.data = null;
-		render_upload();
+		state.items = [];
+		state.queue = [];
+		render_page();
 	}
 
-	function render_upload(message) {
+	function render_page() {
 		$body.html(`
-			<div class="ic-card" style="max-width: 640px">
-				<p class="text-muted">${__("Upload a file: the system recognises its type and picks the import script.")}</p>
-				${message ? `<div class="alert alert-warning">${esc(message)}</div>` : ""}
-				<button class="btn btn-primary btn-sm ic-upload"><i class="fa fa-upload"></i> ${__("Choose File")}</button>
-			</div>`);
-		$body.find(".ic-upload").on("click", pick_file);
+			<div class="ic-intro" style="max-width: 640px">
+				<p class="text-muted">${__(
+					"Upload one or several files: the system recognises the type of each and picks the import script."
+				)}</p>
+			</div>
+			<div class="ic-toolbar" style="margin-bottom: 14px">
+				<button class="btn btn-default btn-sm ic-upload"><i class="fa fa-upload"></i> ${__("Choose Files")}</button>
+				<button class="btn btn-primary btn-sm ic-import-all" style="margin-left: 6px; display: none">
+					<i class="fa fa-check"></i> ${__("Import All")}</button>
+			</div>
+			<div class="ic-list"></div>`);
+		$body.find(".ic-upload").on("click", pick_files);
+		$body.find(".ic-import-all").on("click", import_all);
 	}
 
-	function pick_file() {
+	function pick_files() {
 		new frappe.ui.FileUploader({
 			doctype: "Import Run",
 			make_attachments_public: false,
+			allow_multiple: true,
 			restrictions: { allowed_file_types: [".pdf", ".xlsx", ".csv"] },
 			disable_file_browser: true,
-			on_success: (file) => register(file.file_url),
+			on_success: (file) => add_item(file),
 		});
 	}
 
-	function register(file_url, script) {
-		frappe
-			.call({ method: `${IMPORT_CENTER}.register_upload`, args: { file_url, script }, freeze: true })
-			.then(({ message }) => {
-				if (!message.candidates.length) return render_upload(message.message);
-				if (!message.run) return render_choice(message);
-				state.run = message.run;
-				load();
-			});
+	function add_item(file) {
+		const item = {
+			key: ++state.seq,
+			file_url: file.file_url,
+			file_name: file.file_name || decodeURIComponent(file.file_url.split("/").pop()),
+			run: null,
+			data: null,
+		};
+		item.$card = $(`
+			<div class="ic-item" style="border: 1px solid var(--border-color); border-radius: var(--border-radius-md);
+				padding: 12px 16px; margin-bottom: 12px">
+				<div class="ic-item-head" style="display: flex; align-items: center; gap: 8px">
+					<i class="fa fa-file-text-o text-muted"></i>
+					<b class="ic-item-name" style="flex: 1"></b>
+					<button class="btn btn-xs btn-default ic-remove" title="${esc(__("Remove from the list"))}">
+						<i class="fa fa-times"></i></button>
+				</div>
+				<div class="ic-item-body" style="margin-top: 8px"></div>
+			</div>`).appendTo($body.find(".ic-list"));
+		item.$card.find(".ic-item-name").text(item.file_name);
+		item.$el = item.$card.find(".ic-item-body");
+		item.$card.find(".ic-remove").on("click", () => remove_item(item));
+		state.items.push(item);
+		register(item);
 	}
 
-	function render_choice(message) {
+	function remove_item(item) {
+		state.items = state.items.filter((i) => i !== item);
+		state.queue = state.queue.filter((i) => i !== item);
+		item.$card.remove();
+		update_toolbar();
+	}
+
+	function register(item, script) {
+		item.$el.html(`<p class="text-muted">${__("Reading the file")}…</p>`);
+		frappe
+			.call({ method: `${IMPORT_CENTER}.register_upload`, args: { file_url: item.file_url, script } })
+			.then(({ message }) => {
+				if (!message.candidates.length) {
+					item.$el.html(
+						`<div class="alert alert-warning" style="margin: 0">${esc(message.message)}</div>`
+					);
+					return update_toolbar();
+				}
+				if (!message.run) return render_choice(item, message);
+				item.run = message.run;
+				load(item);
+			})
+			.catch(() =>
+				item.$el.html(
+					`<div class="alert alert-danger" style="margin: 0">${__(
+						"The file could not be read"
+					)}</div>`
+				)
+			);
+	}
+
+	function render_choice(item, message) {
 		const rows = message.candidates
 			.map(
 				(c) =>
@@ -72,16 +129,21 @@ frappe.pages["import-file"].on_page_load = function (wrapper) {
 					)}" style="display:block;margin-bottom:6px">${esc(c.title)}</button>`
 			)
 			.join("");
-		$body.html(`<p>${__("Several scripts match this file. Choose one:")}</p>${rows}`);
-		$body.find(".ic-pick").on("click", function () {
-			register(message.file_url, this.dataset.script);
+		item.$el.html(`<p>${__("Several scripts match this file. Choose one:")}</p>${rows}`);
+		item.$el.find(".ic-pick").on("click", function () {
+			register(item, this.dataset.script);
 		});
 	}
 
-	function load() {
-		frappe.call({ method: `${IMPORT_CENTER}.get_run`, args: { run: state.run } }).then(({ message }) => {
-			state.data = message;
-			render(message);
+	function load(item) {
+		frappe.call({ method: `${IMPORT_CENTER}.get_run`, args: { run: item.run } }).then(({ message }) => {
+			item.data = message;
+			render(item);
+			update_toolbar();
+			if (state.queue[0] === item && ["Done", "Failed"].includes(message.status)) {
+				state.queue.shift();
+				next_in_queue();
+			}
 		});
 	}
 
@@ -92,60 +154,65 @@ frappe.pages["import-file"].on_page_load = function (wrapper) {
 		</div>`;
 	}
 
-	function set_bar(stage, percent, message) {
-		const $bar = $body.find(`.ic-bar[data-stage="${stage}"]`);
+	function set_bar(item, stage, percent, message) {
+		const $bar = item.$el.find(`.ic-bar[data-stage="${stage}"]`);
 		$bar.find(".progress-bar").css("width", `${cint(percent)}%`);
 		if (message) $bar.find(".ic-bar-text").text(message);
 	}
 
-	function render(data) {
+	function render(item) {
+		const data = item.data;
 		const script = data.script;
 		const head = `
-			<h4>${esc(__(script.title))}</h4>
+			<h5 style="margin: 0 0 4px">${esc(__(script.title))}</h5>
 			${script.description ? `<p class="text-muted">${esc(__(script.description))}</p>` : ""}`;
 		const missing = script.missing_permissions || [];
 
 		if (missing.length) {
-			return $body.html(`${head}<div class="alert alert-danger">
+			return item.$el.html(`${head}<div class="alert alert-danger">
 				<b>${__("You cannot import this file")}</b> — ${__("missing permissions")}:
 				<ul>${missing.map((m) => `<li>${esc(__(m.ptype))} · ${esc(__(m.doctype))}</li>`).join("")}</ul></div>`);
 		}
 
 		if (data.status === "Uploaded") {
-			$body.html(`${head}${bar("parse", __("Reading the file"))}`);
-			return start_parse();
+			item.$el.html(`${head}${bar("parse", __("Reading the file"))}`);
+			return start_parse(item);
 		}
 
 		if (data.status === "Parsing") {
-			$body.html(`${head}${bar("parse", __("Reading the file"))}`);
-			return set_bar("parse", data.progress, data.stage);
+			item.$el.html(`${head}${bar("parse", __("Reading the file"))}`);
+			return set_bar(item, "parse", data.progress, data.stage);
 		}
 
 		if (data.status === "Importing") {
-			$body.html(`${head}${bar("import", __("Importing"))}`);
-			return set_bar("import", data.progress, data.stage);
+			item.$el.html(`${head}${bar("import", __("Importing"))}`);
+			return set_bar(item, "import", data.progress, data.stage);
 		}
 
 		if (data.status === "Failed") {
-			return $body
+			return item.$el
 				.html(
 					`${head}<div class="alert alert-danger">${esc(data.error)}</div>
 				<button class="btn btn-default btn-sm ic-retry">${__("Try Again")}</button>`
 				)
 				.find(".ic-retry")
-				.on("click", reset);
+				.on("click", () => {
+					item.run = null;
+					item.data = null;
+					register(item);
+				});
 		}
 
 		if (data.status === "Done") {
 			const stats = Object.entries(data.stats || {})
 				.map(([k, v]) => `<li>${esc(__(k))}: <b>${esc(v)}</b></li>`)
 				.join("");
-			return $body.html(
+			return item.$el.html(
 				`${head}<div class="alert alert-success">${__("Import finished")}</div><ul>${stats}</ul>`
 			);
 		}
 
-		render_parsed(data, head);
+		render_parsed(item, head);
 	}
 
 	function show_value(value) {
@@ -166,11 +233,24 @@ frappe.pages["import-file"].on_page_load = function (wrapper) {
 			.join("")}</ul>`;
 	}
 
-	function start_parse() {
-		frappe.call({ method: `${IMPORT_CENTER}.start_parse`, args: { run: state.run } }).then(() => load());
+	function start_parse(item) {
+		frappe
+			.call({ method: `${IMPORT_CENTER}.start_parse`, args: { run: item.run } })
+			.then(() => load(item));
 	}
 
-	function render_parsed(data, head) {
+	function change_count(data) {
+		return (data.plan || []).reduce((n, i) => n + (i.changes || []).length, 0);
+	}
+
+	function is_ready(item) {
+		const data = item.data;
+		if (!data || data.status !== "Parsed" || (data.script.missing_permissions || []).length) return false;
+		return change_count(data) > 0 && !(data.plan || []).some((i) => !i.name);
+	}
+
+	function render_parsed(item, head) {
+		const data = item.data;
 		const parsed = data.parsed || {};
 		const sections = (data.script.preview_config || {}).sections || [];
 		const warnings = (parsed.warnings || [])
@@ -178,27 +258,68 @@ frappe.pages["import-file"].on_page_load = function (wrapper) {
 			.join("");
 		const preview = sections.map((s) => section_html(s, parsed)).join("");
 		const plan = plan_html(data.plan || []);
-		const changes = (data.plan || []).reduce((n, i) => n + (i.changes || []).length, 0);
-		const blocked = (data.plan || []).some((i) => !i.name);
+		const changes = change_count(data);
+		const waiting = state.queue.includes(item);
 
-		$body.html(`${head}${change_fields_html(data.script)}${warnings}${preview}${plan}
+		item.$el.html(`${head}${change_fields_html(data.script)}${warnings}${preview}${plan}
 			<div style="margin-top:14px">
-				<button class="btn btn-primary btn-sm ic-import" ${changes && !blocked ? "" : "disabled"}>
+				<button class="btn btn-primary btn-sm ic-import" ${is_ready(item) && !waiting ? "" : "disabled"}>
 					<i class="fa fa-check"></i> ${__("Import")}${changes ? ` (${changes})` : ""}</button>
+				${
+					waiting
+						? `<span class="text-muted small" style="margin-left:8px">${__(
+								"Waiting for the previous import"
+						  )}</span>`
+						: ""
+				}
 			</div>${bar("import", __("Importing"))}`);
-		$body.find(".ic-bar[data-stage=import]").hide();
-		$body.find(".ic-import").on("click", () => start_import(data));
+		item.$el.find(".ic-bar[data-stage=import]").hide();
+		item.$el.find(".ic-import").on("click", () => start_import(item));
 	}
 
-	function start_import(data) {
-		$body.find(".ic-import").prop("disabled", true);
-		$body.find(".ic-bar[data-stage=import]").show();
+	function start_import(item) {
+		item.$el.find(".ic-import").prop("disabled", true);
+		item.$el.find(".ic-bar[data-stage=import]").show();
 		frappe
 			.call({
 				method: `${IMPORT_CENTER}.start_import`,
-				args: { run: state.run, plan_hash: data.plan_hash },
+				args: { run: item.run, plan_hash: item.data.plan_hash },
 			})
-			.catch(() => load());
+			.then(() => load(item))
+			.catch(() => {
+				if (state.queue[0] === item) {
+					state.queue.shift();
+					next_in_queue();
+				}
+				load(item);
+			});
+	}
+
+	function import_all() {
+		state.queue = state.items.filter(is_ready);
+		state.queue.forEach((item) => render(item));
+		update_toolbar();
+		next_in_queue();
+	}
+
+	function next_in_queue() {
+		const item = state.queue[0];
+		if (!item) return update_toolbar();
+		if (!is_ready(item)) {
+			state.queue.shift();
+			return next_in_queue();
+		}
+		render(item);
+		start_import(item);
+	}
+
+	function update_toolbar() {
+		const ready = state.items.filter(is_ready).length;
+		$body
+			.find(".ic-import-all")
+			.toggle(ready > 1 || state.queue.length > 0)
+			.prop("disabled", state.queue.length > 0)
+			.html(`<i class="fa fa-check"></i> ${__("Import All")}${ready ? ` (${ready})` : ""}`);
 	}
 
 	function section_html(section, parsed) {

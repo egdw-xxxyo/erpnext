@@ -20501,3 +20501,9 @@ The worker scans this part at the stage of its operation. Off: the part is writt
 blank,заготовка
 scan,сканувати
 blank from the marking branch,заготовка з гілки маркування
+"Choose Files","Вибрати файли"
+"Import All","Імпортувати все"
+"Waiting for the previous import","Чекає на попередній імпорт"
+"Remove from the list","Прибрати зі списку"
+"Upload one or several files: the system recognises the type of each and picks the import script.","Завантажте один або кілька файлів: система розпізнає тип кожного й підбере скрипт імпорту."
+"The file could not be read","Не вдалося прочитати файл"
