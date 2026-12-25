@@ -271,7 +271,83 @@ erpnext.GlobalScanner = class GlobalScanner {
 			$card.append(this.bpak_section(r.bpak));
 		}
 
+		if (r.movements) {
+			$card.append(this.movements_section(r.movements, d.status));
+		}
+
 		return $card;
+	}
+
+	movements_section(movements, status) {
+		const esc = frappe.utils.escape_html;
+		const $section = $(
+			`<div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border-color);"><div style="font-weight:600; margin-bottom:6px;">${__(
+				"Stock Movements"
+			)}</div></div>`
+		);
+		const posted = movements.filter((m) => m.docstatus === 1);
+		const balance = posted.length ? posted[posted.length - 1].balance : 0;
+		if (status === "Active" && balance !== 1) {
+			$section.append(
+				`<div class="text-danger" style="margin-bottom:6px;"><i class="fa fa-exclamation-triangle"></i> ${__(
+					"By posted movements this unit is not in stock (balance {0}), although the serial number is Active",
+					[balance]
+				)}</div>`
+			);
+		}
+		const $table = $("<div></div>").appendTo($section);
+		new erpnext.DataTable({
+			parent: $table,
+			storage_key: "global-scanner-serial-movements",
+			max_height: "260px",
+			empty_text: __("No stock movements yet"),
+			rows: movements,
+			columns: [
+				{
+					key: "posting_datetime",
+					label: __("Date"),
+					nowrap: true,
+					html: (m) => esc(frappe.datetime.str_to_user(m.posting_datetime) || ""),
+				},
+				{
+					key: "voucher_no",
+					label: __("Document"),
+					html: (m) =>
+						`${this.doc_link(m.voucher_type, m.voucher_no)}<div class="text-muted small">${esc(
+							__(m.voucher_type)
+						)}${m.docstatus === 0 ? ` · ${__("Draft")}` : ""}</div>`,
+				},
+				{
+					key: "type_of_transaction",
+					label: __("Movement"),
+					nowrap: true,
+					html: (m) =>
+						m.type_of_transaction === "Inward"
+							? `<span class="text-success"><i class="fa fa-arrow-down"></i> ${__(
+									"Stock In"
+							  )}</span>`
+							: `<span class="text-danger"><i class="fa fa-arrow-up"></i> ${__(
+									"Stock Out"
+							  )}</span>`,
+				},
+				{
+					key: "warehouse",
+					label: __("Warehouse"),
+					html: (m) => (m.warehouse ? this.doc_link("Warehouse", m.warehouse) : ""),
+				},
+				{ key: "party", label: __("Party"), html: (m) => esc(m.party || "") },
+				{
+					key: "balance",
+					label: __("On Hand"),
+					align: "right",
+					value: (m) => m.balance,
+					html: (m) => (m.docstatus === 1 ? esc(String(m.balance)) : ""),
+				},
+			],
+			row_class: (m) =>
+				m.docstatus === 0 ? "text-muted" : m.balance < 0 || m.balance > 1 ? "text-danger" : "",
+		});
+		return $section;
 	}
 
 	bpak_section(b) {

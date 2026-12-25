@@ -20507,3 +20507,6 @@ blank from the marking branch,заготовка з гілки маркуван�
 "Remove from the list","Прибрати зі списку"
 "Upload one or several files: the system recognises the type of each and picks the import script.","Завантажте один або кілька файлів: система розпізнає тип кожного й підбере скрипт імпорту."
 "The file could not be read","Не вдалося прочитати файл"
+"Stock In","Надходження"
+"Stock Out","Видача"
+"By posted movements this unit is not in stock (balance {0}), although the serial number is Active","За проведеними рухами одиниці немає на складі (залишок {0}), хоча серійний номер Активний"
