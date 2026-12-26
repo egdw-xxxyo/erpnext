@@ -8,6 +8,7 @@
  "engine": "InnoDB",
  "field_order": [
   "operation",
+  "pieces_per_item",
   "sequence_id",
   "finished_good",
   "finished_good_qty",
@@ -85,6 +86,17 @@
    "oldfieldtype": "Currency",
    "options": "currency",
    "precision": "2"
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 1,
+   "default": "1",
+   "description": "How many such parts one finished item has. Used by route branches of parts without numbers",
+   "fieldname": "pieces_per_item",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Parts per Item",
+   "non_negative": 1
   },
   {
    "columns": 3,
@@ -199,7 +211,7 @@
    "label": "Set Operating Cost Based On BOM Quantity"
   },
   {
-   "columns": 3,
+   "columns": 2,
    "fieldname": "workstation_type",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -308,7 +320,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-08-08 12:00:00.000000",
+ "modified": "2026-12-26 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "BOM Operation",

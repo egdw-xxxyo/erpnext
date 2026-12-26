@@ -13,6 +13,7 @@
   "uom",
   "column_break_component",
   "stage_no",
+  "stage_name",
   "warehouse",
   "source_warehouse",
   "from_rejected",
@@ -74,6 +75,14 @@
    "label": "Stage No",
    "in_list_view": 1,
    "columns": 1
+  },
+  {
+   "fieldname": "stage_name",
+   "fieldtype": "Data",
+   "label": "Stage",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 3
   },
   {
    "fieldname": "warehouse",
@@ -139,7 +148,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 14:00:00.000000",
+ "modified": "2026-12-26 15:20:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Production Unit Component",

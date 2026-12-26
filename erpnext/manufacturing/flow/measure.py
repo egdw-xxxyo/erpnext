@@ -161,7 +161,7 @@ def record_device_result(unit_name, adapter, payload, workplace=None, employee=N
 	stage = routes.stage(unit.route, row.stage_no if row else unit.next_stage)
 	values = frappe.get_attr(path)(payload, unit, stage)
 	return record_result(
-		unit_name, values, source="Device", workplace=workplace, employee=employee, auto_pass=True
+		unit_name, values, source="Device", workplace=workplace, employee=employee, auto_pass=stage.auto_pass
 	)
 
 

@@ -4,8 +4,17 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from erpnext.manufacturing.flow import (
+	buttons,
+	engine,
+	measure,
+	nonconforming,
+	parts,
+	repair_reasons,
+	requirements,
+	routes,
+)
 from erpnext.manufacturing.flow import components as flow_components
-from erpnext.manufacturing.flow import engine, measure, parts, repair_reasons, requirements, routes
 
 MANAGER_ROLES = ("Manufacturing Manager", "System Manager")
 HISTORY = 12
@@ -174,11 +183,11 @@ def _stage_info(unit, row):
 		"workstation": row.workstation,
 		"instructions": stage.instructions,
 		"readings": measure.template_readings(stage.inspection_template) if row.inspection_required else [],
-		"can_break": bool(engine.break_stage(unit, row)),
 		"can_repair": bool(stage.allow_repair),
 		"repair_reasons": repair_reasons.for_operation(row.operation),
 		"can_cancel": bool(stage.allow_cancel),
-		"break_length": engine.break_length(unit, row),
+		"buttons": buttons.view(unit, stage),
+		"part_choices": nonconforming.stage_items(unit),
 		"missing_parts": parts.missing(unit, stage),
 		"parts": _parts_here(unit, stage),
 		"quality_inspection": inspection,
@@ -371,7 +380,6 @@ def finish(
 	unit: str,
 	workplace: str,
 	result: str,
-	length: str | float | None = None,
 	repair_reason: str | None = None,
 	comment: str | None = None,
 ):
@@ -384,8 +392,44 @@ def finish(
 		result,
 		reason=(comment or "").strip() or None,
 		employee=employee.name,
-		length=length,
 		repair_reason=repair_reason or None,
+	)
+	return _with_notes(done, workplace)
+
+
+def _scanned(code):
+	from erpnext.devices.doctype.scanner.scanner_api import _resolve_scan
+
+	code = (code or "").strip()
+	if not code:
+		return None
+	scan_type, extra = _resolve_scan(code)
+	return frappe._dict(scan_type=scan_type, doc=extra.get("doc"))
+
+
+@frappe.whitelist(methods=["POST"])
+def press(
+	unit: str,
+	workplace: str,
+	button: str,
+	qty: str | float | None = None,
+	part: str | None = None,
+	reason: str | None = None,
+	comment: str | None = None,
+):
+	employee = _guard(unit, workplace)
+	engine.open_shift(employee.name, workplace)
+	done = engine.press_button(
+		unit,
+		button,
+		{
+			"qty": None if qty in (None, "") else flt(qty),
+			"part": _scanned(part),
+			"reason": reason or None,
+			"comment": (comment or "").strip() or None,
+		},
+		employee=employee.name,
+		workplace=workplace,
 	)
 	return _with_notes(done, workplace)
 

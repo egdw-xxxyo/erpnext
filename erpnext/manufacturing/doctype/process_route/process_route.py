@@ -5,7 +5,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint
 
-from erpnext.manufacturing.flow import actions, hook_params
+from erpnext.manufacturing.flow import actions, buttons, counted, hook_params
 
 STAGE_FIELDS = (
 	"branch",
@@ -31,6 +31,9 @@ class ProcessRoute(Document):
 		from erpnext.manufacturing.doctype.process_route_branch.process_route_branch import (
 			ProcessRouteBranch,
 		)
+		from erpnext.manufacturing.doctype.process_route_button.process_route_button import (
+			ProcessRouteButton,
+		)
 		from erpnext.manufacturing.doctype.process_route_hook.process_route_hook import ProcessRouteHook
 		from erpnext.manufacturing.doctype.process_route_stage.process_route_stage import (
 			ProcessRouteStage,
@@ -40,6 +43,7 @@ class ProcessRoute(Document):
 		description: DF.SmallText | None
 		route_name: DF.Data
 		branches: DF.Table[ProcessRouteBranch]
+		stage_buttons: DF.Table[ProcessRouteButton]
 		stage_hooks: DF.Table[ProcessRouteHook]
 		previous_version: DF.Link | None
 		stages: DF.Table[ProcessRouteStage]
@@ -97,9 +101,16 @@ class ProcessRoute(Document):
 					branch.branch_name, branch.merge_operation
 				)
 			)
-		if branch.tracks != "Unit" and target:
+		if branch.tracks not in (actions.UNIT, actions.QUANTITY) and target:
 			frappe.throw(_("Branch {0} can join only the main line").format(branch.branch_name))
-		if target and self.branch_row(target).tracks != "Unit":
+		into_count = target and self.branch_row(target).tracks == actions.QUANTITY
+		if into_count and branch.tracks != actions.QUANTITY:
+			frappe.throw(
+				_("Branch {0} has numbers and cannot join branch {1}, which only counts pieces").format(
+					branch.branch_name, target
+				)
+			)
+		if target and not into_count and self.branch_row(target).tracks != "Unit":
 			frappe.throw(_("Nothing can join branch {0}").format(target))
 		if branch.branch_name in self.downstream(target):
 			frappe.throw(_("Branch {0} joins itself").format(branch.branch_name))
@@ -147,8 +158,16 @@ class ProcessRoute(Document):
 		label = _(block["label"])
 		if self.branch_of(row.operation) is None:
 			frappe.throw(_("Hook {0}: {1} is not a stage of the route").format(label, row.operation))
-		if self.tracks_of(row.operation) not in actions.tracks_of(block):
+		tracks = self.tracks_of(row.operation)
+		misplaced = (row.event == actions.BLANK_REJECTED and tracks != actions.BLANK) or (
+			tracks == actions.QUANTITY and row.event not in (actions.BEFORE_PASS, actions.AFTER_PASS)
+		)
+		if misplaced or tracks not in actions.tracks_of(block):
 			frappe.throw(_("Hook {0} does not fit stage {1}").format(label, row.operation))
+		if row.event == actions.BUTTON and not row.button:
+			frappe.throw(_("Hook {0}: choose the button that runs it").format(label))
+		if row.event != actions.BUTTON:
+			row.button = None
 		if row.event not in block["events"]:
 			frappe.throw(
 				_("Hook {0} does not work on event {1}").format(label, _(row.event, context="Process Route"))
@@ -234,23 +253,37 @@ class ProcessRoute(Document):
 		return next((row.operation for row in self.stage_hooks if row.action == actions.ENTER_STOCK), None)
 
 	def bom_stages(self):
-		return [row for row in self.stages if not row.branch or self.branch_row(row.branch).tracks == "Unit"]
+		return [
+			row for row in self.stages if self.tracks_of(row.operation) in (actions.UNIT, actions.QUANTITY)
+		]
 
 	def validate_buttons(self):
-		hooked = {row.operation for row in self.stage_hooks if row.event == actions.BREAK}
-		no_hook = [row.stage_name for row in self.stages if row.allow_break and row.operation not in hooked]
-		no_button = [row.stage_name for row in self.stages if not row.allow_break and row.operation in hooked]
-		if no_hook:
+		pairs = [(row.operation, row.button) for row in self.stage_buttons]
+		if len(set(pairs)) < len(pairs):
+			frappe.throw(_("A button is listed twice on one stage"))
+		hooked = {(row.operation, row.button) for row in self.stage_hooks if row.event == actions.BUTTON}
+		[self.validate_button(row, hooked) for row in self.stage_buttons]
+		lost = [f"{operation}: {button}" for operation, button in sorted(hooked - set(pairs))]
+		if lost:
 			frappe.throw(
-				_(
-					"Stages {0} have the «Break» button but no Break hook: add the hook or turn the button off"
-				).format(", ".join(no_hook))
+				_("These hooks wait for a button the stage does not have: {0}").format(", ".join(lost))
 			)
-		if no_button:
+
+	def validate_button(self, row, hooked):
+		if self.branch_of(row.operation) is None:
+			frappe.throw(_("Button {0}: {1} is not a stage of the route").format(row.button, row.operation))
+		button = frappe.db.get_value("Flow Button", row.button, ["asks", "outcome"], as_dict=True)
+		if (row.operation, row.button) in hooked:
+			return
+		if button.asks in (buttons.QUANTITY, buttons.PART):
 			frappe.throw(
-				_(
-					"Stages {0} have a Break hook but the «Break» button is off: turn it on or remove the hook"
-				).format(", ".join(no_button))
+				_("Stage {0}: button {1} asks for an answer no hook uses, add a hook to it").format(
+					row.operation, row.button
+				)
+			)
+		if button.outcome != buttons.TO_REPAIR:
+			frappe.throw(
+				_("Stage {0}: button {1} does nothing, add a hook to it").format(row.operation, row.button)
 			)
 
 	def validate_locked_stages(self):
@@ -267,7 +300,7 @@ class ProcessRoute(Document):
 	def has_live_units(self):
 		return bool(
 			frappe.db.exists("Production Unit", {"route": self.name, "status": ("in", LIVE_UNIT_STATUSES)})
-		)
+		) or counted.in_use(route=self.name)
 
 	def on_trash(self):
 		if frappe.db.exists("Production Unit", {"route": self.name}):

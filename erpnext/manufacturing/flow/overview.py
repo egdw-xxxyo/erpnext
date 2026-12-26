@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from erpnext.manufacturing.flow import batch_qc, engine, marking, requirements, routes, tiers
+from erpnext.manufacturing.flow import batch_qc, counted, engine, marking, requirements, routes, tiers
 
 DONE_ORDERS = 50
 ORDER_FIELDS = [
@@ -87,6 +87,25 @@ def _stage_counts(stage, units, rows):
 		"passed": len({row.parent for row in here if row.result == "Passed"}),
 		"repair": stopped_here("Under Repair"),
 		"scrapped": stopped_here("Scrapped"),
+	}
+
+
+def _piece_counts(stage, route, orders):
+	found = [
+		counted.progress(order, route, stage)
+		for order in orders
+		if stage.operation in routes.bom_operations(order.bom_no)
+	]
+	return {
+		"operation": stage.operation,
+		"counted": 1,
+		"needed": sum(row["needed"] for row in found),
+		"waiting": sum(max(row["can"] or 0, 0) for row in found),
+		"working": 0,
+		"machines": 0,
+		"passed": sum(row["done"] for row in found),
+		"repair": 0,
+		"scrapped": sum(row["rejected"] for row in found),
 	}
 
 
@@ -215,11 +234,13 @@ def _batches(route, merge_operation, parts):
 	return [{**part, "to_inspect": waiting[part["item_code"]]} for part in tracked]
 
 
-def _branch(route, row, units, parts):
+def _branch(route, row, units, parts, orders):
 	return {
 		"branch_name": row.branch_name,
 		"ready": sum(1 for unit in units if unit.branch == row.branch_name and unit.status == "Ready")
 		if row.tracks == "Unit"
+		else sum(counted.ready_of(order, route, row) for order in orders)
+		if row.tracks == "Quantity"
 		else None,
 		"blanks": [_blank(item, parts) for item in marking.route_blanks(route)]
 		if row.tracks == "Blank"
@@ -266,9 +287,14 @@ def _stages(doc, orders):
 	rows = _rows(units)
 	parts = _parts(orders, units, doc.company)
 	return {
-		"stages": [_stage_counts(stage, units, rows) for stage in doc.stages],
+		"stages": [
+			_piece_counts(stage, doc.name, orders)
+			if routes.counted_branch(doc.name, stage)
+			else _stage_counts(stage, units, rows)
+			for stage in doc.stages
+		],
 		"parts": parts,
-		"branches": [_branch(doc.name, row, units, parts) for row in doc.branches],
+		"branches": [_branch(doc.name, row, units, parts, orders) for row in doc.branches],
 		"units": units,
 	}
 
@@ -295,7 +321,7 @@ def summary(route: str, work_order: str | None = None, sales_order: str | None =
 		"work_order": work_order or None,
 		"sales_order": sales_order if sales_order and not work_order else None,
 		"orders": [_order_line(order, _units(chosen)) for order in chosen],
-		"tiers": _tiers(doc, chosen, work_order, sales_order),
+		"tiers": _tiers(_boms(doc), doc.company, chosen, work_order, sales_order),
 		"done_orders": [_order_line(order, _units(done[:DONE_ORDERS])) for order in done[:DONE_ORDERS]],
 		"done_total": len(done),
 		"boms": _boms(doc),
@@ -439,10 +465,20 @@ def _place(tier):
 	return tier["route"], tier["operation"]
 
 
-def _tiers(doc, chosen, work_order, sales_order):
+@frappe.whitelist()
+def draft_tiers(boms: str | list, route: str | None = None, company: str | None = None):
+	frappe.has_permission("Process Route", "read", route or None, throw=True)
+	picked = [
+		*(bom for bom in frappe.parse_json(boms) if frappe.has_permission("BOM", "read", bom)),
+		*(routes.route_boms(route) if route else []),
+	]
+	return _tiers(list(dict.fromkeys(picked)), company, [], None, None)
+
+
+def _tiers(boms, company, chosen, work_order, sales_order):
 	scoped = bool(work_order or sales_order)
 	by_sales = bool(sales_order) and not work_order
-	pairs = [(bom, tier) for bom in _boms(doc) for tier in tiers.of_bom(bom) if tier["route"]]
+	pairs = [(bom, tier) for bom in boms for tier in tiers.of_bom(bom) if tier["route"]]
 	keys = list(dict.fromkeys(_place(tier) for _bom, tier in pairs))
 	return [
 		{
@@ -451,7 +487,7 @@ def _tiers(doc, chosen, work_order, sales_order):
 				chosen,
 				scoped,
 				by_sales,
-				doc.company,
+				company,
 				f"{key[0]}@{key[1]}",
 			),
 			"parent_boms": [bom for bom, tier in pairs if _place(tier) == key],

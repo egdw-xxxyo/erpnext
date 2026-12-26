@@ -2,23 +2,19 @@ import frappe
 from frappe import _
 from frappe.utils import flt, now_datetime
 
-from erpnext.manufacturing.flow import engine, requirements, routes, stock
-
-STATE = "nonconform"
-
-
-def _open_row(unit):
-	row = engine.open_row(unit)
-	if not row:
-		frappe.throw(_("Unit {0} has no stage in work").format(unit.name))
-	return row
+from erpnext.manufacturing.flow import buttons, engine, requirements, stock
 
 
 def stage_items(unit):
 	row = engine.open_row(unit)
 	return (
 		[
-			{"item_code": item.item_code, "item_name": item.item_name, "uom": item.uom}
+			{
+				"item_code": item.item_code,
+				"item_name": item.item_name,
+				"uom": item.uom,
+				"scan": bool(requirements._item(item.item_code).has_serial_no),
+			}
 			for item in requirements._stage_rows(unit, row.stage_no)
 		]
 		if row
@@ -86,15 +82,13 @@ def part_of(unit, scan_type, doc, qty):
 	frappe.throw(_("Scan or choose the unfit part"))
 
 
-@engine.atomic
-def write_off(unit_name, scan_type, doc, qty, employee, workplace):
+def write_off(unit, row, scanned, qty, employee, workplace):
 	qty = flt(qty) or 1
 	if qty <= 0:
 		frappe.throw(_("Quantity must be greater than zero"))
-	unit = frappe.get_doc("Production Unit", unit_name)
-	row = _open_row(unit)
-	engine.check_button(routes.stage(unit.route, row.stage_no), "allow_unfit")
-	part = part_of(unit, scan_type, doc, qty)
+	if not scanned:
+		frappe.throw(_("Scan or choose the unfit part"))
+	part = part_of(unit, scanned.scan_type, scanned.doc, qty)
 	part.uom = requirements._item(part.item_code).stock_uom
 	entry = stock.issue_components(
 		unit,
@@ -114,8 +108,10 @@ def write_off(unit_name, scan_type, doc, qty, employee, workplace):
 			"added_on": now_datetime(),
 		},
 	)
-	unit.save(ignore_permissions=True)
-	return unit.nonconforming[-1]
+	return _("Written off as unfit: {0} {1}").format(
+		part.item_code,
+		part.serial_no or " ".join(text for text in [part.batch_no, f"× {flt(part.qty):g}"] if text),
+	)
 
 
 def written_off(unit):
@@ -134,9 +130,22 @@ def written_off(unit):
 	]
 
 
+def on_stage(unit_name):
+	unit = frappe.get_doc("Production Unit", unit_name)
+	return {"items": stage_items(unit), "written_off": written_off(unit)}
+
+
 def session_panel(session):
 	unit_name = session.linked("Production Unit")
-	if session.state != STATE or not unit_name:
+	button = buttons.in_session(session.context) if session.state == buttons.STATE else None
+	if not button or button.asks != buttons.PART or not unit_name:
 		return {}
-	unit = frappe.get_doc("Production Unit", unit_name)
-	return {"nonconforming": {"items": stage_items(unit), "written_off": written_off(unit)}}
+	return {
+		"button_part": {
+			"title": button.name,
+			"prompt": buttons.prompt(button),
+			"confirm_label": buttons.confirm_label(button),
+			"quantity_label": buttons.quantity_label(button),
+			**on_stage(unit_name),
+		}
+	}

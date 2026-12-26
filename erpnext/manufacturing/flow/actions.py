@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from functools import lru_cache, reduce
 
 import frappe
@@ -11,11 +12,17 @@ BEFORE_PASS = "Before Pass"
 AFTER_PASS = "After Pass"
 MEASURED = "Measured"
 REPAIR = "Repair"
-BREAK = "Break"
-EVENTS = (COMPONENT, START, BEFORE_PASS, AFTER_PASS, MEASURED, REPAIR, BREAK)
+BUTTON = "Button"
+BLANK_REJECTED = "Blank Rejected"
+EVENTS = (COMPONENT, START, BEFORE_PASS, AFTER_PASS, MEASURED, REPAIR, BUTTON, BLANK_REJECTED)
 
 ENTER_STOCK = "enter_stock"
 UNIT = "Unit"
+BLANK = "Blank"
+BATCH = "Batch"
+QUANTITY = "Quantity"
+ANY = "Any"
+TRACKS = (UNIT, BLANK, BATCH, QUANTITY)
 
 
 @lru_cache(maxsize=256)
@@ -63,9 +70,11 @@ def _definition(row, events, params):
 		"description": row.description,
 		"events": events.get(row.name, ()),
 		"params": params.get(row.name, []),
-		"tracks": (row.tracks or UNIT,),
+		"tracks": TRACKS if row.tracks == ANY else (row.tracks or UNIT,),
 		"run": namespace["run"],
 		"measured": namespace.get("measured"),
+		"preview": namespace.get("preview"),
+		"prints": namespace.get("prints"),
 	}
 
 
@@ -82,13 +91,14 @@ def registry():
 	}
 
 
-def hooks_of(route, operation=None, event=None, action=None):
+def hooks_of(route, operation=None, event=None, action=None, button=None):
 	return [
 		row
 		for row in frappe.get_cached_doc("Process Route", route).stage_hooks
 		if (not operation or row.operation == operation)
 		and (not event or row.event == event)
 		and (not action or row.action == action)
+		and (not button or row.button == button)
 	]
 
 
@@ -118,10 +128,25 @@ def _traced(hook, event, stage, call):
 	return result
 
 
+@contextmanager
+def _event(event):
+	previous = frappe.flags.flow_event
+	frappe.flags.flow_event = event
+	try:
+		yield
+	finally:
+		frappe.flags.flow_event = previous
+
+
 def run_for(route, event, stage, **context):
+	with _event(event):
+		return _run_all(route, event, stage, context)
+
+
+def _run_all(route, event, stage, context):
 	return [
 		result
-		for hook in hooks_of(route, stage.operation, event)
+		for hook in hooks_of(route, stage.operation, event, button=context.get("button"))
 		for result in [
 			_traced(
 				hook,
@@ -142,21 +167,67 @@ def run(event, unit, stage, **context):
 	return run_for(unit.route, event, stage, unit=unit, **context)
 
 
+def prints(route, operation):
+	known = registry() if hooks_of(route, operation) else {}
+	return [
+		(hook, planned)
+		for hook in hooks_of(route, operation)
+		for planned in [known.get(hook.action, {}).get("prints")]
+		if planned
+	]
+
+
+def planned_labels(route, operation, **context):
+	return [
+		label
+		for hook, planned in prints(route, operation)
+		for label in [
+			planned(frappe._dict(hook=hook, params=hook_params.values(hook), event=hook.event, **context))
+		]
+		if label
+	]
+
+
 def tracks_of(block):
 	return block.get("tracks", (UNIT,))
 
 
-def suggested_length(unit, stage):
+def measures(route, operation, button):
+	return [
+		measured
+		for hook in hooks_of(route, operation, BUTTON, button=button)
+		for measured in [_block(hook.action).get("measured")]
+		if measured
+	]
+
+
+def suggested(unit, stage, button):
 	return next(
 		(
-			length
-			for hook in hooks_of(unit.route, stage.operation, BREAK)
-			for measured in [_block(hook.action).get("measured")]
-			for length in [measured and measured(unit)]
-			if length is not None
+			value
+			for measured in measures(unit.route, stage.operation, button)
+			for value in [measured(unit)]
+			if value is not None
 		),
 		None,
 	)
+
+
+def preview(unit, stage, button, answers):
+	return [
+		text
+		for hook in hooks_of(unit.route, stage.operation, BUTTON, button=button)
+		for shown in [_block(hook.action).get("preview")]
+		if shown
+		for text in [
+			shown(
+				frappe._dict(
+					unit=unit, stage=stage, hook=hook, params=hook_params.values(hook), answers=answers
+				)
+			)
+		]
+		if text
+	]
 
 
 @frappe.whitelist()

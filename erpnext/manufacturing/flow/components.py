@@ -52,7 +52,7 @@ def _batch_stock(batch_no, item_code):
 	]
 
 
-def _batch_warehouse(batch_no, item_code, unit, qty):
+def _batch_warehouse(batch_no, item_code, unit, qty, loaded=0):
 	excluded = _excluded(unit)
 	stock_rows = _batch_stock(batch_no, item_code)
 	free = [(warehouse, left) for warehouse, left in stock_rows if warehouse not in excluded]
@@ -65,7 +65,8 @@ def _batch_warehouse(batch_no, item_code, unit, qty):
 		)
 	if len(free) > 1:
 		frappe.throw(_("Batch {0} lies in several warehouses: {1}. Move it to one").format(batch_no, where))
-	warehouse, left = free[0]
+	warehouse, stocked = free[0]
+	left = flt(stocked - loaded, 6)
 	if left < qty:
 		frappe.throw(
 			_("Batch {0} has {1} left in {2}, the stage needs {3}").format(
@@ -140,7 +141,11 @@ def resolve(code, unit):
 	return found
 
 
-def _complete(found, unit, need):
+def _loaded(taken, batch_no):
+	return sum(flt(c["qty"]) for c in taken if batch_no and c.get("batch_no") == batch_no)
+
+
+def _complete(found, unit, need, each=False, taken=()):
 	if found.get("rewound_from"):
 		available = found.pop("available")
 		return {**found, "qty": min(flt(found["qty"]), flt(available), need)}
@@ -148,12 +153,14 @@ def _complete(found, unit, need):
 		return found
 	if frappe.db.get_value("Item", found["item_code"], "has_serial_no"):
 		frappe.throw(_("Item {0} is serialized: scan the serial number").format(found["item_code"]))
-	qty = flt(found.get("qty")) or need
+	qty = flt(found.get("qty")) or (min(need, 1) if each else need)
 	if found.get("batch_no"):
 		return {
 			**found,
 			"qty": qty,
-			"warehouse": _batch_warehouse(found["batch_no"], found["item_code"], unit, qty),
+			"warehouse": _batch_warehouse(
+				found["batch_no"], found["item_code"], unit, qty, _loaded(taken, found["batch_no"])
+			),
 		}
 	if frappe.db.get_value("Item", found["item_code"], "has_batch_no"):
 		frappe.throw(_("Item {0} is batch tracked: scan the batch").format(found["item_code"]))
@@ -189,7 +196,7 @@ def plan(unit, stage_no, code, qty=None, taken=()):
 		frappe.throw(
 			_("Item {0} is already fully installed at stage {1}").format(found["item_code"], stage_no)
 		)
-	component = _complete(found, unit, need)
+	component = _complete(found, unit, need, wanted.each, taken)
 	if flt(component["qty"]) > need:
 		frappe.throw(
 			_("Only {0} more of {1} is needed at stage {2}").format(need, found["item_code"], stage_no)

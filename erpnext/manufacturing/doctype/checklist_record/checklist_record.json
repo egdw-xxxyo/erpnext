@@ -1,0 +1,174 @@
+{
+ "actions": [],
+ "autoname": "CHKR-.YYYY.-.#####",
+ "naming_rule": "Expression (old style)",
+ "creation": "2026-12-26 20:00:00.000000",
+ "description": "Ticks of a checklist on a post that works without a production unit",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "checklist",
+  "route",
+  "operation",
+  "stage_name",
+  "item_code",
+  "subject",
+  "column_break_main",
+  "workplace",
+  "employee",
+  "employee_name",
+  "closed",
+  "complete",
+  "reference_doctype",
+  "reference_name",
+  "section_ticks",
+  "summary",
+  "ticks"
+ ],
+ "fields": [
+  {
+   "fieldname": "checklist",
+   "fieldtype": "Link",
+   "label": "Checklist",
+   "read_only": 1,
+   "options": "Operation Checklist",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "route",
+   "fieldtype": "Link",
+   "label": "Process Route",
+   "read_only": 1,
+   "options": "Process Route"
+  },
+  {
+   "fieldname": "operation",
+   "fieldtype": "Link",
+   "label": "Operation",
+   "read_only": 1,
+   "options": "Operation",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "stage_name",
+   "fieldtype": "Data",
+   "label": "Stage",
+   "read_only": 1
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item",
+   "read_only": 1,
+   "options": "Item"
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Worked On",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "workplace",
+   "fieldtype": "Link",
+   "label": "Workplace",
+   "read_only": 1,
+   "options": "Workplace",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "read_only": 1,
+   "options": "Employee"
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "closed",
+   "fieldtype": "Check",
+   "label": "Closed",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "complete",
+   "fieldtype": "Check",
+   "label": "Every Required Step Ticked",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Reference DocType",
+   "read_only": 1,
+   "options": "DocType"
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Reference Name",
+   "read_only": 1,
+   "options": "reference_doctype"
+  },
+  {
+   "fieldname": "section_ticks",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "summary",
+   "fieldtype": "Small Text",
+   "label": "Ticked Steps",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ticks",
+   "fieldtype": "JSON",
+   "label": "Checklist Ticks",
+   "read_only": 1,
+   "hidden": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Checklist Record",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Manufacturing Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1
+  },
+  {
+   "role": "Manufacturing User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

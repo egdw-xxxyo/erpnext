@@ -32,6 +32,8 @@ def _shown(value):
 
 
 def cut(unit, length=None, whole=False):
+	if unit.serial_no:
+		frappe.throw(_("Unit {0} is already in stock: its material cannot go back").format(unit.name))
 	found = material(unit)
 	if not found:
 		frappe.throw(_("Unit {0} has no material taken from batches").format(unit.name))

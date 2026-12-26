@@ -606,3 +606,7 @@ erpnext.patches.v16_0.rename_repair_command
 erpnext.patches.v16_0.link_alike_route_boms
 erpnext.patches.v16_0.device_stage_inspection_template
 erpnext.patches.v16_0.bom_item_flow_flags
+erpnext.patches.v16_0.route_flow_buttons
+erpnext.patches.v16_0.component_stage_names
+erpnext.patches.v16_0.post_label_printing
+erpnext.patches.v16_0.checklist_on_every_branch

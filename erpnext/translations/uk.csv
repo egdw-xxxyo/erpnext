@@ -19529,9 +19529,9 @@ Before Pass,Перед завершенням,Process Route Hook
 After Pass,Після завершення,Process Route Hook
 Measured,Виміряно,Process Route Hook
 Repair,У ремонт,Process Route Hook
-Unit,Частина,Process Route Branch
-Blank,Заготовка,Process Route Branch
-Batch,Матеріал,Process Route Branch
+Unit,Деталі з номером,Process Route Branch
+Blank,Маркування заготовок,Process Route Branch
+Batch,Перевірка матеріалу,Process Route Branch
 Manual,Вручну,Process Route Stage
 Device,Приладом,Process Route Stage
 Ready,Готово до злиття,Production Unit
@@ -19589,8 +19589,8 @@ Reopen stage {0},Повернути етап «{0}»
 Reopen stage {0}?,Повернути етап «{0}» у роботу?
 Next: {0},Далі: {0}
 Done: {0},Завершено: {0}
-"Scan a unit, or Cancel to reopen the stage","Скануйте виріб або «Скасувати», щоб повернути етап"
-Confirm with Done or press Cancel,Підтвердьте «Етап пройдено» або скасуйте
+"Scan a unit, or Cancel to reopen the stage","Скануйте виріб або натисніть «Повернути останній етап»"
+Confirm with Done or press Cancel,Натисніть «Записати обрив» або поверніться до етапу
 Keep After Timeout,Зберігати після паузи
 "The value survives the state timeout, until it is changed or the shift ends","Значення не скидається через паузу, доки його не змінять або не закриють зміну"
 Draft {0} continued,Продовжено накладну {0}
@@ -20510,3 +20510,192 @@ blank from the marking branch,заготовка з гілки маркуван�
 "Stock In","Надходження"
 "Stock Out","Видача"
 "By posted movements this unit is not in stock (balance {0}), although the serial number is Active","За проведеними рухами одиниці немає на складі (залишок {0}), хоча серійний номер Активний"
+"Hide Tiers","Сховати яруси"
+"Show Tiers","Показати яруси"
+"Defect","Дефект"
+"Choose the defect","Оберіть дефект"
+"Other defect","Інше"
+"Describe the defect","Опишіть дефект"
+"Comment (optional)","Коментар (необов'язково)"
+"Another part: scan","Інша деталь: сканувати"
+"Which part is unfit","Яка деталь непридатна"
+"How many are unfit","Скільки непридатних"
+"Measurement failed: send the unit to repair","Вимір не пройшов: відправте виріб у ремонт"
+"Record the measurement","Зробіть вимір"
+"Tick the checklist: {0} left","Відмітьте чек-лист: лишилось {0}"
+"Next: the part is ready to join","Далі: деталь готова до встановлення"
+"Next: the unit is finished","Далі: виріб готовий"
+"Stage {0} of {1}","Етап {0} з {1}"
+"Everything is done: press «Stage passed»","Усе зроблено: натисніть «Етап пройдено»"
+Enter the quantity,Введіть кількість
+Scan or choose the part,Проскануйте або оберіть деталь
+Button,Кнопка
+Passed Measurement Closes the Stage,Придатний замір закриває етап
+Off: the worker presses «Stage Passed» after the measurement,Вимкнено: після заміру працівник сам натискає «Етап пройдено»
+Set up buttons,Налаштувати кнопки
+Post Button,Кнопка поста
+Hook {0}: choose the button that runs it,"Хук {0}: оберіть кнопку, яка його запускає"
+A button is listed twice on one stage,Кнопку додано двічі на один етап
+These hooks wait for a button the stage does not have: {0},"Ці хуки чекають кнопку, якої немає на етапі: {0}"
+Button {0}: {1} is not a stage of the route,Кнопка {0}: {1} не є етапом маршруту
+"Stage {0}: button {1} asks for an answer no hook uses, add a hook to it","Етап {0}: кнопка {1} питає відповідь, яку не використовує жоден хук, додайте до неї хук"
+"Stage {0}: button {1} does nothing, add a hook to it","Етап {0}: кнопка {1} нічого не робить, додайте до неї хук"
+Unit {0} is already in stock: its material cannot go back,Виріб {0} уже на складі: його матеріал не можна повернути
+Choose a part or enter its serial number or batch,Оберіть деталь або введіть її серійний номер чи партію
+Flow Button,Кнопка поста
+Button Name,Назва кнопки
+Problem: shown on the «Defect» card. Ordinary: next to «Stage Passed»,Проблема: на картці «Дефект». Звичайна: поруч з «Етап пройдено»
+Ordinary,Звичайна
+Command Barcode,Штрихкод команди
+Print this barcode to press the button with a handheld scanner,"Надрукуйте цей штрихкод, щоб натискати кнопку ручним сканером"
+What the Worker Answers,Що відповідає працівник
+Ask For,Запитати
+Empty: the button works at once,Порожньо: кнопка спрацьовує одразу
+Quantity Label,Підпис кількості
+Confirmation Question,Запитання перед дією
+Asked before the button works. Empty: no question,"Ставиться перед тим, як кнопка спрацює. Порожньо: без запитання"
+Shown to the worker while the button waits for the answer,"Показується працівнику, поки кнопка чекає відповіді"
+Confirm Button Label,Напис на кнопці підтвердження
+Empty: the name of the button,Порожньо: назва кнопки
+Afterwards,Після цього
+Then the Unit,Далі виріб
+Stays on the Stage,Лишається на етапі
+Goes to Repair,Іде в ремонт
+Button {0} is used by routes: {1},Кнопка {0} використовується в маршрутах: {1}
+Process Route Button,Кнопка етапу маршруту
+Command is required,Потрібна команда
+{0} is not available at this step,{0} недоступна на цьому кроці
+Stage,Етап,Production Unit Component
+Stage,Етап,Production Unit Stage
+Stage,Етап,Production Unit Nonconformity
+Stage,Етап,Process Route Stage
+Part,Деталь,Unit Post
+Scan the serial number: {0},Скануйте серійний номер: {0}
+Scan the batch: {0},Скануйте партію: {0}
+Scan the item: {0},Скануйте номенклатуру: {0}
+"When the machine has finished, scan the unit again","Коли станок закінчить, скануйте виріб ще раз"
+Scan the finished part: {0},Скануйте готову деталь: {0}
+Tick the checklist: {0} of {1},Позначте пункти чек-листа: {0} з {1}
+Take the measurement with the device,Зробіть замір приладом
+Enter the measurement,Введіть замір
+Press «Stage passed»,Натисніть «Етап пройдено»
+scanned {0} of {1},відскановано {0} з {1}
+No Work Orders with room left,Немає нарядів з вільним місцем
+by queue,по черзі
+chosen by hand,обрано вручну
+Work Order for the new unit,Наряд для нового виробу
+Work Orders are taken in start order,наряди беруться в порядку запуску
+Scan Each Piece,Сканувати поштучно
+"For batch parts: one scan of the batch counts one piece, and the pieces may come from different batches. Off: one scan counts the whole quantity the stage needs","Для партійних деталей: один скан партії зараховує одну штуку, і штуки можуть бути з різних партій. Вимкнено — один скан зараховує всю кількість, потрібну етапу"
+"{0}: «Scan Each Piece» needs a whole quantity, the bill of materials has {1}","{0}: «Сканувати поштучно» потребує цілої кількості, а в нормі {1}"
+Scan each piece: {0},Скануйте кожну штуку: {0}
+"Machine {0} is working on {1}: when it has finished, scan {1}","Станок {0} обробляє {1}: коли закінчить, скануйте {1}"
+Or load the next unit: scan it,Або завантажте наступний виріб: скануйте його
+Scan the printed label: {0},Проскануйте надруковану етикетку: {0},
+Printer {0}: no roll is marked,"Принтер {0}: не вказано, який рулон у ньому стоїть",
+Printer {0} does not suit labels {1},Принтер {0} не підходить для етикеток {1},
+"The label will not print, so the step is not done: {0}","Етикетка не надрукується, тому крок не виконано: {0}",
+Bring the label from printer {0} and scan it first: {1},Заберіть етикетку з принтера {0} і спершу проскануйте її: {1},
+"{0}, workplace {1}: {2}","{0}, робоче місце {1}: {2}",
+Labels of the route will not print: {0},Етикетки маршруту не надрукуються: {0},
+Workplace {0} prints no labels {1},Робоче місце {0} не друкує етикеток {1},
+Label not printed: unit {0} has no serial number yet,Етикетку не надруковано: у виробу {0} ще немає серійного номера,
+Labels are printed on the printer of the workplace,Етикетки друкуються на принтері робочого місця,
+Label {0} is not waiting on workplace {1},Етикетка {0} не очікує на робочому місці {1},
+Go on,Продовжуйте,
+The label is right: {0},Етикетка правильна: {0},
+Labels are printed on: {0},Етикетки друкуються на: {0},
+Item {0} has no label template for finished units,У номенклатури {0} немає шаблону етикетки для готових виробів,
+Own Printer,Свій принтер,
+Temporary Printer,Тимчасовий принтер,
+"Who switched a production post to another label printer, and when",Хто й коли перевів виробничий пост на інший принтер етикеток,
+Printer Substitution,Заміна принтера,
+The production post that printed the label,"Виробничий пост, що надрукував етикетку",
+Printed on a temporary printer: the post scans the label before the next step,Надруковано на тимчасовому принтері: пост сканує етикетку перед наступним кроком,
+Label Scanned On,Етикетку проскановано,
+Print labels {0} on «{1}»,Друкувати етикетки {0} на «{1}»,
+Print labels {0} on the printer of the workplace,Друкувати етикетки {0} на принтері робочого місця,
+Printer; empty: the own one,Принтер; порожньо: свій,
+No other printer has the roll {0}. Change the roll and mark it in the system:,Рулону {0} немає в жодному іншому принтері. Змініть рулон і вкажіть це в системі:,
+Back to own printer: {0},Повернутися на свій принтер: {0},
+Print on another printer,Друкувати на іншому принтері,
+Label printing,Друк етикеток,
+Blank Rejected,Заготовку забраковано,
+Quantity,Деталі без номера,Process Route Branch
+Stop,Зупиняти,Process Route Branch
+Warn,Лише попереджати,Process Route Branch
+Production Count,Облік деталей без номера,
+How many parts without numbers a post made at a stage of a quantity branch,Скільки деталей без номера записано на етапі гілки,
+Write-off,Списання,
+Done {0} of {1},Зроблено {0} з {1},
+Stop: the next stage waits until the pieces are recorded. Warn: it goes on with a warning and the count may go below zero,"Зупиняти — наступний етап чекає, доки деталі внесуть. Лише попереджати — робота йде далі з попередженням, а залишок може стати від’ємним",
+The post enters how many are done,"На пості вводять, скільки зроблено",
+When Pieces Run Short,Якщо деталей не вистачає,
+can be made now,можна зробити зараз,
+rejected,брак,
+{0} pcs per item,{0} шт на виріб,
+"Branch {0} has numbers and cannot join branch {1}, which only counts pieces","Гілка {0} веде деталі з номерами й не може приєднуватися до гілки {1}, де рахують лише кількість",
+Enter how many are done,"Введіть, скільки зроблено",
+Enter how many are done and press «{0}»,"Введіть, скільки зроблено, і натисніть «{0}»",
+More than the Work Order needs: check the number,"Більше, ніж потрібно за нарядом: перевірте число",
+Not enough ready parts. {0},Не вистачає готових деталей. {0},
+Nothing to work with yet: wait for the previous stage,Поки немає з чого робити: дочекайтеся попереднього етапу,
+"Rejected {0} pcs, materials written off: {1}","Брак {0} шт, матеріали списано: {1}",
+The parts of the last record are already used by the next stage,Деталі з останнього запису вже використав наступний етап,
+There is no record to cancel on this workplace,"На цьому робочому місці немає запису, який можна скасувати",
+Work Order for the parts,Наряд для деталей,
+"Work Order {0}, stage {1}: {2} pcs rejected","Наряд {0}, етап {1}: брак {2} шт",
+Workplace {0} has no running Work Order to count parts for,"Для робочого місця {0} немає запущеного наряду, за яким рахують деталі",
+You can make {0} pcs now,Зараз можна зробити {0} шт,
+rejected {0},брак {0},
+"{0}, {1} per piece","{0}, по {1} на одну",
+{0}: done {1} of {2},{0}: зроблено {1} з {2},
+"{0}: enter a whole number, zero or more","{0}: введіть ціле число, від нуля",
+"{0}: need {1} pcs, ready {2}","{0}: потрібно {1} шт, готово {2}",
+{0}: ready {1} pcs,{0}: готово {1} шт,
+"{0} has serial numbers or batches, but branch {1} only counts pieces: use a branch with numbers","{0} має серійні номери або партії, а гілка {1} рахує лише кількість: потрібна гілка з номерами",
+Take ready parts: {0} × {1} (ready {2}),Візьміть готові деталі: {0} × {1} (готово {2}),
+"Record cancelled: {0}, {1} pcs","Запис скасовано: {0}, {1} шт",
+{0}: {1} pcs recorded,{0}: записано {1} шт,
+Move to a Branch,Винести в гілку,
+Select to move to a branch,"Позначте, щоб винести в гілку",
+Tick the stages on the cards first,Спершу позначте етапи на картках,
+Leave at least one stage in place: the branch has to join something,Залиште хоча б один етап: гілка має до чогось приєднуватися,
+Branch {0} already exists,Гілка {0} вже є,
+The unit now enters stock at stage {0},Виріб тепер надходить на склад після етапу {0},
+These settings do not work on a branch of this type and will be removed:,"Ці налаштування не працюють на гілці такого типу, їх буде прибрано:",
+Any,Будь-який
+Checklist Record,Запис чек-листа
+Worked On,Над чим працювали
+Every Required Step Ticked,Усі обов'язкові пункти відмічено
+Ticked Steps,Відмічені пункти
+Ticks of a checklist on a post that works without a production unit,"Відмітки чек-листа на посту, де працюють без виробу з номером"
+Checklist: this BOM has no material for this branch,Чек-лист: у цій нормі немає матеріалу для цієї гілки
+"Checklist: set the measurement first, the post opens it with the batch","Чек-лист: спершу задайте вимірювання, пост відкриває його разом з партією"
+Take ready parts: {0} × {1},Візьміть готові деталі: {0} × {1}
+Tick the required checklist steps: {0},Відмітьте обов'язкові пункти чек-листа: {0}
+"Look at the checklist: {0} steps, it does not block","Перегляньте чек-лист (пунктів: {0}), він не блокує"
+Take the parts from stage «{0}»,Візьміть деталі з етапу «{0}»
+Take a blank: {0},Візьміть заготовку: {0}
+Press «{0}» or «{1}»,Натисніть «{0}» або «{1}»
+The post does nothing at this stage yet: a batch is opened only for a measurement,На цьому етапі пост поки нічого не робить: партія відкривається лише для вимірювання
+This BOM has no such operation: the stage is skipped,У цій нормі немає такої операції: етап пропускається
+What the worker does here,Що робить працівник на етапі
+Save the route to see the steps,"Збережіть маршрут, щоб побачити дії"
+Add a BOM to the route to see the steps,"Додайте норму до маршруту, щоб побачити дії"
+By BOM {0},За нормою {0}
+Unsaved changes are not taken into account,Незбережені зміни не враховано
+Parts per Item,Деталей на виріб
+How many such parts one finished item has. Used by route branches of parts without numbers,Скільки таких деталей в одному готовому виробі. Потрібно для гілок маршруту «Деталі без номера»
+Parts per item cannot change for {0}: running Work Orders already have recorded parts,Не можна змінити «Деталей на виріб» для {0}: за відкритими нарядами вже записано деталі
+"Branch {0}: every operation needs the same number of parts per item, the BOM has {1}","Гілка {0}: у норми на всіх операціях має бути однаково «Деталей на виріб», зараз {1}"
+Branch {0}: {1} parts per item do not divide evenly between {2} parts of stage {3},Гілка {0}: {1} деталей на виріб не діляться порівну на {2} деталей етапу {3}
+"Stage {0}: the BOM has {1} parts per item, this works only on a branch of parts without numbers","Етап {0}: у нормі «Деталей на виріб» {1}, це працює лише на гілці «Деталі без номера»"
+"Parts with numbers: each part has its own number and is scanned in at the joining stage. Parts without numbers: the post enters how many are done, how many go into one item is set in the BOM operations. Marking of blanks: a blank gets a label, its number becomes the number of the product. Material inspection: received material is inspected on its own workplaces","Деталі з номером: кожна деталь має свій номер, його сканують на етапі приєднання. Деталі без номера: на посту вводять, скільки зроблено, а скільки йде на виріб, вказано в операціях норми. Маркування заготовок: заготовка отримує етикетку, її номер стає номером виробу. Перевірка матеріалу: отриманий матеріал перевіряють на окремих робочих місцях"
+Unit,Вироби та деталі з номером,Flow Hook
+Blank,Маркування заготовок,Flow Hook
+Batch,Перевірка матеріалу,Flow Hook
+Quantity,Деталі без номера,Flow Hook
+New Process Route,Новий маршрут
+Save the route first,Спочатку збережіть маршрут
+Not Saved,Не збережено

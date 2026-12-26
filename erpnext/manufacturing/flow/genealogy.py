@@ -12,6 +12,7 @@ COMPONENT_FIELDS = [
 	"qty",
 	"uom",
 	"stage_no",
+	"stage_name",
 	"added_on",
 	"from_rejected",
 	"rewound_from",
