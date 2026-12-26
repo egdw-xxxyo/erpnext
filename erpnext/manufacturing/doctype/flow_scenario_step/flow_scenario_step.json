@@ -10,7 +10,7 @@
    "fieldname": "action",
    "fieldtype": "Select",
    "label": "Action",
-   "options": "Scan\nField\nOTDR\nNew Unit\nTick",
+   "options": "Scan\nField\nOTDR\nNew Unit\nTick\nPrinter",
    "default": "Scan",
    "reqd": 1,
    "in_list_view": 1,
@@ -40,8 +40,8 @@
    "label": "Field",
    "in_list_view": 1,
    "columns": 1,
-   "depends_on": "eval:doc.action=='Field'",
-   "mandatory_depends_on": "eval:doc.action=='Field'"
+   "depends_on": "eval:['Field','Printer'].includes(doc.action)",
+   "mandatory_depends_on": "eval:['Field','Printer'].includes(doc.action)"
   },
   {
    "fieldname": "value",
@@ -68,7 +68,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 10:00:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Flow Scenario Step",

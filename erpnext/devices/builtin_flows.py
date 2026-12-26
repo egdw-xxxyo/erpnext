@@ -55,7 +55,7 @@ def context_fields(spec):
 
 def transitions(spec, state):
 	return [
-		{"event": row[1], "to_state": row[2], **({"confirm": row[3]} if len(row) > 3 else {})}
+		{"event": row[1], "to_state": row[2], **dict(zip(("confirm", "button_label"), row[3:], strict=False))}
 		for row in spec["commands"]
 		if row[0] == (state or initial_state(spec))
 	]

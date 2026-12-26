@@ -52,6 +52,7 @@
   "stages_section",
   "stages",
   "branches",
+  "stage_buttons",
   "stage_hooks"
  ],
  "fields": [
@@ -135,6 +136,12 @@
    "options": "Process Route Branch"
   },
   {
+   "fieldname": "stage_buttons",
+   "fieldtype": "Table",
+   "label": "Post Buttons",
+   "options": "Process Route Button"
+  },
+  {
    "fieldname": "stage_hooks",
    "fieldtype": "Table",
    "label": "Hooks",
@@ -155,7 +162,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-26 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Process Route",

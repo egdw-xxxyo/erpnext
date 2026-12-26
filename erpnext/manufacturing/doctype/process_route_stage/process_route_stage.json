@@ -17,12 +17,11 @@
   "inspection_template",
   "column_break_inspection",
   "inspection_every",
+  "auto_pass",
   "buttons_section",
   "allow_repair",
   "allow_cancel",
-  "column_break_buttons",
-  "allow_break",
-  "allow_unfit"
+  "column_break_buttons"
  ],
  "fields": [
   {
@@ -99,6 +98,14 @@
    "description": "1: every unit. 3: the 3rd, 6th, 9th unit of the order, in the order they arrive"
   },
   {
+   "fieldname": "auto_pass",
+   "fieldtype": "Check",
+   "label": "Passed Measurement Closes the Stage",
+   "default": "0",
+   "depends_on": "eval:doc.inspection === 'Device'",
+   "description": "Off: the worker presses «Stage Passed» after the measurement"
+  },
+  {
    "fieldname": "buttons_section",
    "fieldtype": "Section Break",
    "label": "Post Buttons"
@@ -118,24 +125,11 @@
   {
    "fieldname": "column_break_buttons",
    "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "allow_break",
-   "fieldtype": "Check",
-   "label": "Button: Break",
-   "default": "0",
-   "description": "Needs a Break hook on the stage"
-  },
-  {
-   "fieldname": "allow_unfit",
-   "fieldtype": "Check",
-   "label": "Button: Unfit Part",
-   "default": "0"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 20:00:00.000000",
+ "modified": "2026-12-26 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Process Route Stage",

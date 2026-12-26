@@ -496,6 +496,23 @@ class BOM(WebsiteGenerator):
 	def on_update_after_submit(self):
 		self.validate_bom_links()
 		self.manage_default_bom()
+		self.validate_parts_per_item()
+
+	def validate_parts_per_item(self):
+		from erpnext.manufacturing.flow import counted
+
+		before = {row.name: cint(row.pieces_per_item) for row in self.get_doc_before_save().operations}
+		changed = [
+			row.operation
+			for row in self.operations
+			if cint(row.pieces_per_item) != before.get(row.name, cint(row.pieces_per_item))
+		]
+		if changed and counted.in_use(bom=self.name):
+			frappe.throw(
+				_(
+					"Parts per item cannot change for {0}: running Work Orders already have recorded parts"
+				).format(", ".join(changed))
+			)
 
 	def get_item_det(self, item_code):
 		item = get_item_details(item_code)
@@ -517,6 +534,7 @@ class BOM(WebsiteGenerator):
 				"description",
 				"time_in_mins",
 				"batch_size",
+				"pieces_per_item",
 				"operating_cost",
 				"idx",
 				"hour_rate",

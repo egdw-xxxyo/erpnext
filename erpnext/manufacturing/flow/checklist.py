@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, now_datetime
 
-from erpnext.manufacturing.flow import actions
+from erpnext.manufacturing.flow import actions, buttons
 from erpnext.manufacturing.flow.engine import open_row
 
 HOOK_KEY = "check_checklist"
@@ -37,32 +37,22 @@ def _ticks(row):
 	)
 
 
-def _missing(checklist, ticks):
+def missing(checklist, ticks):
 	return [step for step in checklist.steps if cint(step.required) and step.name not in ticks]
 
 
-def _enforced(unit, row):
-	return bool(actions.hooks_of(unit.route, row.operation, actions.BEFORE_PASS, HOOK_KEY))
+def enforced(route, operation):
+	return bool(actions.hooks_of(route, operation, actions.BEFORE_PASS, HOOK_KEY))
 
 
 def _file(url):
 	return {"url": url, "name": url.rsplit("/", 1)[-1]} if url else None
 
 
-def view(unit):
-	row = open_row(unit)
-	name = row and (row.checklist or find(unit.item_code, row.operation))
-	if not name:
-		return None
-	checklist = frappe.get_cached_doc("Operation Checklist", name)
-	ticks = _ticks(row)
-	complete = not _missing(checklist, ticks)
-	enforced = _enforced(unit, row)
+def shown(checklist, ticks, blocking, commands):
+	complete = not missing(checklist, ticks)
 	return {
 		"name": checklist.name,
-		"unit": unit.name,
-		"operation": row.operation,
-		"stage": row.stage_name,
 		"instruction": checklist.instruction or None,
 		"file": _file(checklist.instruction_file),
 		"steps": [
@@ -76,28 +66,69 @@ def view(unit):
 			for step in checklist.steps
 		],
 		"complete": 1 if complete else 0,
-		"enforced": 1 if enforced else 0,
-		"blocks_commands": list(FINISH_COMMANDS) if enforced and not complete else [],
+		"enforced": 1 if blocking else 0,
+		"blocks_commands": list(commands) if blocking and not complete else [],
+	}
+
+
+def view(unit):
+	row = open_row(unit)
+	name = row and (row.checklist or find(unit.item_code, row.operation))
+	if not name:
+		return None
+	return {
+		**shown(
+			frappe.get_cached_doc("Operation Checklist", name),
+			_ticks(row),
+			enforced(unit.route, row.operation),
+			FINISH_COMMANDS,
+		),
+		"unit": unit.name,
+		"operation": row.operation,
+		"stage": row.stage_name,
 	}
 
 
 def session_panel(session):
+	from erpnext.manufacturing.flow import post_checklist
+
 	unit = session.linked("Production Unit")
-	return {"checklist": view(frappe.get_doc("Production Unit", unit)) if unit else None}
+	found = view(frappe.get_doc("Production Unit", unit)) if unit else None
+	if found and session.state == buttons.STATE:
+		found["blocks_commands"] = []
+	return {"checklist": found or post_checklist.in_session(session)}
 
 
-def check_closed(unit, row):
-	name = row.checklist or find(unit.item_code, row.operation)
-	missing = _missing(frappe.get_cached_doc("Operation Checklist", name), _ticks(row)) if name else []
-	if missing:
+def check_steps(checklist, ticks):
+	absent = missing(checklist, ticks)
+	if absent:
 		frappe.throw(
-			_("Tick every checklist step first: {0}").format("; ".join(step.step for step in missing))
+			_("Tick every checklist step first: {0}").format("; ".join(step.step for step in absent))
 		)
 	return None
 
 
-def _employee_name(employee):
+def check_closed(unit, row):
+	name = row.checklist or find(unit.item_code, row.operation)
+	return check_steps(frappe.get_cached_doc("Operation Checklist", name), _ticks(row)) if name else None
+
+
+def check(e):
+	from erpnext.manufacturing.flow import post_checklist
+
+	return check_closed(e.unit, e.row) if e.unit else post_checklist.check(e.post)
+
+
+def employee_name(employee):
 	return frappe.db.get_value("Employee", employee, "employee_name") if employee else None
+
+
+def stepped(checklist, ticks, step, done, employee):
+	if not checklist or step not in {row.name for row in checklist.steps}:
+		frappe.throw(_("The step is not in checklist {0}").format(checklist.name if checklist else ""))
+	if not cint(done):
+		return {key: value for key, value in ticks.items() if key != step}
+	return {**ticks, step: {"by": employee, "by_name": employee_name(employee), "at": str(now_datetime())}}
 
 
 def tick(unit_name, step, done, employee=None):
@@ -108,15 +139,7 @@ def tick(unit_name, step, done, employee=None):
 	name = row.checklist or find(unit.item_code, row.operation)
 	if not name:
 		frappe.throw(_("Stage {0} has no checklist").format(row.stage_name))
-	checklist = frappe.get_cached_doc("Operation Checklist", name)
-	if step not in {s.name for s in checklist.steps}:
-		frappe.throw(_("The step is not in checklist {0}").format(name))
-	ticks = _ticks(row)
-	updated = (
-		{**ticks, step: {"by": employee, "by_name": _employee_name(employee), "at": str(now_datetime())}}
-		if cint(done)
-		else {key: value for key, value in ticks.items() if key != step}
-	)
+	updated = stepped(frappe.get_cached_doc("Operation Checklist", name), _ticks(row), step, done, employee)
 	frappe.db.set_value(
 		"Production Unit Stage", row.name, {"checklist": name, "checklist_ticks": json.dumps(updated)}
 	)
@@ -126,13 +149,18 @@ def tick(unit_name, step, done, employee=None):
 @frappe.whitelist(methods=["POST"])
 def tick_step(scanner: str, step: str, done: int = 1):
 	from erpnext.devices import scanner_session_api as api
+	from erpnext.manufacturing.flow import post_checklist
 
 	row = api._assert_scanner_mine(scanner)
 	session = api._read_session(row)
-	unit = (session.get("checklist") or {}).get("unit")
-	if not unit:
+	found = session.get("checklist") or {}
+	employee = api._session_employee() or row.employee
+	if found.get("unit"):
+		tick(found["unit"], step, done, employee)
+	elif found.get("post"):
+		post_checklist.tick(frappe._dict(found["post"]), step, done, employee)
+	else:
 		frappe.throw(_("No checklist on this post right now"))
-	tick(unit, step, done, api._session_employee() or row.employee)
 	fresh = api._read_session(api._scanner_row(row.name))
 	api._publish_session_update(row.name, fresh)
 	return fresh
@@ -163,23 +191,47 @@ def _own(item, operation):
 	return frappe.db.get_value("Operation Checklist", {"item": item, "operation": operation})
 
 
+def _owner(item_code):
+	item = frappe.db.get_value("Item", item_code, ["item_name", "variant_of"], as_dict=True)
+	return {
+		"item": item_code,
+		"item_name": item.item_name,
+		"template": item.variant_of,
+		"template_name": frappe.db.get_value("Item", item.variant_of, "item_name")
+		if item.variant_of
+		else None,
+	}
+
+
+def _materials(route, bom):
+	from erpnext.manufacturing.flow import requirements
+
+	return [
+		{
+			**_owner(row.item_code),
+			"operation": row.operation,
+			"blank": cint(row.blank),
+			"batch": cint(row.has_batch_no),
+		}
+		for row in requirements.layout(route, requirements.bom_items(bom))
+		if row.blank or row.has_batch_no
+	]
+
+
 @frappe.whitelist()
 def for_route(route: str, bom: str):
-	item = _route_bom(route, bom)
-	template = frappe.db.get_value("Item", item, "variant_of")
-	operations = {row.operation for row in frappe.get_doc("Process Route", route).stages if row.operation}
-	found = {
-		operation: next(
-			(name for owner in (item, template) if owner for name in [_own(owner, operation)] if name), None
-		)
-		for operation in operations
-	}
+	product = _owner(_route_bom(route, bom))
+	materials = _materials(route, bom)
+	items = {row[key] for row in (product, *materials) for key in ("item", "template") if row[key]}
 	return {
-		"item": item,
-		"item_name": frappe.db.get_value("Item", item, "item_name"),
-		"template": template,
-		"template_name": frappe.db.get_value("Item", template, "item_name") if template else None,
-		"checklists": {operation: _summary(name) for operation, name in found.items() if name},
+		"product": product,
+		"materials": materials,
+		"checklists": [
+			{**_summary(row.name), "operation": row.operation}
+			for row in frappe.get_all(
+				"Operation Checklist", filters={"item": ("in", list(items))}, fields=["name", "operation"]
+			)
+		],
 	}
 
 

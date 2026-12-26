@@ -403,6 +403,7 @@ IN_PURCHASE_ORDER = "_in_purchase_order"
 WITH_ITEMS = "_with_items"
 MARKED_WITH_UNITS = "_marked_with_units"
 REPAIR_REASONS_OF = "_repair_reasons_of"
+COUNTED_OPERATIONS = "_counted_operations"
 OPTIONAL = "\u2205 optional"
 
 
@@ -428,6 +429,10 @@ def _resolve_link_filters(doctype, filters):
 		from erpnext.manufacturing.flow.repair_reasons import for_unit
 
 		filters["name"] = ["in", for_unit(reasons_of) or [""]]
+	if cint(filters.pop(COUNTED_OPERATIONS, 0)) and doctype == "Operation":
+		from erpnext.manufacturing.flow.counted import operations
+
+		filters["name"] = ["in", operations() or [""]]
 	if cint(filters.pop(MARKED_WITH_UNITS, 0)) and doctype == "Item":
 		from erpnext.manufacturing.flow.marking import markable_items
 
@@ -735,6 +740,8 @@ def _read_session(scanner_row, probe_printer=False):
 		)
 
 	updated_at = frame.get("updated_at")
+	panels = _panels(declared, context, scanner_row, root_script, frame.get("state"))
+	labels = panels.pop("command_labels", {})
 	return {
 		"scanner": scanner_row.name,
 		"scanner_label": scanner_row.get("scanner_name") or scanner_row.name,
@@ -756,14 +763,17 @@ def _read_session(scanner_row, probe_printer=False):
 		)
 		if active_script
 		else [],
-		"commands": _with_confirm_text(
-			_state_commands(active_script, frame.get("state")), frame.get("context") or {}
-		),
+		"commands": [
+			{**row, "label": labels.get(row["command"]) or row["label"]}
+			for row in _with_confirm_text(
+				_state_commands(active_script, frame.get("state")), frame.get("context") or {}
+			)
+		],
 		"expires_in": max(int(timeout - (time.time() - updated_at)), 0) if updated_at else None,
 		"context_fields": fields,
 		"header": _header(declared, context),
 		"handhelds": _relays(scanner_row),
-		**_panels(declared, context, scanner_row, root_script, frame.get("state")),
+		**panels,
 	}
 
 
@@ -942,6 +952,7 @@ def get_my_scanners():
 	if not employee:
 		return []
 
+	frappe.flags.check_label_printers = True
 	rows = frappe.get_all(
 		"Scanner",
 		filters={"employee": employee, "is_active": 1},
@@ -970,6 +981,7 @@ def get_my_scanners():
 
 @frappe.whitelist(methods=["GET"])
 def get_scanner_session(scanner=None):
+	frappe.flags.check_label_printers = True
 	return _read_session(_assert_scanner_mine(scanner))
 
 

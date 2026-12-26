@@ -109,42 +109,7 @@ def _problem(code, message, short):
 	return {"code": code, "message": message, "short": short}
 
 
-def printer_problems(workplace, purpose=None, label_template=None, probe=False):
-	"""Everything that stops a label coming out at this bench, as a list of problems.
-
-	One check shared by every Workplace Script that prints, the scanner runtime and the app,
-	so each of them warns about the same things in the same words. Empty list — good to go.
-	Each problem is `{"code", "message", "short"}`: `message` for the app and the desk,
-	`short` for a 20-column scanner display.
-
-	`label_template` adds the label-size check: the roll loaded in the printer must match
-	the size the template prints. `probe` also opens a TCP connection to the printer — up
-	to three seconds when it is off, so callers use it on a flow switch, not on every scan.
-	"""
-	name = _workplace_name(workplace)
-	if not name:
-		return [_problem("no_workplace", _("No workplace selected"), _("No workplace"))]
-
-	rows = printers_for_workplace(name)
-	if not rows:
-		return [
-			_problem(
-				"no_printer",
-				_("Workplace {0} has no printer").format(name),
-				_("No printer"),
-			)
-		]
-
-	printer = workplace_printer(name, purpose=purpose)
-	if not printer:
-		return [
-			_problem(
-				"no_default_printer",
-				_("Workplace {0} has several printers but none is default").format(name),
-				_("No default printer"),
-			)
-		]
-
+def printer_state_problems(printer, label_size=None):
 	doc = frappe.db.get_value(
 		"Label Printer",
 		printer,
@@ -181,17 +146,59 @@ def printer_problems(workplace, purpose=None, label_template=None, probe=False):
 			)
 		)
 
-	size = frappe.db.get_value("Label Template", label_template, "label_size") if label_template else None
-	if size and doc.loaded_label_size and size != doc.loaded_label_size:
+	if label_size and doc.loaded_label_size and label_size != doc.loaded_label_size:
 		problems.append(
 			_problem(
 				"label_size",
-				_("Printer {0} has {1} loaded, labels need {2}").format(printer, doc.loaded_label_size, size),
+				_("Printer {0} has {1} loaded, labels need {2}").format(
+					printer, doc.loaded_label_size, label_size
+				),
 				_("Wrong label size"),
 			)
 		)
+	return problems
 
-	if probe and not problems and not doc.mock_printing:
+
+def printer_problems(workplace, purpose=None, label_template=None, probe=False):
+	"""Everything that stops a label coming out at this bench, as a list of problems.
+
+	One check shared by every Workplace Script that prints, the scanner runtime and the app,
+	so each of them warns about the same things in the same words. Empty list — good to go.
+	Each problem is `{"code", "message", "short"}`: `message` for the app and the desk,
+	`short` for a 20-column scanner display.
+
+	`label_template` adds the label-size check: the roll loaded in the printer must match
+	the size the template prints. `probe` also opens a TCP connection to the printer — up
+	to three seconds when it is off, so callers use it on a flow switch, not on every scan.
+	"""
+	name = _workplace_name(workplace)
+	if not name:
+		return [_problem("no_workplace", _("No workplace selected"), _("No workplace"))]
+
+	rows = printers_for_workplace(name)
+	if not rows:
+		return [
+			_problem(
+				"no_printer",
+				_("Workplace {0} has no printer").format(name),
+				_("No printer"),
+			)
+		]
+
+	printer = workplace_printer(name, purpose=purpose)
+	if not printer:
+		return [
+			_problem(
+				"no_default_printer",
+				_("Workplace {0} has several printers but none is default").format(name),
+				_("No default printer"),
+			)
+		]
+
+	size = frappe.db.get_value("Label Template", label_template, "label_size") if label_template else None
+	problems = printer_state_problems(printer, size)
+
+	if probe and not problems and not frappe.db.get_value("Label Printer", printer, "mock_printing"):
 		from erpnext.devices.doctype.label_printer.label_printer import check_connection
 
 		try:

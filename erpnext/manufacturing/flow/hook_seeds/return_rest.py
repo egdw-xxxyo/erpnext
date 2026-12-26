@@ -2,7 +2,7 @@ from erpnext.manufacturing.flow import breaks
 
 HOOK = {
 	"label": "Повернути залишок матеріалу на партію",
-	"events": ["Break"],
+	"events": ["Button"],
 	"params": [
 		{
 			"fieldname": "whole",
@@ -11,13 +11,18 @@ HOOK = {
 			"description": "Leave only whole units on the item (e.g. whole km), the rest goes back to the batch",
 		}
 	],
-	"description": "При обриві лишає на виробі вказану кількість матеріалу, решту повертає на партію, "
-	"з якої його взяли. Підказує кількість із приладів, що вміють її міряти (наприклад, OTDR).",
+	"description": "Лишає на виробі вказану кількість матеріалу, решту повертає на партію, "
+	"з якої його взяли. Потрібна кнопка, що питає кількість. "
+	"Підказує кількість із приладів, що вміють її міряти (наприклад, OTDR).",
 }
 
 
 def run(e):
-	return breaks.cut(e.unit, e.length, e.params.whole)
+	return breaks.cut(e.unit, e.answers.qty, e.params.whole)
+
+
+def preview(e):
+	return breaks.cut(e.unit, e.answers.qty, e.params.whole)["reason"]
 
 
 def measured(unit):
