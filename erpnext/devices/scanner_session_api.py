@@ -980,7 +980,7 @@ def get_my_scanners():
 
 
 @frappe.whitelist(methods=["GET"])
-def get_scanner_session(scanner=None):
+def get_scanner_session(scanner: str | None = None):
 	frappe.flags.check_label_printers = True
 	return _read_session(_assert_scanner_mine(scanner))
 
