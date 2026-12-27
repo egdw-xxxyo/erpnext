@@ -13,7 +13,8 @@ FIELD = "Field"
 OTDR = "OTDR"
 NEW_UNIT = "New Unit"
 TICK = "Tick"
-ACTIONS = (SCAN, FIELD, OTDR, NEW_UNIT, TICK)
+PRINTER = "Printer"
+ACTIONS = (SCAN, FIELD, OTDR, NEW_UNIT, TICK, PRINTER)
 UNIT_PLACEHOLDER = "{unit}"
 DOCUMENTS = (
 	"Stock Entry",
@@ -154,7 +155,21 @@ def _tick(run, step):
 	}
 
 
-HANDLERS = {SCAN: _scan, FIELD: _field, OTDR: _otdr, NEW_UNIT: _new_unit, TICK: _tick}
+def _printer(run, step):
+	from erpnext.manufacturing.flow.printing import use_printer
+
+	return {
+		"result": {
+			"success": True,
+			"message": _("Labels are printed on: {0}").format(step.value)
+			if step.value
+			else _("Labels are printed on the printer of the workplace"),
+		},
+		"session": use_printer(_scanner(run, step.post), step.field_key, step.value or None),
+	}
+
+
+HANDLERS = {SCAN: _scan, FIELD: _field, OTDR: _otdr, NEW_UNIT: _new_unit, TICK: _tick, PRINTER: _printer}
 
 
 def _documents():
@@ -449,7 +464,7 @@ def _command_labels():
 
 	return [
 		{"code": code, "label": _(flow_scanner.COMMANDS[code][0])}
-		for code in dict.fromkeys(command for _source, command, _target in post_flow.COMMANDS)
+		for code in dict.fromkeys(command for _source, command, *_rest in post_flow.COMMANDS)
 		if code in flow_scanner.COMMANDS
 	] + [
 		{"code": row.barcode_id, "label": row.name}

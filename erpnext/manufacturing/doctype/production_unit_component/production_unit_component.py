@@ -20,6 +20,7 @@ class ProductionUnitComponent(Document):
 		rewound_from: DF.Link | None
 		serial_no: DF.Link | None
 		source_warehouse: DF.Link | None
+		stage_name: DF.Data | None
 		stage_no: DF.Int
 		uom: DF.Link | None
 		warehouse: DF.Link | None

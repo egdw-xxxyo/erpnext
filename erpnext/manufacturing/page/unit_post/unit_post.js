@@ -515,13 +515,14 @@ class UnitPost {
 						"Send to Repair"
 				  )}</button>`
 				: ""
-		}${
-			this.unit.open?.can_break
-				? `<button class="btn btn-danger up-break"><i class="fa fa-chain-broken"></i> ${__(
-						"Fiber Break"
-				  )}</button>`
-				: ""
-		}`;
+		}${(this.unit.open?.buttons || [])
+			.map(
+				(b) =>
+					`<button class="btn ${
+						b.style === "Problem" ? "btn-danger" : "btn-default"
+					} up-button" data-button="${up_esc(b.name)}">${up_esc(b.name)}</button>`
+			)
+			.join("")}`;
 	}
 
 	history_html(history) {
@@ -563,7 +564,7 @@ class UnitPost {
 					this.act("reopen", {})
 				)
 			);
-		$card.find(".up-break").on("click", () => this.break_unit());
+		$card.find(".up-button").on("click", (e) => this.press(e.currentTarget.dataset.button));
 		$card
 			.find(".up-cancel")
 			.on("click", () =>
@@ -615,8 +616,8 @@ class UnitPost {
 		});
 	}
 
-	finish(result, length = null, extra = {}) {
-		return this.act("finish", { result, length, ...extra });
+	finish(result, extra = {}) {
+		return this.act("finish", { result, ...extra });
 	}
 
 	send_to_repair() {
@@ -635,29 +636,64 @@ class UnitPost {
 				if (!values.repair_reason && !(values.comment || "").trim()) {
 					frappe.throw(__("Choose the reason or write a comment"));
 				}
-				this.finish("Repair", null, values);
+				this.finish("Repair", values);
 			},
 			__("Send unit {0} to repair", [up_esc(this.unit.name)]),
 			__("Send to Repair")
 		);
 	}
 
-	break_unit() {
-		const measured = this.unit.open.break_length;
-		frappe.prompt(
-			{
-				fieldname: "length",
-				fieldtype: "Float",
-				label: __("Wound before the break, km"),
-				default: measured,
-				description:
-					measured === null
-						? __("No OTDR measurement after winding: enter the length by hand")
-						: __("From the latest OTDR measurement"),
-			},
-			({ length }) => this.finish("Break", flt(length)),
-			__("Fiber break on unit {0}", [up_esc(this.unit.name)]),
-			__("Record the Break")
+	button_fields(button) {
+		const quantity = {
+			fieldname: "qty",
+			fieldtype: "Float",
+			label: up_esc(button.quantity_label),
+			default: button.suggested,
+			reqd: 1,
+		};
+		return {
+			Quantity: [quantity],
+			Part: [
+				{
+					fieldname: "part",
+					fieldtype: "Autocomplete",
+					label: __("Part", null, "Unit Post"),
+					options: this.unit.open.part_choices
+						.filter((row) => !row.scan)
+						.map((row) => ({ value: row.item_code, label: row.item_name || row.item_code })),
+					description: __("Choose a part or enter its serial number or batch"),
+					ignore_validation: 1,
+					reqd: 1,
+				},
+				quantity,
+			],
+			Reason: [
+				{
+					fieldname: "reason",
+					fieldtype: "Select",
+					label: __("Repair Reason"),
+					options: ["", ...(this.unit.open.repair_reasons || [])].join("\n"),
+				},
+				{ fieldname: "comment", fieldtype: "Small Text", label: __("Comment") },
+			],
+		}[button.asks];
+	}
+
+	press(name) {
+		const button = this.unit.open.buttons.find((b) => b.name === name);
+		const go = (values = {}) => this.act("press", { button: name, ...values });
+		if (!button.asks) return button.confirm ? frappe.confirm(up_esc(button.confirm), () => go()) : go();
+		return frappe.prompt(
+			[
+				{
+					fieldtype: "HTML",
+					options: `<p class="text-muted">${up_esc(button.prompt)}</p>`,
+				},
+				...this.button_fields(button),
+			],
+			go,
+			up_esc(button.name),
+			up_esc(button.confirm_label)
 		);
 	}
 

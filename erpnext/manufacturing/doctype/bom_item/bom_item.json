@@ -11,6 +11,7 @@
   "operation",
   "operation_row_id",
   "scan_at_stage",
+  "scan_each_piece",
   "flow_blank",
   "column_break_3",
   "do_not_explode",
@@ -335,6 +336,15 @@
    "description": "The worker scans this part at the stage of its operation. Off: the part is written off by the norm when the stage passes. Serial and batch parts must be scanned"
   },
   {
+   "fieldname": "scan_each_piece",
+   "fieldtype": "Check",
+   "label": "Scan Each Piece",
+   "default": "0",
+   "allow_on_submit": 1,
+   "depends_on": "eval:parent.with_operations == 1 && doc.scan_at_stage",
+   "description": "For batch parts: one scan of the batch counts one piece, and the pieces may come from different batches. Off: one scan counts the whole quantity the stage needs"
+  },
+  {
    "fieldname": "flow_blank",
    "fieldtype": "Check",
    "label": "Blank Marked in a Branch",
@@ -348,7 +358,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-23 22:00:00.000000",
+ "modified": "2026-12-26 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "BOM Item",

@@ -1,5 +1,6 @@
 const SIM_METHOD = "erpnext.manufacturing.flow.simulator";
-const SIM_ACTIONS = ["Scan", "Field", "OTDR", "New Unit", "Tick"];
+const SIM_ACTIONS = ["Scan", "Field", "OTDR", "New Unit", "Tick", "Printer"];
+const PRINTING_METHOD = "erpnext.manufacturing.flow.printing";
 const SIM_UNIT = "{unit}";
 
 const sim_esc = (value) => frappe.utils.escape_html(value == null ? "" : String(value));
@@ -67,9 +68,17 @@ const sim_css = `
 .rs-row{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--border-color)}
 .rs-row:first-of-type{border-top:0}
 .rs-row>span{font-size:var(--text-xs);color:var(--text-muted)}
+.rs-steps{margin:6px 0;padding-left:20px;font-size:var(--text-sm)}
+.rs-steps .done{color:var(--text-muted);text-decoration:line-through}
+.rs-steps .now{font-weight:600}
 .rs-pick{display:flex;flex-direction:column;gap:4px}
 .rs-pick label{display:flex;gap:8px;align-items:flex-start;margin:0;font-weight:normal;cursor:pointer;font-size:var(--text-sm)}
 .rs-pick .rs-sub{margin-left:4px}
+.rs-card summary{cursor:pointer;font-size:var(--text-sm)}
+.rs-card details[open] summary{margin-bottom:6px}
+.rs-card summary h6{display:inline;margin:0}
+.rs-card details[open] .rs-short{display:none}
+.rs-short{margin-left:8px}
 .rs-chips{display:flex;gap:4px;flex-wrap:wrap}
 .rs-chips .btn{padding:1px 8px}
 .rs-field{display:grid;grid-template-columns:160px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:4px;font-size:var(--text-sm)}
@@ -115,6 +124,9 @@ const sim_title = (sim, step) => {
 			"{0}",
 			step.note || step.code
 		),
+		Printer: step.value
+			? __("Print labels {0} on «{1}»", [step.field_key, step.value])
+			: __("Print labels {0} on the printer of the workplace", [step.field_key]),
 	}[step.action];
 };
 
@@ -184,6 +196,10 @@ const sim_inputs = (sim, step) =>
 		],
 		"New Unit": [sim_input("value", step.value, __("Marked as (optional)"))],
 		Tick: [sim_input("code", step.code, __("Checklist step")), sim_input("value", step.value, "1 / 0")],
+		Printer: [
+			sim_input("field_key", step.field_key, __("Label Size")),
+			sim_input("value", step.value, __("Printer; empty: the own one")),
+		],
 	}[step.action]);
 
 const sim_hook_html = (hook) =>
@@ -326,16 +342,47 @@ const sim_hidden = (session) =>
 		...(session.warehouse_count?.hidden_fields || []),
 	]);
 
+const sim_fold_card = (sim, key, title, summary, body, { folded = false, attrs = "" } = {}) => `
+	<div class="rs-card" ${attrs}><details ${sim.folded[key] ?? folded ? "" : "open"}>
+		<summary data-fold="${key}"><h6>${sim_esc(title)}</h6><span class="rs-short">${sim_esc(
+	summary
+)}</span></summary>${body}</details></div>`;
+
+const sim_next_line = (s) => {
+	const step = s.next_step;
+	if (!step) return s.state_label || __("Waiting for a unit");
+	return (step.steps || []).find((row) => !row.done)?.text || (step.todo || [])[0] || step.title;
+};
+
+const sim_next_step = (s) => {
+	const step = s.next_step;
+	const line = (text) => `<div class="rs-sub">${sim_esc(text)}</div>`;
+	if (!step) return `<div class="rs-state">${sim_esc(s.state_label || __("Waiting for a unit"))}</div>`;
+	const steps = step.steps || [];
+	const current = steps.findIndex((row) => !row.done);
+	const listed = steps
+		.map(
+			(row, i) =>
+				`<li class="${row.done ? "done" : i === current ? "now" : ""}">${sim_esc(row.text)}</li>`
+		)
+		.join("");
+	const plain = (texts) => texts.filter(Boolean).map(line).join("");
+	return `<div class="rs-state">${sim_esc(step.title)}</div>${plain([step.position])}${
+		listed ? `<ol class="rs-steps">${listed}</ol>` : plain(step.todo)
+	}${plain([step.then])}`;
+};
+
+const sim_picks_order = (s) =>
+	Boolean(s.work_orders) && (s.context_fields || []).some((f) => f.key === "work_order" && f.editable_now);
+
 const sim_header_card = (sim, s) => {
 	const header = s.header || {};
-	const unit = s.unit_card;
-	return `<div class="rs-card">
-		<div class="rs-sub">${sim_esc(s.workplace_label || s.workplace || sim.post)} · ${sim_esc(
-		s.script || ""
-	)}</div>
-		<div class="rs-state">${sim_esc(s.state_label || __("Waiting for a unit"))}</div>
+	const here = (s.context_fields || []).find((f) => f.key === "unit")?.value;
+	const unit = s.unit_card?.name === here ? s.unit_card : null;
+	const title = [s.workplace_label || s.workplace || sim.post, s.script].filter(Boolean).join(" · ");
+	const body = `${sim_next_step(s)}
 		${
-			header.work_order
+			header.work_order && !sim_picks_order(s)
 				? `<div class="rs-sub">${sim_esc(
 						[header.work_order, header.item_name, header.sales_order, header.customer]
 							.filter(Boolean)
@@ -343,13 +390,13 @@ const sim_header_card = (sim, s) => {
 				  )}</div>`
 				: ""
 		}
-		${unit ? `<div class="rs-sub">${sim_unit_line(unit)}</div>` : ""}
-	</div>`;
+		${unit ? `<div class="rs-sub">${sim_unit_line(unit)}</div>` : ""}`;
+	return sim_fold_card(sim, "next_step", title, sim_next_line(s), body);
 };
 
 const sim_orders_card = (sim, s, editable) => {
+	if (!sim_picks_order(s)) return "";
 	const orders = s.work_orders;
-	if (!orders) return "";
 	const row = (value, title, sub, checked) => `
 		<label>
 			<input type="radio" name="rs-wo" data-order="${sim_esc(value)}" ${checked ? "checked" : ""} ${
@@ -357,33 +404,46 @@ const sim_orders_card = (sim, s, editable) => {
 	}>
 			<span>${sim_esc(title)}<div class="rs-sub">${sim_esc(sub)}</div></span>
 		</label>`;
-	return `<div class="rs-card"><h6>${sim_esc(__("Active Work Order"))}</h6><div class="rs-pick">
-		${row("", __("By queue"), orders.next ? __("next unit goes to {0}", [orders.next]) : "", orders.auto)}
+	const started = (o) => o.progress || __("started {0} of {1}", [o.started, sim_num(o.qty)]);
+	const order = (orders.queue || []).find((o) => o.name === orders.next);
+	const title = order
+		? `${order.name} · ${order.item_name || order.item_code}`
+		: __("No Work Orders with room left");
+	const how = [orders.auto ? __("by queue") : __("chosen by hand"), order && started(order)];
+	const summary = [title, ...how].filter(Boolean).join(" · ");
+	const body = `<div class="rs-pick">
+		${row("", __("By queue"), __("Work Orders are taken in start order"), orders.auto)}
 		${(orders.queue || [])
 			.map((o) =>
 				row(
 					o.name,
 					`${o.name} · ${o.item_name || o.item_code}`,
-					[__("started {0} of {1}", [o.started, sim_num(o.qty)]), o.sales_order, o.customer]
-						.filter(Boolean)
-						.join(" · "),
+					[started(o), o.sales_order, o.customer].filter(Boolean).join(" · "),
 					!orders.auto && orders.active === o.name
 				)
 			)
 			.join("")}
-	</div></div>`;
+	</div>`;
+	return sim_fold_card(sim, "orders", orders.title || __("Work Order for the new unit"), summary, body, {
+		folded: true,
+	});
 };
 
-const SIM_MAIN = ["CMD-PU-DONE", "CMD-PU-BLANK-OK"];
-const SIM_PROBLEM = ["CMD-PU-REPAIR", "CMD-PU-BREAK", "CMD-PU-UNFIT", "CMD-PU-BLANK-BAD"];
-const SIM_SERVICE = ["CMD-PU-CANCEL", "CMD-PU-END-SHIFT"];
+const SIM_MAIN = ["CMD-PU-DONE", "CMD-PU-BLANK-OK", "CMD-PU-COUNT"];
+const SIM_PROBLEM = ["CMD-PU-REPAIR", "CMD-PU-BLANK-BAD"];
+const sim_problem_buttons = (s) => (s.buttons || []).filter((b) => b.style === "Problem");
+const SIM_OTHER = "__other";
+const SIM_SERVICE = ["CMD-PU-CANCEL", "CMD-PU-COUNT-UNDO", "CMD-PU-END-SHIFT"];
 
 const sim_commands_card = (sim, s, hidden, readonly) => {
 	const checklist = s.checklist;
 	const blocked = new Set(
 		checklist && checklist.enforced && !checklist.complete ? checklist.blocks_commands || [] : []
 	);
-	const commands = (s.commands || []).filter((c) => !hidden.has(c.command));
+	const own_card = [s.repair?.command, ...sim_problem_buttons(s).map((b) => b.command)];
+	const commands = (s.commands || []).filter(
+		(c) => !hidden.has(c.command) && !own_card.includes(c.command)
+	);
 	if (!commands.length) return "";
 	const button = (c, cls) =>
 		`<button class="btn ${cls}" data-press="${sim_esc(c.command)}" ${
@@ -419,12 +479,20 @@ const sim_commands_card = (sim, s, hidden, readonly) => {
 	</div>`;
 };
 
-const sim_materials_card = (s) => {
+const sim_materials_card = (sim, s) => {
 	const materials = s.materials;
 	if (!materials) return "";
-	return `<div class="rs-card"><h6>${sim_esc(__("What goes on at this stage"))} · ${sim_esc(
-		materials.stage || ""
-	)}</h6>${materials.items
+	const scanned = materials.items.filter((m) => m.kind === "scan");
+	const summary = [
+		__("Items: {0}", [materials.items.length]),
+		scanned.length &&
+			__("scanned {0} of {1}", [
+				scanned.filter((m) => flt(m.installed) >= flt(m.qty)).length,
+				scanned.length,
+			]),
+	];
+	const title = [__("What goes on at this stage"), materials.stage].filter(Boolean).join(" · ");
+	const body = `${materials.items
 		.map(
 			(m) =>
 				`<div class="rs-field"><span>${sim_esc(
@@ -439,7 +507,8 @@ const sim_materials_card = (s) => {
 						: __("written off by the norm")
 				)}</span></div>`
 		)
-		.join("")}</div>`;
+		.join("")}`;
+	return sim_fold_card(sim, "materials", title, summary.filter(Boolean).join(" · "), body);
 };
 
 const sim_inspection_card = (s) => {
@@ -459,8 +528,11 @@ const sim_checklist_card = (sim, s, readonly) => {
 	const checklist = s.checklist;
 	if (!checklist) return "";
 	const required = checklist.steps.filter((x) => x.required);
-	return `<div class="rs-card"><h6>${sim_esc(__("Checklist"))} · ${sim_esc(checklist.stage || "")}</h6>
-		${checklist.instruction ? `<div class="rs-sub">${sim_esc(sim_text(checklist.instruction))}</div>` : ""}
+	const title = [__("Checklist"), checklist.stage].filter(Boolean).join(" · ");
+	const ticked = __("Ticked {0} of {1} required", [required.filter((x) => x.done).length, required.length]);
+	const body = `${
+		checklist.instruction ? `<div class="rs-sub">${sim_esc(sim_text(checklist.instruction))}</div>` : ""
+	}
 		${
 			checklist.file
 				? `<div><a href="${sim_esc(
@@ -470,9 +542,7 @@ const sim_checklist_card = (sim, s, readonly) => {
 				  )}</a></div>`
 				: ""
 		}
-		<div class="rs-sub">${sim_esc(
-			__("Ticked {0} of {1} required", [required.filter((x) => x.done).length, required.length])
-		)}</div>
+		<div class="rs-sub">${sim_esc(ticked)}</div>
 		<div class="rs-pick">${checklist.steps
 			.map(
 				(x) => `<label><input type="checkbox" data-tick="${sim_esc(x.id)}" data-text="${sim_esc(
@@ -482,28 +552,153 @@ const sim_checklist_card = (sim, s, readonly) => {
 					x.by ? `<div class="rs-sub">${sim_esc(__("ticked by {0}", [x.by]))}</div>` : ""
 				}</span></label>`
 			)
-			.join("")}</div></div>`;
+			.join("")}</div>`;
+	return sim_fold_card(sim, "checklist", title, ticked, body);
 };
 
-const sim_unfit_card = (sim, s, readonly) => {
-	const nc = s.nonconforming;
-	if (!nc) return "";
-	return `<div class="rs-card"><h6>${sim_esc(__("Unfit part"))}</h6>
-		<div class="rs-chips">${(nc.items || [])
+const sim_defect_card = (sim, s, readonly) => {
+	const { repair } = s;
+	const problems = sim_problem_buttons(s);
+	if (!repair && !problems.length) return "";
+	const off = readonly ? "disabled" : "";
+	const label = repair && (s.commands || []).find((c) => c.command === repair.command)?.label;
+	const summary = [label, ...problems.map((b) => b.name)].filter(Boolean).join(" · ");
+	const body = `${
+		repair ? sim_repair_choices(s, repair, off) : ""
+	}<div class="rs-cmds" style="margin-top:6px">${problems
+		.map(
+			(b) =>
+				`<button class="btn btn-sm btn-default" data-press="${sim_esc(b.command)}" ${off}>${sim_esc(
+					b.name
+				)}</button>`
+		)
+		.join("")}</div>${sim_written_off(s)}`;
+	return sim_fold_card(sim, "defect", __("Defect"), summary, body, { attrs: "data-defect" });
+};
+
+const sim_repair_choices = (s, repair, off) => {
+	const label = (s.commands || []).find((c) => c.command === repair.command)?.label || repair.command;
+	return `<div data-repair="${sim_esc(repair.command)}">
+		<select class="form-control input-sm" data-repair-reason ${off}>
+			<option value="">${sim_esc(__("Choose the defect"))}</option>
+			${repair.reasons.map((r) => `<option value="${sim_esc(r)}">${sim_esc(r)}</option>`).join("")}
+			<option value="${SIM_OTHER}">${sim_esc(__("Other defect"))}</option>
+		</select>
+		<input class="form-control input-sm" style="display:none;margin-top:6px" data-repair-comment ${off}>
+		<button class="btn btn-sm btn-problem" style="margin-top:6px" data-repair-go disabled>${sim_esc(
+			label
+		)}</button>
+	</div>`;
+};
+
+const sim_repair_choice = (card) => {
+	const reason = card.find("[data-repair-reason]").val();
+	const comment = card.find("[data-repair-comment]").val().trim();
+	return { reason, comment, ready: reason === SIM_OTHER ? !!comment : !!reason };
+};
+
+const sim_repair_sync = (card) => {
+	const { reason, ready } = sim_repair_choice(card);
+	card.find("[data-repair-comment]")
+		.toggle(!!reason)
+		.attr("placeholder", reason === SIM_OTHER ? __("Describe the defect") : __("Comment (optional)"));
+	card.find("[data-repair-go]").prop("disabled", !ready);
+};
+
+const sim_written_off = (found) =>
+	(found.written_off || []).length
+		? `<div class="rs-sub">${sim_esc(__("Already written off"))}: ${found.written_off
+				.map((w) => sim_esc(`${w.item_code} × ${sim_num(w.qty)}`))
+				.join(", ")}</div>`
+		: "";
+
+const sim_part_card = (s, readonly) => {
+	const asked = s.button_part;
+	if (!asked) return "";
+	return `<div class="rs-card"><h6>${sim_esc(asked.title)}</h6>
+		<div class="rs-sub">${sim_esc(asked.prompt)}</div>
+		<div class="rs-chips">${(asked.items || [])
 			.map(
 				(i) =>
 					`<button class="btn btn-xs btn-default" data-scan="${sim_esc(i.item_code)}" ${
-						readonly ? "disabled" : ""
+						readonly || i.scan ? "disabled" : ""
 					}>${sim_esc(i.item_name || i.item_code)}</button>`
 			)
 			.join("")}</div>
+		${sim_written_off(asked)}</div>`;
+};
+
+const sim_printer_choices = (choices, readonly) => {
+	const off = readonly ? "disabled" : "";
+	if (choices.suitable.length)
+		return `<div class="rs-chips">${choices.suitable
+			.map(
+				(p) =>
+					`<button class="btn btn-xs btn-default" data-printer="${sim_esc(
+						p.printer
+					)}" data-size="${sim_esc(choices.label_size)}" ${off}>${sim_esc(
+						[p.printer, p.place].filter(Boolean).join(" · ")
+					)}</button>`
+			)
+			.join("")}</div>`;
+	return `<div class="rs-sub">${sim_esc(
+		__("No other printer has the roll {0}. Change the roll and mark it in the system:", [
+			choices.label_size,
+		])
+	)}</div>${choices.others
+		.map((p) => `<div class="rs-sub">${sim_esc([p.problem, p.place].filter(Boolean).join(" · "))}</div>`)
+		.join("")}`;
+};
+
+const sim_printer_row = (sim, p, readonly) => {
+	const off = readonly ? "disabled" : "";
+	const choices = sim.printers?.post === sim.post && sim.printers.label_size === p.label_size;
+	const place = [p.printer, p.place].filter(Boolean).join(" · ");
+	return `${p.substitute ? `<div><b>${sim_esc(__("Labels are printed on: {0}", [place]))}</b></div>` : ""}
+		${p.problem ? `<div class="text-danger">${sim_esc(p.problem)}</div>` : ""}
+		<div class="rs-chips mt-1">
 		${
-			(nc.written_off || []).length
-				? `<div class="rs-sub">${sim_esc(__("Already written off"))}: ${nc.written_off
-						.map((w) => sim_esc(`${w.item_code} × ${sim_num(w.qty)}`))
-						.join(", ")}</div>`
+			p.substitute
+				? `<button class="btn btn-xs btn-default" data-printer="" data-size="${sim_esc(
+						p.label_size
+				  )}" ${off || (p.own_ready ? "" : "disabled")}>${sim_esc(
+						__("Back to own printer: {0}", [p.own || "—"])
+				  )}</button>`
 				: ""
-		}</div>`;
+		}
+		${
+			p.can_choose
+				? `<button class="btn btn-xs btn-default" data-printers-of="${sim_esc(
+						p.label_size
+				  )}" ${off}>${sim_esc(__("Print on another printer"))}</button>`
+				: ""
+		}</div>
+		${choices ? sim_printer_choices(sim.printers, readonly) : ""}`;
+};
+
+const sim_printing_card = (sim, s, readonly) => {
+	const printing = s.printing;
+	if (!printing) return "";
+	const broken = printing.printers.find((p) => p.problem);
+	const waiting = printing.waiting.map((w) => w.name);
+	const summary = broken
+		? broken.problem
+		: waiting.length
+		? __("Scan the printed label: {0}", [waiting.join(", ")])
+		: __("Labels are printed on: {0}", [printing.printers.map((p) => p.printer).join(", ")]);
+	const body = `${printing.printers
+		.map((p) => sim_printer_row(sim, p, readonly))
+		.join("")}${printing.waiting
+		.map(
+			(w) =>
+				`<div class="rs-chips mt-1"><button class="btn btn-xs btn-primary" data-scan="${sim_esc(
+					w.name
+				)}" ${readonly ? "disabled" : ""}>${sim_esc(
+					__("Scan the printed label: {0}", [w.name])
+				)}</button></div>`
+		)
+		.join("")}`;
+	return sim_fold_card(sim, "printing", __("Label printing"), summary, body);
 };
 
 const sim_blank_card = (sim, s, readonly) => {
@@ -525,7 +720,9 @@ const sim_blank_card = (sim, s, readonly) => {
 const sim_count_card = (sim, s) => {
 	const wc = s.warehouse_count;
 	if (!wc) return "";
-	return `<div class="rs-card"><h6>${sim_esc(__("List"))} · ${sim_esc(wc.flow || "")}</h6>
+	const title = [__("List"), wc.flow].filter(Boolean).join(" · ");
+	const summary = (wc.totals || []).length ? wc.totals.join(" · ") : wc.count || "";
+	const body = `
 		<div class="rs-sub">${sim_esc([wc.mode, wc.count, wc.source].filter(Boolean).join(" · "))}</div>
 		${(wc.totals || []).map((t) => `<div><b>${sim_esc(t)}</b></div>`).join("")}
 		${(wc.lines || [])
@@ -544,8 +741,8 @@ const sim_count_card = (sim, s) => {
 							.join(" · ")
 					)}</div>`
 			)
-			.join("")}
-	</div>`;
+			.join("")}`;
+	return sim_fold_card(sim, "count", title, summary, body);
 };
 
 const sim_fields_card = (sim, s, hidden) => {
@@ -564,7 +761,8 @@ const sim_fields_card = (sim, s, hidden) => {
 			(live(f) || (f.value != null && f.value !== ""))
 	);
 	if (!fields.length) return "";
-	return `<div class="rs-card"><h6>${sim_esc(__("Fields"))}</h6>${fields
+	const summary = fields.map((f) => `${f.label}: ${f.display || f.value || "—"}`).join(" · ");
+	const body = `${fields
 		.map(
 			(f) =>
 				`<div class="rs-field"><span>${sim_esc(f.label)}</span>${
@@ -573,7 +771,8 @@ const sim_fields_card = (sim, s, hidden) => {
 						: `<span>${sim_esc(f.display || f.value || "—")}</span>`
 				}</div>`
 		)
-		.join("")}</div>`;
+		.join("")}`;
+	return sim_fold_card(sim, "fields", __("Fields"), summary, body);
 };
 
 const sim_units_select = (sim) =>
@@ -605,7 +804,7 @@ const sim_scan_card = (sim, readonly) => {
 		body
 			? `<div class="rs-row"><span>${sim_esc(label)}</span><div class="rs-chips">${body}</div></div>`
 			: "";
-	return `<div class="rs-card"><h6>${sim_esc(__("Scanner"))}</h6>
+	const body = `
 		<div class="rs-scan" style="margin-bottom:6px">
 			<input class="form-control input-sm" data-scan-input list="rs-codes" placeholder="${sim_esc(
 				__("Any code: unit, part, batch, command")
@@ -644,8 +843,8 @@ const sim_scan_card = (sim, readonly) => {
 			<button class="btn btn-sm btn-default" data-otdr-go>${sim_esc(__("OTDR measurement"))}</button>
 		</div></div>`
 				: ""
-		}
-	</div>`;
+		}`;
+	return sim_fold_card(sim, "scanner", __("Scanner"), "", body);
 };
 
 const sim_tablet_html = (sim) => {
@@ -665,18 +864,19 @@ const sim_tablet_html = (sim) => {
 			s.error
 		)}</div></div>`;
 	const hidden = sim_hidden(s);
-	const editable =
-		!readonly && (s.context_fields || []).some((f) => f.key === "work_order" && f.editable_now);
+	const editable = !readonly;
 	return `<div class="rs-tablet ${sim.busy ? "busy" : ""}">
 		${banner}
 		${sim_header_card(sim, s)}
 		${sim_orders_card(sim, s, editable)}
+		${sim_printing_card(sim, s, readonly)}
 		${sim_blank_card(sim, s, readonly)}
 		${sim_inspection_card(s)}
-		${sim_materials_card(s)}
+		${sim_materials_card(sim, s)}
 		${sim_checklist_card(sim, s, readonly)}
 		${sim_commands_card(sim, s, hidden, readonly)}
-		${sim_unfit_card(sim, s, readonly)}
+		${sim_defect_card(sim, s, readonly)}
+		${sim_part_card(s, readonly)}
 		${sim_count_card(sim, s)}
 		${sim_fields_card({ ...sim, view_mode: readonly }, s, hidden)}
 		${sim_scan_card(sim, readonly)}
@@ -955,6 +1155,10 @@ const sim_bind = (frm) => {
 		open.has(i) ? open.delete(i) : open.add(i);
 		sim_set(frm, { open });
 	});
+	wrapper.on("click", "[data-fold]", (e) => {
+		const { fold } = e.currentTarget.dataset;
+		sim().folded[fold] = e.currentTarget.parentElement.open;
+	});
 	wrapper.on("click", "[data-view]", (e) => sim_view_step(frm, index(e.currentTarget)));
 	wrapper.on("click", "[data-live]", () => sim_play(frm));
 	wrapper.on("click", "[data-goto]", (e) => {
@@ -985,6 +1189,21 @@ const sim_bind = (frm) => {
 	wrapper.on("click", "[data-scan]", (e) =>
 		sim_add(frm, [sim_new_step(sim(), "Scan", { code: e.currentTarget.dataset.scan })])
 	);
+	wrapper.on("change input", "[data-repair-reason], [data-repair-comment]", (e) =>
+		sim_repair_sync($(e.currentTarget).closest("[data-repair]"))
+	);
+	wrapper.on("click", "[data-repair-go]", (e) => {
+		const card = $(e.currentTarget).closest("[data-repair]");
+		const { reason, comment } = sim_repair_choice(card);
+		sim_add(frm, [
+			sim_new_step(sim(), "Field", {
+				field_key: "repair_reason",
+				value: reason === SIM_OTHER ? "" : reason,
+			}),
+			sim_new_step(sim(), "Field", { field_key: "repair_comment", value: comment }),
+			sim_new_step(sim(), "Scan", { code: card.attr("data-repair") }),
+		]);
+	});
 	wrapper.on("change", "[data-tick]", (e) =>
 		sim_add(frm, [
 			sim_new_step(sim(), "Tick", {
@@ -1007,6 +1226,23 @@ const sim_bind = (frm) => {
 			}),
 		])
 	);
+	wrapper.on("click", "[data-printers-of]", (e) =>
+		frappe
+			.xcall(`${PRINTING_METHOD}.workplace_choices`, {
+				workplace: sim().post,
+				label_size: e.currentTarget.dataset.printersOf,
+			})
+			.then((found) => sim_set(frm, { printers: { ...found, post: sim().post } }))
+	);
+	wrapper.on("click", "[data-printer]", (e) => {
+		sim().printers = null;
+		sim_add(frm, [
+			sim_new_step(sim(), "Printer", {
+				field_key: e.currentTarget.dataset.size,
+				value: e.currentTarget.dataset.printer,
+			}),
+		]);
+	});
 	const scan_typed = () => {
 		const code = wrapper.find("[data-scan-input]").val().trim();
 		code && sim_add(frm, [sim_new_step(sim(), "Scan", { code })]);
@@ -1074,6 +1310,7 @@ const open_simulator = (frm, kind) =>
 			post: palette.posts[0]?.post || palette.workplaces[0] || "",
 			view: null,
 			open: new Set(),
+			folded: {},
 			busy: false,
 		};
 		sim_bind(frm);
@@ -1087,6 +1324,7 @@ frappe.ui.form.on("Process Route", {
 	refresh(frm) {
 		if (frm.is_new()) return;
 		frm.add_custom_button(__("Simulator"), () => open_simulator(frm, "route"));
+		frm.trigger("form_buttons_changed");
 	},
 });
 

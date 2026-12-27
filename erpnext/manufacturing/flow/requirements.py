@@ -6,7 +6,7 @@ from frappe.utils.caching import request_cache
 from erpnext.manufacturing.flow import actions, routes
 
 ITEM_FIELDS = ("item_name", "stock_uom", "has_serial_no", "has_batch_no")
-FLAGS = {"scan": "scan_at_stage", "blank": "flow_blank"}
+FLAGS = {"scan": "scan_at_stage", "blank": "flow_blank", "each": "scan_each_piece"}
 
 
 @request_cache
@@ -21,7 +21,7 @@ def _per_unit(rows, total):
 			code,
 			operation,
 			sum(flt(row.stock_qty) for row in same) / total,
-			frozenset(flag for row in same for flag in ("scan", "blank") if row.get(FLAGS[flag])),
+			frozenset(flag for row in same for flag, field in FLAGS.items() if row.get(field)),
 		)
 		for code, operation in keys
 		for same in [[row for row in rows if (row.item_code, row.operation) == (code, operation)]]
@@ -66,6 +66,7 @@ def layout(route, items):
 				"has_batch_no": _item(code).has_batch_no,
 				"scan": "scan" in flags,
 				"blank": "blank" in flags,
+				"each": bool({"scan", "each"} <= flags and _item(code).has_batch_no),
 				"stage_no": stages[0] if len(stages) == 1 else None,
 				"matched": len(stages),
 			}
@@ -98,7 +99,10 @@ def stock_stage(route):
 
 def _after_stock(route, stage_no):
 	entry = stock_stage(route)
-	return bool(entry and stage_no) and stage_no > entry and not routes.stage(route, stage_no).branch
+	if not entry or not stage_no:
+		return False
+	stage = routes.lands_at(route, routes.stage(route, stage_no))
+	return stage.idx > entry and not stage.branch
 
 
 def _unknown_operations(route, bom):
@@ -106,16 +110,24 @@ def _unknown_operations(route, bom):
 	return sorted(routes.bom_operations(bom) - known)
 
 
+def _counted(route, row):
+	return bool(routes.counted_branch(route, routes.stage(route, row.stage_no)))
+
+
 def problems(route, bom):
+	from erpnext.manufacturing.flow import counted as counted_parts
+
 	rows = layout(route, bom_items(bom))
 	entry = stock_stage(route)
 	late = [row for row in rows if _after_stock(route, row.stage_no)]
 	split = [row for row in rows if row.stage_no and row.has_serial_no and flt(row.qty) % 1]
+	counted = [row for row in rows if row.stage_no and _counted(route, row)]
 	joins = {branch.merge_operation for branch in blank_branches(route)}
 	unmarked = [row.branch_name for row in blank_branches(route) if not _blanks_of(route, row, bom)]
 	stock_operation = entry and routes.stage(route, entry).operation
 	unknown = _unknown_operations(route, bom)
 	return [
+		*counted_parts.problems(route, bom),
 		*(
 			_("Operation {0} of the bill of materials is not a stage of the route").format(operation)
 			for operation in unknown
@@ -158,11 +170,29 @@ def problems(route, bom):
 			for row in split
 		),
 		*(
+			_("{0}: «Scan Each Piece» needs a whole quantity, the bill of materials has {1}").format(
+				row.item_code, flt(row.qty, 6)
+			)
+			for row in rows
+			if row.each and flt(row.qty, 6) % 1
+		),
+		*(
 			_("{0} has serial numbers or batches: tick «Scan at Stage» in the bill of materials").format(
 				row.item_code
 			)
 			for row in rows
-			if row.stage_no and not row.scan and not row.blank and (row.has_serial_no or row.has_batch_no)
+			if row.stage_no
+			and row not in counted
+			and not row.scan
+			and not row.blank
+			and (row.has_serial_no or row.has_batch_no)
+		),
+		*(
+			_(
+				"{0} has serial numbers or batches, but branch {1} only counts pieces: use a branch with numbers"
+			).format(row.item_code, routes.stage(route, row.stage_no).branch)
+			for row in counted
+			if row.has_serial_no or row.has_batch_no
 		),
 		*(
 			_("{0}: «Scan at Stage» is only for serial or batch parts").format(row.item_code)
@@ -206,12 +236,24 @@ def _stage_rows(unit, stage_no):
 	return [row for row in layout(unit.route, work_order_items(unit.work_order)) if row.stage_no == stage_no]
 
 
+def _consumed_at(unit, stage_no):
+	stage = routes.stage(unit.route, stage_no)
+	return [stage_no, *(row.idx for row in routes.carried(unit.route, stage, routes.unit_bom(unit)))]
+
+
 def unscanned(unit, stage_no):
 	return [
-		{"item_code": row.item_code, "qty": left, "warehouse": warehouse, "source_warehouse": warehouse}
-		for row in _stage_rows(unit, stage_no)
+		{
+			"stage_no": number,
+			"item_code": row.item_code,
+			"qty": left,
+			"warehouse": warehouse,
+			"source_warehouse": warehouse,
+		}
+		for number in _consumed_at(unit, stage_no)
+		for row in _stage_rows(unit, number)
 		if not row.scan
-		for left in [flt(flt(row.qty) - installed(unit, stage_no, row.item_code), 6)]
+		for left in [flt(flt(row.qty) - installed(unit, number, row.item_code), 6)]
 		if left > 0
 		for warehouse in [needed_warehouse(unit, row.item_code)]
 	]
@@ -240,6 +282,7 @@ def progress(unit, stage_no):
 			"installed": installed(unit, stage_no, row.item_code),
 			"has_serial_no": row.has_serial_no,
 			"has_batch_no": row.has_batch_no,
+			"each": row.each,
 		}
 		for row in required(unit, stage_no)
 	]

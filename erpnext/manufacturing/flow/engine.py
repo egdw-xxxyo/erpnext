@@ -7,15 +7,18 @@ from frappe.utils import flt, get_datetime, now_datetime
 from erpnext.manufacturing.flow import (
 	actions,
 	active_order,
+	buttons,
+	counted,
 	marking,
 	parts,
+	printing,
 	requirements,
 	routes,
 	sampling,
 	stock,
 )
 
-RESULTS = ("Passed", "Repair", "Break")
+RESULTS = ("Passed", "Repair")
 LIVE_WORK_ORDER = ("Not Started", "In Process")
 CLOSED = ("Free", "Under Repair", "Scrapped", "Ready", "Merged", "Completed")
 
@@ -94,6 +97,7 @@ def close_shift(employee):
 def _end_shift(shift, at):
 	doc = frappe.get_doc("Production Shift", shift)
 	doc.close(at)
+	printing.end_of_shift(shift, at)
 	return doc
 
 
@@ -282,6 +286,23 @@ def _started(unit, stage):
 	_note_all(unit, actions.run(actions.START, unit, stage, row=open_row(unit)))
 
 
+def on_machines(workplace):
+	stage = frappe.qb.DocType("Production Unit Stage")
+	unit = frappe.qb.DocType("Production Unit")
+	return (
+		frappe.qb.from_(stage)
+		.join(unit)
+		.on(unit.name == stage.parent)
+		.select(stage.parent.as_("unit"), stage.workstation)
+		.where(stage.workplace == workplace)
+		.where(stage.workstation.isnotnull() & (stage.workstation != ""))
+		.where(stage.finished_on.isnull())
+		.where(unit.status.isin(["In Work", "Under Repair"]))
+		.orderby(stage.started_on)
+		.run(as_dict=True)
+	)
+
+
 def open_on_workplace(unit_name, workplace):
 	row = open_row(frappe.get_doc("Production Unit", unit_name))
 	return row if row and row.workplace == workplace else None
@@ -314,10 +335,7 @@ def _started_row(unit):
 BUTTONS = {
 	"allow_repair": "Send to Repair",
 	"allow_cancel": "Cancel the Stage",
-	"allow_break": "Break",
-	"allow_unfit": "Unfit Part",
 }
-RESULT_BUTTONS = {"Repair": "allow_repair", "Break": "allow_break"}
 
 
 def check_button(stage, flag):
@@ -377,12 +395,11 @@ def _take_parts_out(unit, stage):
 
 
 def _added_during(unit, row):
+	stages = requirements._consumed_at(unit, row.stage_no)
 	return [
 		c
 		for c in unit.components
-		if c.stage_no == row.stage_no
-		and c.added_on
-		and get_datetime(c.added_on) >= get_datetime(row.started_on)
+		if c.stage_no in stages and c.added_on and get_datetime(c.added_on) >= get_datetime(row.started_on)
 	]
 
 
@@ -430,16 +447,14 @@ def reopen_stage(unit_name, workplace):
 
 
 @atomic
-def finish_stage(
-	unit_name, result, reason=None, quality_inspection=None, employee=None, length=None, repair_reason=None
-):
+def finish_stage(unit_name, result, reason=None, quality_inspection=None, employee=None, repair_reason=None):
 	if result not in RESULTS:
 		frappe.throw(_("Unknown stage result {0}").format(result))
 	unit = frappe.get_doc("Production Unit", unit_name)
 	row = _started_row(unit)
 	stage = routes.stage(unit.route, row.stage_no)
-	if result in RESULT_BUTTONS:
-		check_button(stage, RESULT_BUTTONS[result])
+	if result == "Repair":
+		check_button(stage, "allow_repair")
 	row.quality_inspection = quality_inspection or row.quality_inspection
 	if result == "Passed":
 		_check_pass(unit, row, stage)
@@ -448,13 +463,12 @@ def finish_stage(
 	row.update(
 		{
 			"finished_on": now_datetime(),
-			"result": "Repair" if result == "Break" else result,
+			"result": result,
 			"qty": unit.material_qty,
 			"reason": reason,
 			"repair_reason": repair_reason,
 		}
 	)
-	unit.flags.break_length = length
 	OUTCOMES[result](unit, row, stage)
 	unit.save(ignore_permissions=True)
 	return unit
@@ -463,6 +477,7 @@ def finish_stage(
 def _check_pass(unit, row, stage):
 	requirements.check_complete(unit, stage)
 	parts.check_joined(unit, stage)
+	_note_all(unit, counted.check_ready(unit, stage))
 	if row.inspection_required and not row.quality_inspection:
 		frappe.throw(_("Record the measurement of stage {0} first").format(stage.stage_name))
 	if (
@@ -522,35 +537,43 @@ def _repair(unit, row, stage, broken=False):
 	_note_all(unit, actions.run(actions.REPAIR, unit, stage, row=row, broken=broken))
 
 
-def break_stage(unit, row):
-	if unit.serial_no or not actions.hooks_of(unit.route, row.operation, actions.BREAK):
-		return None
+@atomic
+def press_button(unit_name, button_name, answers=None, employee=None, workplace=None):
+	unit = frappe.get_doc("Production Unit", unit_name)
+	row = _started_row(unit)
 	stage = routes.stage(unit.route, row.stage_no)
-	return stage if stage.allow_break else None
+	button = buttons.of_stage(stage, button_name)
+	answers = frappe._dict(answers or {})
+	buttons.check_answers(button, answers)
+	row.reason = answers.comment
+	found = actions.run(
+		actions.BUTTON,
+		unit,
+		stage,
+		button=button.name,
+		row=row,
+		answers=answers,
+		length=answers.qty,
+		employee=employee or row.employee,
+		workplace=workplace or row.workplace,
+	)
+	cuts = [part for part in found if isinstance(part, dict) and "keep" in part]
+	[_cut(unit, row, cut) for cut in cuts]
+	_note_all(unit, [row.reason if cuts else None, *found])
+	if button.outcome == buttons.TO_REPAIR:
+		_hand_over(row, employee)
+		row.update(
+			{
+				"finished_on": now_datetime(),
+				"result": "Repair",
+				"qty": unit.material_qty,
+				"reason": row.reason or button.name,
+				"repair_reason": answers.reason,
+			}
+		)
+		_repair(unit, row, stage, broken=bool(cuts))
+	unit.save(ignore_permissions=True)
+	return unit
 
 
-def break_length(unit, row):
-	stage = break_stage(unit, row)
-	length = actions.suggested_length(unit, stage) if stage else None
-	return length if length is not None and length < unit.material_qty else None
-
-
-def break_cuts(unit, row, length):
-	source = break_stage(unit, row)
-	if not source:
-		frappe.throw(_("A break cannot be recorded on stage {0}").format(row.stage_name))
-	return actions.run(actions.BREAK, unit, source, row=row, length=length)
-
-
-def break_preview(unit, row, length):
-	return next((cut["reason"] for cut in break_cuts(unit, row, length) if isinstance(cut, dict)), None)
-
-
-def _break(unit, row, stage):
-	cuts = break_cuts(unit, row, unit.flags.break_length)
-	[_cut(unit, row, cut) for cut in cuts if isinstance(cut, dict)]
-	_note_all(unit, [row.reason, *cuts])
-	_repair(unit, row, stage, broken=True)
-
-
-OUTCOMES = {"Passed": _passed, "Repair": _repair, "Break": _break}
+OUTCOMES = {"Passed": _passed, "Repair": _repair}

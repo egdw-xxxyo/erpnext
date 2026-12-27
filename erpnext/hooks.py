@@ -265,15 +265,18 @@ scanner_session_panels = [
 	"erpnext.manufacturing.flow.checklist.session_panel",
 	"erpnext.manufacturing.flow.stage_materials.session_panel",
 	"erpnext.manufacturing.flow.active_order.session_panel",
+	"erpnext.manufacturing.flow.counted.session_panel",
 	"erpnext.manufacturing.flow.nonconforming.session_panel",
 	"erpnext.manufacturing.flow.blank_post.session_panel",
 	"erpnext.manufacturing.flow.post_flow.session_panel",
+	"erpnext.manufacturing.flow.printing.session_panel",
 	"erpnext.stock.warehouse_flow.session_panel",
 ]
 
 scanner_context_fields = [
 	"erpnext.manufacturing.flow.measure.session_fields",
 	"erpnext.manufacturing.flow.batches.session_fields",
+	"erpnext.manufacturing.flow.buttons.session_fields",
 ]
 
 measurement_adapters = ["values:erpnext.manufacturing.flow.measure.values_adapter"]

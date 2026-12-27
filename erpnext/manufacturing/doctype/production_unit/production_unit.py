@@ -51,6 +51,14 @@ class ProductionUnit(Document):
 		was_repaired: DF.Check
 		work_order: DF.Link | None
 
+	def before_save(self):
+		unnamed = [row for row in self.components if row.stage_no and not row.stage_name]
+		if not (self.route and unnamed):
+			return
+		names = {row.idx: row.stage_name for row in frappe.get_cached_doc("Process Route", self.route).stages}
+		for row in unnamed:
+			row.stage_name = names.get(row.stage_no)
+
 	def on_trash(self):
 		if self.status != "Free" or self.stages:
 			frappe.throw(_("Unit {0} has a production history and cannot be deleted").format(self.name))

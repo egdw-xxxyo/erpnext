@@ -1,5 +1,6 @@
 import frappe
 from frappe import _
+from frappe.utils import cint
 from frappe.utils.caching import request_cache
 
 
@@ -51,6 +52,28 @@ def bom_operations(bom):
 	)
 
 
+@request_cache
+def bom_pieces(bom):
+	return {
+		row.operation: max(cint(row.pieces_per_item), 1)
+		for row in frappe.get_all(
+			"BOM Operation",
+			filters={"parent": bom, "parenttype": "BOM"},
+			fields=["operation", "pieces_per_item"],
+		)
+	}
+
+
+def pieces(bom, operation):
+	return bom_pieces(bom).get(operation, 1)
+
+
+@frappe.whitelist()
+def parts_per_item(boms: str | list):
+	frappe.has_permission("Process Route", "read", throw=True)
+	return {bom: bom_pieces(bom) for bom in frappe.parse_json(boms)}
+
+
 def unit_bom(unit):
 	return frappe.db.get_value("Work Order", unit.work_order, "bom_no")
 
@@ -76,6 +99,39 @@ def unit_branches(route):
 	return [row for row in route_doc(route).branches if row.tracks == "Unit"]
 
 
+def counted_branches(route):
+	return [row for row in route_doc(route).branches if row.tracks == "Quantity"]
+
+
+def counted_branch(route, stage):
+	return next((row for row in counted_branches(route) if row.branch_name == stage.branch), None)
+
+
+def counted_joining(route, operation, bom):
+	return [
+		row
+		for row in counted_branches(route)
+		if row.merge_operation == operation and path(route, row.branch_name, bom)
+	]
+
+
+def carried(route, stage, bom):
+	return [
+		found
+		for row in counted_joining(route, stage.operation, bom)
+		for own in path(route, row.branch_name, bom)
+		for found in [*carried(route, own, bom), own]
+	]
+
+
+def lands_at(route, stage):
+	branch = counted_branch(route, stage)
+	if not branch:
+		return stage
+	target = next(row for row in route_doc(route).stages if row.operation == branch.merge_operation)
+	return lands_at(route, target)
+
+
 def joining(route, operation, bom):
 	return [
 		row
@@ -90,7 +146,7 @@ def upstream(route, branch):
 		branch,
 		*(
 			name
-			for row in unit_branches(route)
+			for row in [*unit_branches(route), *counted_branches(route)]
 			if row.merge_operation in operations
 			for name in upstream(route, row.branch_name)
 		),
@@ -167,11 +223,12 @@ def _writable(route):
 
 @frappe.whitelist()
 def activate(route: str):
-	from erpnext.manufacturing.flow import requirements
+	from erpnext.manufacturing.flow import printing, requirements
 
 	doc = _writable(route)
 	doc.check_complete()
 	[requirements.check_layout(doc.name, row.bom) for row in doc.boms]
+	[printing.check_route(doc.name, row.bom) for row in doc.boms]
 	[
 		_set_status(name, "Archived")
 		for name in frappe.get_all(
@@ -276,7 +333,7 @@ def suggested_boms(route: str):
 
 @frappe.whitelist()
 def bom_problems(route: str):
-	from erpnext.manufacturing.flow import requirements, tiers
+	from erpnext.manufacturing.flow import printing, requirements, tiers
 
 	doc = frappe.get_doc("Process Route", route)
 	doc.check_permission("read")
@@ -286,7 +343,11 @@ def bom_problems(route: str):
 		{
 			"bom": bom,
 			"item_name": frappe.get_cached_value("BOM", bom, "item_name"),
-			"problems": [*requirements.problems(route, bom), *tiers.problems(route, bom)],
+			"problems": [
+				*requirements.problems(route, bom),
+				*tiers.problems(route, bom),
+				*printing.problems(route, bom),
+			],
 		}
 		for bom in dict.fromkeys([*own, *picked])
 	]

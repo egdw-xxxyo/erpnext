@@ -2,10 +2,11 @@ import frappe
 from frappe import _
 from frappe.utils import cint, nowdate
 
-from erpnext.manufacturing.flow import actions, batch_qc, measure, requirements, routes
+from erpnext.manufacturing.flow import actions, batch_qc, measure, post_checklist, requirements, routes
 
-BATCH = "Batch"
 TEMPLATE = "batch_template"
+OPENED = "batch_no"
+FINISH = "batch_finish"
 
 
 def _route_items(route):
@@ -18,7 +19,7 @@ def _route_items(route):
 
 def _batch_stages(route):
 	doc = routes.route_doc(route)
-	tracked = {row.branch_name for row in doc.branches if row.tracks == BATCH}
+	tracked = {row.branch_name for row in doc.branches if row.tracks == actions.BATCH}
 	return [row for row in doc.stages if row.branch in tracked and row.inspection_template]
 
 
@@ -49,6 +50,26 @@ def inspection_stage(item_code, workplace):
 	return found[0]
 
 
+def opened(batch, workplace, command):
+	found = inspection_stage(batch.item, workplace)
+	return {TEMPLATE: found.stage.inspection_template, OPENED: batch.name, FINISH: command}
+
+
+def _checklist(found, workplace, item_code, batch_no, commands=()):
+	return post_checklist.of_stage(found.route, found.stage, workplace, item_code, batch_no, commands)
+
+
+def checklist_post(session):
+	batch_no = session.context.get(OPENED)
+	item_code = batch_no and frappe.db.get_value("Batch", batch_no, "item")
+	found = _candidates(item_code, session.workplace) if item_code and session.workplace else []
+	return (
+		_checklist(found[0], session.workplace, item_code, batch_no, [session.context.get(FINISH)])
+		if found
+		else None
+	)
+
+
 def _inspection(batch, stage, values, inspection_type):
 	qi = frappe.new_doc("Quality Inspection")
 	qi.update(
@@ -76,15 +97,18 @@ def _inspection(batch, stage, values, inspection_type):
 	return qi
 
 
-def record(batch_no, workplace, values, inspection_type="Incoming"):
+def record(batch_no, workplace, values, inspection_type="Incoming", employee=None):
 	batch_qc.check_inspectable(batch_no)
 	batch = frappe.get_doc("Batch", batch_no)
 	found = inspection_stage(batch.item, workplace)
+	post = _checklist(found, workplace, batch.item, batch.name)
+	before = post_checklist.before(post, found.stage)
 	qi = _inspection(batch, found.stage, values or {}, inspection_type)
 	passed = qi.status == "Accepted"
 	batch_qc.set_result(batch_no, passed)
 	notes = actions.run_for(found.route, actions.MEASURED, found.stage, batch=batch, inspection=qi)
-	return frappe._dict(inspection=qi, passed=passed, notes=notes)
+	post_checklist.close(post, qi.doctype, qi.name, employee)
+	return frappe._dict(inspection=qi, passed=passed, notes=[*before, *notes])
 
 
 def reading_text(qi):

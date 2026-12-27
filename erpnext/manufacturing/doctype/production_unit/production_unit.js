@@ -110,12 +110,15 @@ const offer_detach = (frm) =>
 const genealogy_esc = (value) =>
 	frappe.utils.escape_html(value === null || value === undefined ? "" : String(value));
 
+const genealogy_stage = (c) =>
+	genealogy_esc([__("stage {0}", [c.stage_no]), c.stage_name].filter(Boolean).join(": "));
+
 const genealogy_component = (c) => `
 	<li>
 		${erpnext.entity.item({ item_code: c.item_code, item_name: c.item_name }, { size: 18 })}
 		<span class="text-muted">${genealogy_esc(c.serial_no || c.batch_no || "")} × ${c.qty} ${genealogy_esc(
 	c.uom || ""
-)} · ${__("stage {0}", [c.stage_no])}</span>
+)} · ${genealogy_stage(c)}</span>
 		${
 			c.returned
 				? `<span class="indicator-pill green">${genealogy_esc(

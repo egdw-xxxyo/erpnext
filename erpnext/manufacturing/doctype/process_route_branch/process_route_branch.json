@@ -8,7 +8,8 @@
  "field_order": [
   "branch_name",
   "tracks",
-  "merge_operation"
+  "merge_operation",
+  "when_short"
  ],
  "fields": [
   {
@@ -23,12 +24,12 @@
    "fieldname": "tracks",
    "fieldtype": "Select",
    "label": "What Moves",
-   "options": "Unit\nBlank\nBatch",
+   "options": "Unit\nBlank\nBatch\nQuantity",
    "default": "Unit",
    "reqd": 1,
    "in_list_view": 1,
    "columns": 2,
-   "description": "Unit: a part with its own number, scanned in at the joining stage. Blank: a numbered part whose number becomes the number of the product. Batch: material received and inspected on its own workplaces"
+   "description": "Unit: a part with its own number, scanned in at the joining stage. Blank: a numbered part whose number becomes the number of the product. Batch: material received and inspected on its own workplaces. Quantity: parts without numbers, the post enters how many are done"
   },
   {
    "fieldname": "merge_operation",
@@ -38,11 +39,20 @@
    "reqd": 1,
    "in_list_view": 1,
    "columns": 3
+  },
+  {
+   "fieldname": "when_short",
+   "fieldtype": "Select",
+   "label": "When Pieces Run Short",
+   "options": "Stop\nWarn",
+   "default": "Stop",
+   "depends_on": "eval:doc.tracks=='Quantity'",
+   "description": "Stop: the next stage waits until the pieces are recorded. Warn: it goes on with a warning and the count may go below zero"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-26 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Process Route Branch",

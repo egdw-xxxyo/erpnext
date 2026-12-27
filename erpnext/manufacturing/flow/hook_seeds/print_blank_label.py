@@ -22,3 +22,7 @@ HOOK = {
 
 def run(e):
 	return labels.print_stage_label(e.unit, e.row, e.params.label_template)
+
+
+def prints(e):
+	return labels.planned(e.params.label_template)

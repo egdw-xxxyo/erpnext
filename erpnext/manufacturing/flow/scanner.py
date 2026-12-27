@@ -3,13 +3,15 @@ from frappe import _
 from frappe.utils import flt
 
 from erpnext.manufacturing.flow import (
+	actions,
 	active_order,
 	blank_post,
-	breaks,
+	buttons,
 	components,
+	counted,
 	engine,
-	nonconforming,
 	parts,
+	printing,
 	requirements,
 	routes,
 )
@@ -17,16 +19,12 @@ from erpnext.manufacturing.flow import (
 IDLE = "idle"
 IN_STAGE = "in_stage"
 MACHINE = "machine"
-BROKEN = "break"
-NONCONFORM = nonconforming.STATE
 REPAIRING = "repair"
 
 DONE = "CMD-PU-DONE"
 REPAIR = "CMD-PU-REPAIR"
-BREAK = "CMD-PU-BREAK"
 CANCEL = "CMD-PU-CANCEL"
 END_SHIFT = "CMD-PU-END-SHIFT"
-UNFIT = "CMD-PU-UNFIT"
 
 RESULTS = {DONE: "Passed", REPAIR: "Repair"}
 
@@ -36,10 +34,8 @@ COMMANDS = {
 		"Відправити в ремонт",
 		"Етап виробу: виріб у ремонт з причиною, рішення ставиться на картці виробу",
 	),
-	BREAK: ("Обрив", "Етап виробу: обрив волокна, залишок повертається на бобіну"),
 	CANCEL: ("Скасувати етап виробу", "Етап виробу: скасувати етап у роботі"),
 	END_SHIFT: ("Завершити зміну виробів", "Етап виробу: закрити зміну працівника"),
-	UNFIT: ("Непридатна деталь", "Етап виробу: списати некондиційну деталь понад норму"),
 }
 
 COMPONENT_SCANS = ("serial_no", "batch", "item")
@@ -289,10 +285,31 @@ def idle(e):
 		return _reopen(e, last)
 	if command in (blank_post.OK, blank_post.BAD):
 		return _blank(e, command)
+	if command in counted.COMMANDS:
+		return _count(e, command)
 	unit = _unit_of(e)
 	if unit:
 		return _take_unit(e, unit)
 	frappe.throw(_("Scan a unit"))
+
+
+def _count(e, command):
+	context = e.state.context
+	if command == counted.UNDO:
+		done = counted.undo(e.workplace.name)
+		text = _("Record cancelled: {0}, {1} pcs").format(done.stage_name, done.qty)
+	else:
+		done, notes = counted.record(
+			e.workplace.name,
+			_employee(e),
+			context.get(counted.QTY),
+			context.get(counted.REJECTED),
+			context.get("work_order"),
+			context.get(counted.OPERATION),
+		)
+		text = "\n".join([_("{0}: {1} pcs recorded").format(done.stage_name, done.qty), *notes])
+	_go(e, IDLE, **{counted.OPERATION: context.get(counted.OPERATION)})
+	return _reply(text, _("Enter how many are done"))
 
 
 def _blank(e, command):
@@ -300,9 +317,12 @@ def _blank(e, command):
 	employee = _employee(e)
 	chosen = e.state.context.get("base_item")
 	if command == blank_post.BAD:
-		item, entry = blank_post.reject(workplace, chosen, employee)
+		item, entry, notes = blank_post.reject(workplace, chosen, employee)
 		_go(e, IDLE, base_item=chosen)
-		return _reply(_("Blank {0} written off: {1}").format(item, entry), _("Take the next blank"))
+		return _reply(
+			"\n".join([_("Blank {0} written off: {1}").format(item, entry), *notes]),
+			_("Take the next blank"),
+		)
 	unit, item, notes = blank_post.accept(workplace, chosen, employee)
 	_go(e, IDLE, base_item=chosen)
 	return _reply(
@@ -326,9 +346,9 @@ def _install(e, unit):
 	)
 
 
-def _finish(e, unit, result, length=None, reason=None, repair_reason=None):
+def _finish(e, unit, result, reason=None, repair_reason=None):
 	done = engine.finish_stage(
-		unit, result, reason=reason, employee=_employee(e), length=length, repair_reason=repair_reason
+		unit, result, reason=reason, employee=_employee(e), repair_reason=repair_reason
 	)
 	_go(e, IDLE, last=unit)
 	return _reply(
@@ -387,16 +407,13 @@ def in_stage(e):
 		return _take_unit(e, _unit_of(e))
 	if command == END_SHIFT:
 		return _end_shift(e)
-	if command == BREAK:
-		return _break(e, unit)
-	if command == UNFIT:
-		_open_stage_button(unit, "allow_unfit")
-		_go(e, NONCONFORM, unit=unit, unfit_qty=1)
-		return _reply(
-			_("Unit {0}: which part is unfit?").format(unit), _("Scan or choose the unfit part"), unit
-		)
+	button = buttons.by_command(command)
+	if button:
+		return _press(e, unit, button)
 	if command == REPAIR:
 		_open_stage_button(unit, "allow_repair")
+		if _repair_choice(e) != (None, None):
+			return _repair(e, unit)
 		_go(e, REPAIRING, unit=unit)
 		return _reply(
 			_("Unit {0}: why does it go to repair?").format(unit),
@@ -416,37 +433,62 @@ def _open_stage_button(unit_name, flag):
 	engine.check_button(routes.stage(unit.route, engine.open_row(unit).stage_no), flag)
 
 
-def _break(e, unit_name):
+def _press(e, unit_name, button):
 	unit = frappe.get_doc("Production Unit", unit_name)
-	row = engine.open_row(unit)
-	length = engine.break_length(unit, row)
-	if not engine.break_stage(unit, row):
-		frappe.throw(_("A break cannot be recorded on stage {0}").format(row.stage_name))
-	if length is not None:
-		preview = engine.break_preview(unit, row, length)
-		_go(e, BROKEN, unit=unit_name, break_qty=length)
-		return _reply(preview, _("Confirm with Done or press Cancel"), unit_name)
-	_go(e, BROKEN, unit=unit_name)
+	stage = routes.stage(unit.route, engine.open_row(unit).stage_no)
+	buttons.of_stage(stage, button.name)
+	if not button.asks:
+		return _pressed(e, unit_name, button)
+	qty = buttons.suggested(unit, stage, button)
+	_go(
+		e,
+		buttons.STATE,
+		unit=unit_name,
+		button=button.name,
+		**({buttons.QTY_FIELD: qty} if qty is not None else {}),
+	)
 	return _reply(
-		_("Unit {0}: nothing measured how much material is left").format(unit_name),
-		_("Enter how much {0} is left on the unit and finish").format(breaks.uom(unit)),
+		"\n".join([f"{unit_name}: {button.name}", *_preview(unit, stage, button, qty)]),
+		buttons.prompt(button),
 		unit_name,
 	)
 
 
-def broken(e):
-	command = _command(e)
+def _preview(unit, stage, button, qty):
+	if button.asks != buttons.QUANTITY or qty is None:
+		return []
+	return actions.preview(unit, stage, button.name, frappe._dict(qty=qty))
+
+
+def _pressed(e, unit, button, part=None):
+	done = engine.press_button(
+		unit,
+		button.name,
+		buttons.answered(e.state.context, part),
+		employee=_employee(e),
+		workplace=e.workplace.name,
+	)
+	repair = button.outcome == buttons.TO_REPAIR
+	_go(e, IDLE, last=unit) if repair else _go(e, IN_STAGE, unit=unit)
+	status = _(done.status, context="Production Unit") if repair else button.name
+	return _reply(
+		"\n".join([f"{unit}: {status}", *engine.notes(done)]),
+		_("Scan a unit") if repair else _still_needed(unit),
+		unit,
+	)
+
+
+def answering(e):
 	unit = e.state.context.get("unit")
-	if command == CANCEL:
+	button = buttons.in_session(e.state.context)
+	command = _command(e)
+	if command == CANCEL or not button:
 		return _started(e, frappe.get_doc("Production Unit", unit))
-	length = e.state.context.get("break_qty")
-	if command != DONE or length in (None, ""):
-		frappe.throw(
-			_("Enter how much {0} is left on the unit and finish").format(
-				breaks.uom(frappe.get_doc("Production Unit", unit))
-			)
-		)
-	return _finish(e, unit, "Break", length)
+	if button.asks == buttons.PART and e.scan_type in COMPONENT_SCANS:
+		return _pressed(e, unit, button, frappe._dict(scan_type=e.scan_type, doc=e.doc))
+	if button.asks == buttons.PART or command != DONE:
+		frappe.throw(buttons.prompt(button))
+	return _pressed(e, unit, button)
 
 
 def repairing(e):
@@ -454,47 +496,56 @@ def repairing(e):
 	unit = e.state.context.get("unit")
 	if command == CANCEL:
 		return _started(e, frappe.get_doc("Production Unit", unit))
-	reason = e.state.context.get("repair_reason")
-	comment = (e.state.context.get("repair_comment") or "").strip()
-	if command != REPAIR or not (reason or comment):
+	if command != REPAIR or _repair_choice(e) == (None, None):
 		frappe.throw(_("Choose the reason or write a comment, then press «Send to repair»"))
-	return _finish(e, unit, "Repair", reason=comment or None, repair_reason=reason)
+	return _repair(e, unit)
 
 
-def nonconform(e):
-	unit = e.state.context.get("unit")
-	if _command(e) == CANCEL:
-		return _started(e, frappe.get_doc("Production Unit", unit))
-	if e.scan_type not in COMPONENT_SCANS:
-		frappe.throw(_("Scan or choose the unfit part"))
-	row = nonconforming.write_off(
-		unit, e.scan_type, e.doc, e.state.context.get("unfit_qty"), _employee(e), e.workplace.name
-	)
-	_go(e, IN_STAGE, unit=unit)
-	return _reply(
-		_("Written off as unfit: {0} {1}").format(
-			row.item_code,
-			row.serial_no or " ".join(part for part in [row.batch_no, f"× {flt(row.qty):g}"] if part),
-		),
-		_still_needed(unit),
-		unit,
-	)
+def _repair_choice(e):
+	context = e.state.context
+	return context.get("repair_reason") or None, (context.get("repair_comment") or "").strip() or None
+
+
+def _repair(e, unit):
+	reason, comment = _repair_choice(e)
+	return _finish(e, unit, "Repair", reason=comment, repair_reason=reason)
 
 
 HANDLERS = {
 	IDLE: idle,
 	IN_STAGE: in_stage,
 	MACHINE: machine,
-	BROKEN: broken,
-	NONCONFORM: nonconform,
+	buttons.STATE: answering,
 	REPAIRING: repairing,
 }
 
 
+def _confirm_label(e, waiting):
+	name = printing.confirm(e, _unit_of(e), waiting)
+	if name:
+		left = [row.reference_name for row in waiting if row.reference_name != name]
+		return _reply(
+			_("The label is right: {0}").format(name),
+			_("Scan the printed label: {0}").format(", ".join(left)) if left else _("Go on"),
+		)
+	if e.scan_type == "employee" or _command(e) == END_SHIFT:
+		return None
+	frappe.throw(
+		_("Bring the label from printer {0} and scan it first: {1}").format(
+			waiting[0].label_printer, ", ".join(row.reference_name for row in waiting)
+		)
+	)
+
+
 def on_scan(e, state):
+	waiting = printing.unconfirmed(e.workplace and e.workplace.name)
+	confirmed = _confirm_label(e, waiting) if waiting else None
+	if confirmed:
+		return confirmed
 	if e.scan_type == "employee" and state != IDLE:
 		return _login(e)
-	return HANDLERS[state](e)
+	fallback = in_stage if e.state.context.get("unit") else idle
+	return HANDLERS.get(state, fallback)(e)
 
 
 def on_measurement(e):
