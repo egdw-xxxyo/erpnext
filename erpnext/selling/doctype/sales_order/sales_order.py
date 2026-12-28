@@ -32,9 +32,11 @@ from erpnext.manufacturing.doctype.production_plan.production_plan import (
 	get_sales_orders,
 )
 from erpnext.selling.doctype.customer.customer import check_credit_limit
+from erpnext.selling.doctype.sales_order import production_route
 from erpnext.selling.doctype.sales_order.order_notifications import notify_sales_order_updates
 from erpnext.selling.doctype.sales_order.order_setup import validate_recipients
 from erpnext.selling.doctype.sales_order.recipient_groups import default_groups, validate_groups
+from erpnext.selling.doctype.sales_order.variant_selection import sync_updated_variants
 from erpnext.setup.doctype.item_group.item_group import get_item_group_defaults
 from erpnext.stock.doctype.item.item import get_item_defaults
 from erpnext.stock.doctype.stock_reservation_entry.stock_reservation_entry import (
@@ -238,6 +240,14 @@ class SalesOrder(SellingController):
 				result = False
 
 		return result
+
+	def can_update_sales_items(self) -> bool:
+		return (
+			self.docstatus.is_submitted()
+			and not self.is_subcontracted
+			and self.status != "Closed"
+			and (bool(self.production_route_stage) or (self.per_delivered < 100 and self.per_billed < 100))
+		)
 
 	def before_validate(self):
 		self.sync_bpak_items()
@@ -787,6 +797,9 @@ class SalesOrder(SellingController):
 		self.calculate_commission()
 		self.calculate_contribution()
 		self.check_credit_limit()
+		production_route.reopen_after_item_change(
+			self, self.flags.get("before_item_update") or self.get_doc_before_save()
+		)
 		notify_sales_order_updates(self)
 
 	def before_update_after_submit(self):
@@ -794,6 +807,8 @@ class SalesOrder(SellingController):
 		self.validate_drop_ship()
 		self.validate_supplier_after_submit()
 		self.validate_delivery_date()
+		if previous := self.flags.get("before_item_update"):
+			sync_updated_variants(self, previous, self.flags.added_variants)
 
 	def validate_supplier_after_submit(self):
 		"""Check that supplier is the same after submit if PO is already made"""
@@ -1153,6 +1168,12 @@ def get_requested_item_qty(sales_order):
 
 @frappe.whitelist()
 def make_material_request(source_name, target_doc=None):
+	order = frappe.get_doc("Sales Order", source_name, check_permission="read")
+	if order.production_route_stage:
+		if target_doc:
+			frappe.throw(_("Create a Material Request from the Sales Order production route."))
+		return production_route.make_material_request(order)
+
 	requested_item_qty = get_requested_item_qty(source_name)
 
 	def postprocess(source, target):
@@ -1222,7 +1243,11 @@ def make_material_request(source_name, target_doc=None):
 		"Sales Order",
 		source_name,
 		{
-			"Sales Order": {"doctype": "Material Request", "validation": {"docstatus": ["=", 1]}},
+			"Sales Order": {
+				"doctype": "Material Request",
+				"validation": {"docstatus": ["=", 1]},
+				"field_no_map": ["production_sales_order"],
+			},
 			"Packed Item": {
 				"doctype": "Material Request Item",
 				"field_map": {"parent": "sales_order", "uom": "stock_uom", "name": "packed_item"},
@@ -1966,7 +1991,8 @@ def is_product_bundle(item_code):
 @frappe.whitelist()
 def make_work_orders(items: str, sales_order: str, company: str, project: str | None = None):
 	"""Make Work Orders against the given Sales Order for the given `items`"""
-	frappe.has_permission("Sales Order", "read", sales_order, throw=True)
+	order = frappe.get_doc("Sales Order", sales_order, check_permission="read")
+	production_route.require_production_access(order)
 
 	items = json.loads(items).get("items")
 	out = []
@@ -1999,7 +2025,8 @@ def make_work_orders(items: str, sales_order: str, company: str, project: str | 
 
 @frappe.whitelist()
 def make_production_plan(source_name, target_doc=None):
-	sales_order = frappe.get_doc("Sales Order", source_name)
+	sales_order = frappe.get_doc("Sales Order", source_name, check_permission="read")
+	production_route.require_production_access(sales_order)
 
 	production_plan = frappe.new_doc(
 		"Production Plan",
@@ -2036,6 +2063,10 @@ def update_status(status, name):
 
 @frappe.whitelist()
 def make_raw_material_request(items, company, sales_order, project=None):
+	order = frappe.get_doc("Sales Order", sales_order, check_permission="read")
+	if order.production_route_stage:
+		frappe.throw(_("Create a Material Request from the Sales Order production route."))
+
 	if not frappe.has_permission("Sales Order", "write"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
@@ -2204,7 +2235,8 @@ def update_produced_qty_in_so_item(sales_order, sales_order_item):
 def get_work_order_items(sales_order, for_raw_material_request=0):
 	"""Returns items with BOM that already do not have a linked work order"""
 	if sales_order:
-		so = frappe.get_doc("Sales Order", sales_order)
+		so = frappe.get_doc("Sales Order", sales_order, check_permission="read")
+		production_route.require_production_access(so)
 
 		wo = qb.DocType("Work Order")
 

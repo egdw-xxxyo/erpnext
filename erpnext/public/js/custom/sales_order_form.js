@@ -415,6 +415,8 @@
 		for (const name of totals_sections) {
 			frm.layout.sections_dict[name]?.wrapper.toggleClass("sales-order-totals-card", enabled);
 		}
+		const header = enabled ? frm.body.children(".procurement-form-header") : null;
+		erpnext.sales_order_production_route.render(frm, header);
 		if (enabled) {
 			render_author(frm);
 			render_progress(frm);

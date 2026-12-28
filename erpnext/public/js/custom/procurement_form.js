@@ -134,6 +134,9 @@
 	}
 
 	function update_header(frm) {
+		const sales_indicator =
+			frm.doctype === sales_order && erpnext.sales_order_production_route?.get_indicator(frm.doc);
+		if (sales_indicator && !frm.is_dirty()) frm.page.set_indicator(...sales_indicator);
 		const header = frm.body.children(".procurement-form-header");
 		if (!header.length) return;
 
@@ -167,7 +170,7 @@
 			erpnext.production_request_form?.get_indicator(frm);
 		const [label, color] = procurement_status
 			? [__(procurement_status), erpnext.buying.get_procurement_status_color(procurement_status)]
-			: request_indicator || frappe.get_indicator(frm.doc) || [];
+			: sales_indicator || request_indicator || frappe.get_indicator(frm.doc) || [];
 		header
 			.find(".procurement-form-status")
 			.attr("class", `procurement-form-status indicator-pill no-indicator-dot ${color || ""}`)
@@ -265,6 +268,7 @@
 		if (frm.doctype === recurring_purchase) frm.trigger("render_recurring_purchase_view");
 		if (!enabled) {
 			if (is_consolidated) frm.trigger("render_procurement_users");
+			if (frm.doctype === sales_order) update_header(frm);
 			form_view?.apply(frm, false);
 			return;
 		}

@@ -17,9 +17,10 @@
 	}
 
 	class VariantPicker {
-		constructor(frm, wrapper, selected_wrapper) {
+		constructor(frm, wrapper, selected_wrapper, update_dialog) {
 			this.frm = frm;
 			this.doc = frm.doc;
+			this.update_dialog = update_dialog;
 			this.selection = saved_selection(this.doc);
 			this.attributes = [];
 			this.item_buttons = new Map();
@@ -30,6 +31,10 @@
 			this.editable = !Number(this.doc.docstatus) && frm.has_perm(frm.is_new() ? "create" : "write");
 			this.search_number = 0;
 			this.root = $('<section class="sales-order-variant-picker">').appendTo(wrapper.empty());
+			if (update_dialog) {
+				this.render_picker();
+				return;
+			}
 			if (this.editable) this.render_picker();
 			this.selected = $(
 				'<section class="sales-item-variant-results sales-order-variant-matches sales-order-selected-variants">'
@@ -79,7 +84,7 @@
 			this.cards = $('<div class="sales-order-variant-cards">').appendTo(this.viewport);
 			const footer = $('<footer class="sales-order-variant-heading">').appendTo(this.results);
 			this.more = button(footer, __("Load more"), () => this.search({ append: true }));
-			if (frappe.model.can_create("Production Request")) {
+			if (!this.update_dialog && frappe.model.can_create("Production Request")) {
 				button(footer, __("Create Production Request"), () =>
 					this.create_request(this.selection.values || {})
 				).addClass("ml-auto");
@@ -113,6 +118,7 @@
 		}
 
 		save_selection() {
+			if (this.update_dialog) return;
 			return this.frm.set_value("variant_selection", JSON.stringify(this.selection));
 		}
 
@@ -315,9 +321,7 @@
 
 		update_item_buttons() {
 			if (!this.current) return;
-			const added_items = new Set(
-				[...(this.doc.items || []), ...(this.doc.selected_variants || [])].map((row) => row.item_code)
-			);
+			const added_items = new Set(this.item_rows().map((row) => row.item_code));
 			for (const [name, control] of this.item_buttons) {
 				const added = added_items.has(name);
 				control.prop("disabled", added || this.adding.has(name));
@@ -327,13 +331,20 @@
 			}
 		}
 
+		item_rows() {
+			return (
+				this.update_dialog?.get_rows() || [
+					...(this.doc.items || []),
+					...(this.doc.selected_variants || []),
+				]
+			);
+		}
+
 		async add_item(item) {
 			if (
 				!this.current ||
 				this.adding.has(item.name) ||
-				[...(this.doc.items || []), ...(this.doc.selected_variants || [])].some(
-					(row) => row.item_code === item.name
-				)
+				this.item_rows().some((row) => row.item_code === item.name)
 			)
 				return;
 			this.adding.add(item.name);
@@ -342,6 +353,10 @@
 			let row;
 			let original_values;
 			try {
+				if (this.update_dialog) {
+					await this.update_dialog.add_item(item.name);
+					return;
+				}
 				const selection = await frappe.xcall(`${api}.prepare_selected_variant`, {
 					item_code: item.name,
 					sales_order: this.frm.is_new() ? null : this.doc.name,
@@ -375,8 +390,12 @@
 				frappe.dom.unfreeze();
 				this.adding.delete(item.name);
 				if (this.current) {
-					this.frm.refresh_field("items");
-					this.refresh_selected();
+					if (this.update_dialog) {
+						this.update_item_buttons();
+					} else {
+						this.frm.refresh_field("items");
+						this.refresh_selected();
+					}
 				}
 			}
 		}
@@ -630,6 +649,24 @@
 			}
 		}
 	}
+
+	erpnext.selling.add_update_item_picker = (frm, dialog, add_item) => {
+		const table = dialog.get_field("trans_items");
+		const details = $('<details class="sales-order-update-item-picker">').insertBefore(table.$wrapper);
+		$("<summary>").text(__("Search by Template")).appendTo(details);
+		let picker;
+		details.on("toggle", () => {
+			if (details.prop("open") && !picker) {
+				picker = new VariantPicker(frm, $("<div>").appendTo(details), null, {
+					get_rows: () => table.get_value() || [],
+					add_item,
+				});
+			}
+			picker?.update_item_buttons();
+		});
+		table.$wrapper.on("click change", () => requestAnimationFrame(() => picker?.update_item_buttons()));
+		dialog.on_hide = () => details.remove();
+	};
 
 	frappe.ui.form.on("Sales Order", {
 		setup(frm) {

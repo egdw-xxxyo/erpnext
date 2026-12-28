@@ -65,9 +65,22 @@
   "sales_order_updates_tab",
   "sales_order_updates_section",
   "sales_order_update_groups",
-  "sales_order_update_recipients"
+  "sales_order_update_recipients",
+  "sales_order_production_tab",
+  "sales_order_production_routes"
  ],
  "fields": [
+  {
+   "fieldname": "sales_order_production_tab",
+   "fieldtype": "Tab Break",
+   "label": "Production Route"
+  },
+  {
+   "fieldname": "sales_order_production_routes",
+   "fieldtype": "Table",
+   "label": "Sales Order Production Routes",
+   "options": "Sales Order Production Route"
+  },
   {
    "fieldname": "sales_order_updates_tab",
    "fieldtype": "Tab Break",
@@ -438,7 +451,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-02 00:00:00.000000",
+ "modified": "2026-12-24 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Selling",
  "name": "Selling Settings",

@@ -9,6 +9,10 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
+  "production_route_section",
+  "production_route_panel",
+  "production_route_stage",
+  "production_route_details",
   "customer_section",
   "column_break0",
   "company",
@@ -197,6 +201,35 @@
   "connections_tab"
  ],
  "fields": [
+  {
+   "depends_on": "eval:doc.production_route_stage",
+   "fieldname": "production_route_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "production_route_panel",
+   "fieldtype": "HTML",
+   "label": "Production Route"
+  },
+  {
+   "fieldname": "production_route_stage",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "in_standard_filter": 1,
+   "label": "Production Stage",
+   "no_copy": 1,
+   "options": "\nAwaiting Review Request\nDepartment Review\nIn Production\nReady for Packing and Invoicing",
+   "read_only": 1
+  },
+  {
+   "fieldname": "production_route_details",
+   "fieldtype": "Code",
+   "hidden": 1,
+   "label": "Production Route Details",
+   "no_copy": 1,
+   "options": "JSON",
+   "read_only": 1
+  },
   {
    "fieldname": "update_recipients_tab",
    "fieldtype": "Tab Break",
@@ -1878,7 +1911,7 @@
  "idx": 105,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-02 00:00:00.000000",
+ "modified": "2026-12-24 11:55:05.000000",
  "modified_by": "Administrator",
  "module": "Selling",
  "name": "Sales Order",

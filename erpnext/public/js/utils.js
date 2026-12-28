@@ -734,8 +734,57 @@ erpnext.utils.update_child_items = function (opts) {
 	const child_meta = frappe.get_meta(`${frm.doc.doctype} Item`);
 	const has_reserved_stock = opts.has_reserved_stock ? true : false;
 	const get_precision = (fieldname) => child_meta.fields.find((f) => f.fieldname == fieldname).precision;
+	const modified = frm.doc.modified;
 
-	this.data = frm.doc[opts.child_docname].map((d) => {
+	async function item_defaults(row, item_code) {
+		const { message } = await frappe.call({
+			method: "erpnext.stock.get_item_details.get_item_details",
+			args: {
+				doc: frm.doc,
+				ctx: {
+					item_code: item_code,
+					set_warehouse: frm.doc.set_warehouse,
+					customer: frm.doc.customer || frm.doc.party_name,
+					quotation_to: frm.doc.quotation_to,
+					supplier: frm.doc.supplier,
+					currency: frm.doc.currency,
+					is_internal_supplier: frm.doc.is_internal_supplier,
+					is_internal_customer: frm.doc.is_internal_customer,
+					conversion_rate: frm.doc.conversion_rate,
+					price_list: frm.doc.selling_price_list || frm.doc.buying_price_list,
+					price_list_currency: frm.doc.price_list_currency,
+					plc_conversion_rate: frm.doc.plc_conversion_rate,
+					company: frm.doc.company,
+					order_type: frm.doc.order_type,
+					is_pos: cint(frm.doc.is_pos),
+					is_return: cint(frm.doc.is_return),
+					is_subcontracted: frm.doc.is_subcontracted,
+					ignore_pricing_rule: frm.doc.ignore_pricing_rule,
+					doctype: frm.doc.doctype,
+					name: frm.doc.name,
+					qty: row.qty || 1,
+					uom: row.uom,
+					pos_profile: cint(frm.doc.is_pos) ? frm.doc.pos_profile : "",
+					tax_category: frm.doc.tax_category,
+					child_doctype: frm.doc.doctype + " Item",
+					is_old_subcontracting_flow: frm.doc.is_old_subcontracting_flow,
+				},
+			},
+		});
+		if (!message) return;
+		return {
+			conversion_factor: row.conversion_factor || message.conversion_factor,
+			uom: row.uom || message.uom,
+			qty: row.qty || message.qty,
+			rate: row.rate || message.price_list_rate,
+			item_name: message.item_name,
+			bom_no: message.bom_no,
+			description: row.description || message.description,
+			warehouse: row.docname ? row.warehouse : message.warehouse,
+		};
+	}
+
+	const data = frm.doc[child_docname].map((d) => {
 		return {
 			docname: d.name,
 			name: d.name,
@@ -794,73 +843,17 @@ erpnext.utils.update_child_items = function (opts) {
 					filters: filters,
 				};
 			},
-			change: function () {
-				const me = this;
-
-				frm.call({
-					method: "erpnext.stock.get_item_details.get_item_details",
-					args: {
-						doc: frm.doc,
-						ctx: {
-							item_code: this.value,
-							set_warehouse: frm.doc.set_warehouse,
-							customer: frm.doc.customer || frm.doc.party_name,
-							quotation_to: frm.doc.quotation_to,
-							supplier: frm.doc.supplier,
-							currency: frm.doc.currency,
-							is_internal_supplier: frm.doc.is_internal_supplier,
-							is_internal_customer: frm.doc.is_internal_customer,
-							conversion_rate: frm.doc.conversion_rate,
-							price_list: frm.doc.selling_price_list || frm.doc.buying_price_list,
-							price_list_currency: frm.doc.price_list_currency,
-							plc_conversion_rate: frm.doc.plc_conversion_rate,
-							company: frm.doc.company,
-							order_type: frm.doc.order_type,
-							is_pos: cint(frm.doc.is_pos),
-							is_return: cint(frm.doc.is_return),
-							is_subcontracted: frm.doc.is_subcontracted,
-							ignore_pricing_rule: frm.doc.ignore_pricing_rule,
-							doctype: frm.doc.doctype,
-							name: frm.doc.name,
-							qty: me.doc.qty || 1,
-							uom: me.doc.uom,
-							pos_profile: cint(frm.doc.is_pos) ? frm.doc.pos_profile : "",
-							tax_category: frm.doc.tax_category,
-							child_doctype: frm.doc.doctype + " Item",
-							is_old_subcontracting_flow: frm.doc.is_old_subcontracting_flow,
-						},
-					},
-					callback: function (r) {
-						if (r.message) {
-							const {
-								qty,
-								price_list_rate: rate,
-								uom,
-								conversion_factor,
-								item_name,
-								bom_no,
-								description,
-								warehouse,
-							} = r.message;
-							const row = dialog.fields_dict.trans_items.df.data.find(
-								(row) => row.name == me.doc.name
-							);
-							if (row) {
-								Object.assign(row, {
-									conversion_factor: me.doc.conversion_factor || conversion_factor,
-									uom: me.doc.uom || uom,
-									qty: me.doc.qty || qty,
-									rate: me.doc.rate || rate,
-									item_name: item_name,
-									bom_no: bom_no,
-									description: me.doc.description || description,
-									warehouse: me.doc.docname ? me.doc.warehouse : warehouse,
-								});
-								dialog.fields_dict.trans_items.grid.refresh();
-							}
-						}
-					},
-				});
+			read_only_depends_on: frm.doctype === "Sales Order" ? "eval:doc.docname" : undefined,
+			async change() {
+				const item_code = this.value;
+				const table = dialog.fields_dict.trans_items;
+				const row = table.df.data.find((row) => row.name === this.doc.name);
+				if (!item_code || !row) return;
+				const defaults = await item_defaults(row, item_code);
+				if (defaults && table.df.data.includes(row) && row.item_code === item_code) {
+					Object.assign(row, defaults);
+					table.grid.refresh();
+				}
 			},
 		},
 		{
@@ -1014,10 +1007,8 @@ erpnext.utils.update_child_items = function (opts) {
 				cannot_add_rows: cannot_add_row,
 				in_place_edit: false,
 				reqd: 1,
-				data: this.data,
-				get_data: () => {
-					return this.data;
-				},
+				data,
+				get_data: () => data,
 				fields: fields,
 			},
 		],
@@ -1044,6 +1035,7 @@ erpnext.utils.update_child_items = function (opts) {
 					trans_items: trans_items,
 					parent_doctype_name: frm.doc.name,
 					child_docname: child_docname,
+					modified: frm.doctype === "Sales Order" ? modified : undefined,
 				},
 				callback: function () {
 					frm.reload_doc();
@@ -1056,6 +1048,22 @@ erpnext.utils.update_child_items = function (opts) {
 	});
 
 	dialog.show();
+	opts.on_dialog?.(dialog, async (item_code) => {
+		const table = dialog.fields_dict.trans_items;
+		const row = {
+			item_code,
+			qty: 1,
+			delivery_date: frm.doc.delivery_date,
+			from_variant_picker: 1,
+			__islocal: true,
+		};
+		const defaults = await item_defaults(row, item_code);
+		if (!defaults || !dialog.display || table.df.data.some((entry) => entry.item_code === item_code))
+			return;
+		Object.assign(row, defaults, { idx: table.df.data.length + 1 });
+		table.df.data.push(row);
+		table.grid.refresh();
+	});
 };
 
 erpnext.utils.map_current_doc = function (opts) {

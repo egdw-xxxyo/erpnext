@@ -5,6 +5,7 @@ def get_data():
 	return {
 		"fieldname": "sales_order",
 		"non_standard_fieldnames": {
+			"Material Request": "production_sales_order",
 			"Delivery Note": "against_sales_order",
 			"Journal Entry": "reference_name",
 			"Payment Entry": "reference_name",

@@ -139,12 +139,16 @@ def variant_values(item):
 	}
 
 
-def get_draft_order(sales_order):
+def get_editable_order(sales_order, *, allow_submitted=False):
 	if not sales_order:
 		frappe.has_permission(ORDER, "create", throw=True)
 		return None
 	order = frappe.get_doc(ORDER, sales_order, check_permission="write")
-	if not order.docstatus.is_draft():
+	if allow_submitted and order.docstatus.is_submitted():
+		order.check_permission("create")
+		if not order.can_update_sales_items():
+			frappe.throw(_("Items cannot be updated on this Sales Order."))
+	elif not order.docstatus.is_draft():
 		frappe.throw(_("Variant selection is available on draft Sales Orders."))
 	return order
 
@@ -207,7 +211,7 @@ def get_selected_variant(item_code):
 
 @frappe.whitelist(methods=["POST"])
 def prepare_selected_variant(item_code: str, sales_order: str | None = None):
-	get_draft_order(sales_order)
+	get_editable_order(sales_order)
 	return get_selected_variant(item_code)
 
 
@@ -311,6 +315,21 @@ def validate_selected_variants(doc, method=None):
 		frappe.throw(_("The finished variant is missing from the sales order items."))
 
 
+def sync_updated_variants(order, previous, added_variants):
+	linked = {row.selected_variant for row in order.items if row.selected_variant}
+	removed = {row.selected_variant for row in previous.get("items", []) if row.selected_variant} - linked
+	if not removed and not added_variants:
+		return
+	for row in list(order.selected_variants):
+		if row.item_code in removed:
+			order.remove(row)
+	selected = {row.item_code for row in order.selected_variants}
+	for item_code in added_variants:
+		if item_code not in selected:
+			order.append("selected_variants", {"item_code": item_code})
+	validate_selected_variants(order)
+
+
 @frappe.whitelist(methods=["POST"])
 def find_variants(
 	template: str | None = None,
@@ -321,7 +340,7 @@ def find_variants(
 	price_list: str | None = None,
 	transaction_date: str | None = None,
 ):
-	if order := get_draft_order(sales_order):
+	if order := get_editable_order(sales_order, allow_submitted=True):
 		price_list = price_list or order.selling_price_list
 		transaction_date = transaction_date or order.transaction_date
 	extra = frappe.parse_json(extra_attributes) or []

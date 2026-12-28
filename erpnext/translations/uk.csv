@@ -20314,3 +20314,40 @@ Could not load update groups,Не вдалося завантажити груп
 Each update group can only be selected once.,Кожну групу сповіщень можна вибрати лише один раз.
 Card View,Картки,Sales Order
 Unavailable,Недоступно,Sales Order
+Production Route,Маршрут виробництва
+Sales Order Production Route,Маршрут виробництва замовлення клієнта
+Sales Order Production Routes,Маршрути виробництва замовлень клієнтів
+Production Stage,Етап виробництва
+Production Route Details,Деталі маршруту виробництва
+Production Engineer,Інженер виробництва
+Sales Order Route Initiator,Ініціатор маршруту замовлення клієнта
+Sales Order Department Head,Керівник підрозділу у маршруті продажу
+Sales Order Production Engineer,Інженер виробництва у маршруті продажу
+Awaiting Review Request,Очікує передачі на перевірку
+Order Submitted,Проведено
+Ready for Packing,Готово до пакування
+Ready for Packing and Invoicing,Готово до пакування та виставлення рахунків
+Send for Department Review,Передати на перевірку керівнику
+"Sent for review by {0} on {1}","Передано на перевірку · {0} · {1}"
+Originating Sales Order,Вихідне замовлення клієнта
+Configure only one Sales Order production route per company.,Налаштуйте лише один маршрут виробництва замовлень клієнтів для кожної компанії.
+Select an enabled system user with the {0} role.,Виберіть активного системного користувача з роллю {0}.
+The user {0} needs access to this Sales Order.,Користувачеві {0} потрібен доступ до цього замовлення клієнта.
+Only the assigned production engineer can create production documents during this stage.,На цьому етапі виробничі документи може створювати призначений інженер виробництва.
+The production route has changed. Reload the Sales Order and try again.,Маршрут виробництва змінився. Оновіть замовлення клієнта та спробуйте ще раз.
+You cannot advance the production route at this stage.,У вас немає прав для переходу з цього етапу маршруту виробництва.
+The originating Sales Order cannot be changed.,Вихідне замовлення клієнта неможливо змінити.
+The Material Request and the Sales Order must belong to the same company.,Замовлення матеріалів і замовлення клієнта мають належати до однієї компанії.
+This Sales Order has no production route.,Це замовлення клієнта не має маршруту виробництва.
+The Work Order and the Sales Order must belong to the same company.,Наряд на роботу й замовлення клієнта мають належати до однієї компанії.
+Create a Material Request from the Sales Order production route.,Створіть замовлення матеріалів із маршруту виробництва замовлення клієнта.
+Returned to production on {0},Повернено у виробництво · {0}
+Items cannot be updated on this Sales Order.,У цьому замовленні клієнта позиції змінити неможливо.
+This Sales Order has changed. Reload it before updating items.,Замовлення клієнта змінилося. Оновіть його перед зміною позицій.
+Keep the original item code on existing rows. Add a new row to select another item.,Збережіть код номенклатури в наявних рядках. Для іншої номенклатури додайте новий рядок.
+Search by Template,Підбір за шаблоном
+Confirm Readiness,Підтвердити готовність
+Hold,Призупинити,Sales Order
+Resume,Відновити,Sales Order
+Re-open,Відкрити повторно,Sales Order
+Fulfilment Complete,Завершено

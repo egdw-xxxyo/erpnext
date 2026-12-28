@@ -20,6 +20,7 @@ from frappe.utils import (
 	flt,
 	fmt_money,
 	formatdate,
+	get_datetime,
 	get_last_day,
 	get_link_to_form,
 	getdate,
@@ -3978,7 +3979,11 @@ def validate_and_delete_children(parent, data, ordered_item=None) -> bool:
 
 @frappe.whitelist()
 def update_child_qty_rate(
-	parent_doctype: str, trans_items: str, parent_doctype_name: str, child_docname: str = "items"
+	parent_doctype: str,
+	trans_items: str,
+	parent_doctype_name: str,
+	child_docname: str = "items",
+	modified: str | None = None,
 ):
 	from erpnext.buying.doctype.supplier_quotation.supplier_quotation import get_purchased_items
 	from erpnext.selling.doctype.quotation.quotation import get_ordered_items
@@ -4125,6 +4130,21 @@ def update_child_qty_rate(
 
 	check_doc_permissions(parent, "write")
 	before_item_update = parent.as_dict() if parent_doctype == "Sales Order" else None
+	added_variants = []
+	if parent_doctype == "Sales Order":
+		if modified and get_datetime(parent.modified) != get_datetime(modified):
+			frappe.throw(_("This Sales Order has changed. Reload it before updating items."))
+		if parent.production_route_stage and not parent.can_update_sales_items():
+			frappe.throw(_("Items cannot be updated on this Sales Order."))
+		current_items = {row.name: row.item_code for row in parent.items}
+		submitted_rows = [row for row in data if row.get("docname")]
+		if child_docname != "items" or any(
+			current_items.get(row["docname"]) != row.get("item_code") or not row.get("item_code")
+			for row in submitted_rows
+		):
+			frappe.throw(
+				_("Keep the original item code on existing rows. Add a new row to select another item.")
+			)
 
 	if parent_doctype == "Quotation":
 		ordered_items = get_ordered_items(parent.name)
@@ -4149,6 +4169,10 @@ def update_child_qty_rate(
 			items_added_or_removed = True
 			check_doc_permissions(parent, "create")
 			child_item = get_new_child_item(d)
+			if parent_doctype == "Sales Order" and cint(d.get("from_variant_picker")):
+				child_item.selected_variant = child_item.item_code
+				if child_item.item_code not in added_variants:
+					added_variants.append(child_item.item_code)
 		else:
 			check_doc_permissions(parent, "write")
 			child_item = frappe.get_doc(parent_doctype + " Item", d.get("docname"))
@@ -4224,7 +4248,9 @@ def update_child_qty_rate(
 			amount_below_billed_amt = flt(child_item.billed_amt, rate_precision) > flt(
 				row_rate * flt(d.get("qty"), qty_precision), rate_precision
 			)
-			if amount_below_billed_amt and row_rate > 0.0:
+			if amount_below_billed_amt and (
+				row_rate > 0.0 or (parent_doctype == "Sales Order" and row_rate == 0.0 and not rate_unchanged)
+			):
 				frappe.throw(
 					_(
 						"Row #{0}: Cannot set Rate if the billed amount is greater than the amount for Item {1}."
@@ -4322,6 +4348,7 @@ def update_child_qty_rate(
 	if before_item_update is not None:
 		# The child rows have already been written, so the normal save snapshot is too late.
 		parent.flags.before_item_update = before_item_update
+		parent.flags.added_variants = added_variants
 	parent.save()
 
 	if parent_doctype == "Purchase Order":

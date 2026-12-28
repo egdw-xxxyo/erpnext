@@ -1,0 +1,43 @@
+{
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "department_head",
+  "production_engineer"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "department_head",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Department Head",
+   "link_filters": "[[\"User\",\"enabled\",\"=\",1],[\"User\",\"user_type\",\"=\",\"System User\"]]",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "production_engineer",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Production Engineer",
+   "link_filters": "[[\"User\",\"enabled\",\"=\",1],[\"User\",\"user_type\",\"=\",\"System User\"]]",
+   "options": "User",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-24 00:00:00.000000",
+ "module": "Selling",
+ "name": "Sales Order Production Route",
+ "permissions": []
+}
