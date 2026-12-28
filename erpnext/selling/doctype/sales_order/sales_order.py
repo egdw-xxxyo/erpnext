@@ -240,11 +240,6 @@ class SalesOrder(SellingController):
 		return result
 
 	def before_validate(self):
-		previous = self.get_doc_before_save()
-		self.creation_notification_pending = cint(
-			bool(frappe.flags.saving_sales_order_wizard_step)
-			and (not previous or previous.get("creation_notification_pending"))
-		)
 		self.sync_bpak_items()
 		self.set_has_unit_price_items()
 		self.flags.allow_zero_qty = self.has_unit_price_items

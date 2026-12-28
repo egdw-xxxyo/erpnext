@@ -14668,7 +14668,10 @@ Packing,Пакування,Sales Order
 Sales Order Updates,Зміни в замовленні клієнта
 Sales order {0} created,Створено замовлення клієнта {0}
 Sales order {0} updated,Оновлено замовлення клієнта {0}
+Sales order {0} submitted,Проведено замовлення клієнта {0}
 Sales order submitted,Замовлення проведено
+Item {0}: {1} {2} → {3},Позиція {0} · {1} {2} → {3}
+Delivery date: {0} → {1},Дата доставки · {0} → {1}
 Added item {0} (quantity: {1}),Додано позицію {0} (кількість: {1})
 Removed item {0} (quantity: {1}),Видалено позицію {0} (кількість: {1})
 Item {0}: quantity {1} → {2},Позиція {0}: кількість {1} → {2}
