@@ -1,12 +1,81 @@
 from collections import defaultdict
 
 import frappe
+from frappe import _
 from frappe.model import get_permitted_fields
 from frappe.utils import flt
 
-from erpnext.selling.doctype.sales_order.progress import packing_percentage
+from erpnext.selling.doctype.sales_order.fulfillment import RELATED_DOCUMENTS, related_items, settled_orders
+from erpnext.selling.doctype.sales_order.production_route import eligible_for_completion
+from erpnext.selling.doctype.sales_order.progress import attachment_progress, packing_percentage
 
 SALES_ORDER = "Sales Order"
+DOCUMENT_PAGE_SIZE = 20
+
+
+@frappe.whitelist(methods=["GET"])
+def get_packing_details(order: str) -> dict:
+	sales_order = frappe.get_doc(SALES_ORDER, order, check_permission="read")
+	field = sales_order.meta.get_field("attachment_tree_html")
+	if (
+		not field
+		or field.hidden
+		or field.permlevel not in (0, *sales_order.meta.get_permlevel_access("read"))
+	):
+		return {"restricted": True}
+	sales_order.apply_fieldlevel_read_permissions()
+	components = {}
+	for variant in sales_order.get("selected_variants") or []:
+		try:
+			parts = frappe.parse_json(variant.get("component_snapshot"))
+		except ValueError:
+			continue
+		if variant.item_code and isinstance(parts, list):
+			components[variant.item_code] = parts
+	return {"tree": attachment_progress(sales_order)["tree"], "assembly_components": components}
+
+
+@frappe.whitelist(methods=["POST"])
+def get_completed_orders(orders: list[str]) -> list[str]:
+	if not orders or len(orders) > 100 or not frappe.has_permission(SALES_ORDER, "read"):
+		return []
+	visible = frappe.get_list(
+		SALES_ORDER,
+		filters={"name": ["in", orders], "docstatus": 1},
+		fields=["name", "docstatus", "production_route_stage", "per_billed", "per_delivered"],
+		limit=0,
+	)
+	return sorted(settled_orders([order.name for order in visible if eligible_for_completion(order)]))
+
+
+@frappe.whitelist(methods=["GET"])
+def get_related_documents(order: str, kind: str, start: int = 0) -> dict:
+	frappe.get_doc(SALES_ORDER, order, check_permission="read")
+	if kind not in RELATED_DOCUMENTS:
+		frappe.throw(_("Invalid document type."))
+	doctype, link_field = RELATED_DOCUMENTS[kind]
+	if not frappe.has_permission(doctype, "read"):
+		return {"restricted": True}
+	item = frappe.qb.DocType(f"{doctype} Item")
+	linked = related_items(doctype, link_field, [order]).select(item.parent).distinct().run(pluck=True)
+	if not linked:
+		return {"rows": []}
+	fields = ["name", "posting_date", "status"]
+	fields.extend(("grand_total", "outstanding_amount", "currency") if kind == "billing" else ("total_qty",))
+	permitted = set(get_permitted_fields(doctype, permission_type="read"))
+	start = max(start, 0)
+	rows = frappe.get_list(
+		doctype,
+		filters={"name": ["in", linked], "docstatus": 1},
+		fields=[field for field in fields if field in permitted],
+		order_by="posting_date desc, name desc",
+		start=start,
+		page_length=DOCUMENT_PAGE_SIZE + 1,
+	)
+	return {
+		"rows": rows[:DOCUMENT_PAGE_SIZE],
+		"next_start": start + DOCUMENT_PAGE_SIZE if len(rows) > DOCUMENT_PAGE_SIZE else None,
+	}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -149,7 +218,10 @@ def get_items(order: str) -> list[dict]:
 					values.append({"label": label, "value": value})
 		result.append(
 			{
-				**{field: item.get(field) for field in ("item_code", "item_name", "qty", "uom", "rate", "amount")},
+				**{
+					field: item.get(field)
+					for field in ("item_code", "item_name", "qty", "uom", "rate", "amount")
+				},
 				"attributes": values,
 			}
 		)

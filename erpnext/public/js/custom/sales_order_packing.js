@@ -1,4 +1,5 @@
 (() => {
+	if (erpnext.sales_order_packing) return;
 	const layouts = new WeakMap();
 	const packing_data = new WeakMap();
 	const tab_fieldname = "__packing";
@@ -263,9 +264,9 @@
 	}
 
 	function render(state) {
-		const data = packing_data.get(state.doc);
+		const data = state.doc ? packing_data.get(state.doc) : state.data;
 		const { output, footer, previous, next, count } = state;
-		state.management.toggleClass("has-packing-overview", Boolean(data?.has_bpak_progress));
+		state.management?.toggleClass("has-packing-overview", Boolean(data?.has_bpak_progress));
 		footer.prop("hidden", true);
 		if (!data?.boxes.length && !data?.pallets.size && !data?.bpaks.size) {
 			output.text(
@@ -330,16 +331,8 @@
 		}
 	}
 
-	function make_layout(frm, items) {
-		const layout = frm.layout;
-		const { current_tab, section, column } = layout;
-		const tab = layout.make_tab({ fieldname: tab_fieldname, label: "Packing" });
-		const tab_section = layout.section;
-		Object.assign(layout, { current_tab, section, column });
-		tab.tab_link.insertAfter(items.tab.tab_link);
-		tab.wrapper.insertAfter(items.tab.wrapper);
-
-		const panel = $('<section class="frappe-control sales-order-packing">').appendTo(tab_section.body);
+	function make_viewer(parent) {
+		const panel = $('<section class="frappe-control sales-order-packing">').appendTo(parent);
 		const toolbar = $('<div class="sales-order-packing-toolbar">').appendTo(panel);
 		const search_label = __("Search pallet, BpAK, box or serial number");
 		const search_field = $('<div class="sales-order-packing-search">').appendTo(toolbar);
@@ -378,21 +371,8 @@
 		const next = $('<button type="button" class="btn btn-default btn-sm">')
 			.text(__("Next"))
 			.appendTo(footer);
-		const management = $('<details class="sales-order-packing-management">').appendTo(tab.wrapper);
-		$("<summary>").text(__("Manage Attachments")).appendTo(management);
-		const shortcut = $(
-			'<button type="button" class="btn btn-default btn-sm sales-order-packing-shortcut">'
-		)
-			.text(__("View Packing"))
-			.insertAfter(items.$wrapper)
-			.on("click", () => {
-				tab.set_active();
-				panel[0].scrollIntoView({ block: "start" });
-				search[0].focus({ preventScroll: true });
-			});
-
 		const state = {
-			tab,
+			panel,
 			search,
 			status_input: status,
 			modes,
@@ -401,10 +381,14 @@
 			count,
 			previous,
 			next,
-			management,
-			shortcut,
-			moved: [],
+			query: "",
+			status: "",
+			page: 0,
+			expanded: new Map(),
+			group_limits: new Map(),
+			assembly_components: new Map(),
 		};
+		set_mode(state, "all");
 		function filter() {
 			state.page = 0;
 			state.expanded.clear();
@@ -443,6 +427,31 @@
 			)?.focus({ preventScroll: true });
 		});
 		return state;
+	}
+
+	function make_layout(frm, items) {
+		const layout = frm.layout;
+		const { current_tab, section, column } = layout;
+		const tab = layout.make_tab({ fieldname: tab_fieldname, label: "Packing" });
+		const parent = layout.section.body;
+		Object.assign(layout, { current_tab, section, column });
+		tab.tab_link.insertAfter(items.tab.tab_link);
+		tab.wrapper.insertAfter(items.tab.wrapper);
+
+		const state = make_viewer(parent);
+		const management = $('<details class="sales-order-packing-management">').appendTo(tab.wrapper);
+		$("<summary>").text(__("Manage Attachments")).appendTo(management);
+		const shortcut = $(
+			'<button type="button" class="btn btn-default btn-sm sales-order-packing-shortcut">'
+		)
+			.text(__("View Packing"))
+			.insertAfter(items.$wrapper)
+			.on("click", () => {
+				tab.set_active();
+				state.panel[0].scrollIntoView({ block: "start" });
+				state.search[0].focus({ preventScroll: true });
+			});
+		return Object.assign(state, { tab, management, shortcut, moved: [] });
 	}
 
 	function set_mode(state, mode) {
@@ -525,5 +534,12 @@
 		if (state?.doc === frm.doc && !state.tab.df.hidden) render(state);
 	}
 
-	erpnext.sales_order_packing = { apply, update };
+	function mount(parent, tree, components) {
+		const state = make_viewer(parent);
+		state.data = normalize_tree(tree || {});
+		state.assembly_components = new Map(Object.entries(components || {}));
+		render(state);
+	}
+
+	erpnext.sales_order_packing = { apply, update, mount };
 })();

@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import flt
 
 
 @frappe.whitelist()
@@ -7,14 +8,16 @@ def get_attachment_progress(sales_order: str | None):
 	if not sales_order or not frappe.db.exists("Sales Order", sales_order):
 		return {}
 
-	so = frappe.get_doc("Sales Order", sales_order)
-	so.check_permission("read")
+	so = frappe.get_doc("Sales Order", sales_order, check_permission="read")
+	return attachment_progress(so)
 
+
+def attachment_progress(so):
 	planned = {}
 	for it in so.get("items") or []:
 		if not it.item_code:
 			continue
-		qty = float(it.qty or 0)
+		qty = flt(it.qty)
 		if (it.get("source_type") or "Direct") == "Direct":
 			planned[it.item_code] = planned.get(it.item_code, 0) + qty
 
