@@ -1,0 +1,124 @@
+.sales-order-production-route {
+	--route-selection: var(
+		--procurement-selected,
+		color-mix(in srgb, var(--text-on-purple) 13%, var(--card-bg))
+	);
+}
+.sales-order-production-route-header,
+.sales-order-production-route-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.sales-order-production-route-header {
+	justify-content: space-between;
+}
+.sales-order-production-route-header h3 {
+	margin: 0;
+	font-size: var(--text-lg);
+}
+.sales-order-production-route ol {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+	gap: 8px;
+	list-style: none;
+	margin: 14px 0 0;
+	padding: 0;
+}
+.sales-order-production-route li {
+	--route-tone: var(--text-muted);
+	min-height: 48px;
+	border: 1px solid var(--procurement-border, var(--border-color));
+	background: var(--subtle-accent);
+	border-radius: 8px;
+	padding: 7px 10px;
+	font-size: var(--text-sm);
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+.sales-order-production-route-step {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-content: start;
+	gap: 8px;
+}
+.sales-order-production-route li.is-current[data-tone="orange"] {
+	--route-tone: var(--text-on-orange);
+}
+.sales-order-production-route li.is-current[data-tone="blue"] {
+	--route-tone: var(--text-on-blue);
+}
+.sales-order-production-route li.is-current[data-tone="purple"] {
+	--route-tone: var(--text-on-purple);
+}
+.sales-order-production-route li.is-complete {
+	--route-tone: var(--alert-text-success);
+	background: color-mix(in srgb, var(--route-selection) 50%, var(--card-bg));
+}
+.sales-order-production-route li.is-current {
+	border-color: color-mix(
+		in srgb,
+		var(--procurement-accent, var(--text-on-purple)) 24%,
+		var(--procurement-border, var(--border-color))
+	);
+	background: var(--route-selection);
+}
+.sales-order-production-route li:not(.is-complete, .is-current) {
+	color: var(--text-muted);
+}
+.sales-order-production-route-step-icon {
+	display: flex;
+	padding-top: 1px;
+}
+.sales-order-production-route-step-icon .icon {
+	color: var(--route-tone);
+	--icon-stroke: currentColor;
+	stroke-width: 2px;
+}
+.sales-order-production-route-step-meta {
+	color: var(--procurement-muted, var(--text-muted));
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sales-order-production-route-footer {
+	justify-content: flex-end;
+	text-align: end;
+	margin-top: 12px;
+}
+.sales-order-production-route-feedback {
+	color: var(--text-muted);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.procurement-form-ui .form-section[data-fieldname="production_route_section"] {
+	display: none;
+}
+.procurement-form-ui .procurement-form-header:has(> .sales-order-production-route-inline) {
+	flex-wrap: wrap;
+	row-gap: 16px;
+}
+.sales-order-production-route-inline {
+	flex: 0 0 100%;
+	min-width: 0;
+	font-size: 12px;
+}
+.sales-order-production-route-inline ol {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+	margin: 0;
+}
+.sales-order-production-route-inline .sales-order-production-route-footer {
+	margin-top: 8px;
+}
+.sales-order-update-item-picker {
+	padding: 10px 14px;
+	margin-bottom: 14px;
+	border: 1px solid var(--procurement-border, var(--border-color));
+	border-radius: 10px;
+	background: var(--procurement-tint, var(--fg-color));
+}
+.sales-order-update-item-picker > summary {
+	cursor: pointer;
+	font-weight: 600;
+}

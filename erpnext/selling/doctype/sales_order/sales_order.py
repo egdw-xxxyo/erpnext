@@ -32,8 +32,11 @@ from erpnext.manufacturing.doctype.production_plan.production_plan import (
 	get_sales_orders,
 )
 from erpnext.selling.doctype.customer.customer import check_credit_limit
+from erpnext.selling.doctype.sales_order import production_route
 from erpnext.selling.doctype.sales_order.order_notifications import notify_sales_order_updates
-from erpnext.selling.doctype.sales_order.order_setup import default_recipients, validate_recipients
+from erpnext.selling.doctype.sales_order.order_setup import validate_recipients
+from erpnext.selling.doctype.sales_order.recipient_groups import default_groups, validate_groups
+from erpnext.selling.doctype.sales_order.variant_selection import sync_updated_variants
 from erpnext.setup.doctype.item_group.item_group import get_item_group_defaults
 from erpnext.stock.doctype.item.item import get_item_defaults
 from erpnext.stock.doctype.stock_reservation_entry.stock_reservation_entry import (
@@ -238,78 +241,36 @@ class SalesOrder(SellingController):
 
 		return result
 
-	def before_validate(self):
-		previous = self.get_doc_before_save()
-		self.creation_notification_pending = cint(
-			bool(frappe.flags.saving_sales_order_wizard_step)
-			and (not previous or previous.get("creation_notification_pending"))
+	def can_update_sales_items(self) -> bool:
+		return (
+			self.docstatus.is_submitted()
+			and not self.is_subcontracted
+			and self.status != "Closed"
+			and self.production_route_stage != production_route.REJECTED
+			and (bool(self.production_route_stage) or (self.per_delivered < 100 and self.per_billed < 100))
 		)
-		self.sync_bpak_items()
+
+	def before_validate(self):
+		self.validate_bpak_links()
+		self._aggregate_bpak_serial_nos()
 		self.set_has_unit_price_items()
 		self.flags.allow_zero_qty = self.has_unit_price_items
 
-	def sync_bpak_items(self):
-		"""Mirror planned items from each BpAK row into the SO Items table.
-		Rows tagged with `bpak_row` are auto-managed: removed when their BpAK row
-		or planned item disappears, qty updated when it changes. Manually-added
-		rows (no bpak_row) are left untouched."""
-		if not self.get("delivered_in_bpaks"):
-			# Drop any leftover bpak-managed rows when the flag is turned off
-			self.items = [r for r in (self.items or []) if not r.get("bpak_row")]
-			return
+	def validate_bpak_links(self):
+		from erpnext.stock.doctype.bpak.bpak_plan import get_linked_bpak
 
-		aggregated = {}
-		for bpak_row in self.get("bpaks") or []:
-			if not bpak_row.bpak:
-				continue
-			planned = frappe.get_all(
-				"BpAK Planned Item",
-				filters={"parent": bpak_row.bpak, "parenttype": "BpAK"},
-				fields=["item_code", "qty", "uom"],
-			)
-			for it in planned:
-				if not it.item_code:
-					continue
-				key = (bpak_row.name, it.item_code)
-				if key in aggregated:
-					aggregated[key]["qty"] += float(it.qty or 0)
-				else:
-					aggregated[key] = {
-						"bpak_row": bpak_row.name,
-						"item_code": it.item_code,
-						"qty": float(it.qty or 0) or 1.0,
-						"uom": it.uom,
-					}
-
-		kept = []
-		for row in self.items or []:
-			if not row.get("bpak_row"):
-				kept.append(row)
-				continue
-			key = (row.bpak_row, row.item_code)
-			planned = aggregated.pop(key, None)
-			if not planned:
-				continue
-			if float(row.qty or 0) != planned["qty"]:
-				row.qty = planned["qty"]
-			kept.append(row)
-		self.items = kept
-
-		for planned in aggregated.values():
-			self.append(
-				"items",
-				{
-					"item_code": planned["item_code"],
-					"qty": planned["qty"],
-					"uom": planned["uom"],
-					"bpak_row": planned["bpak_row"],
-				},
-			)
-
-		self._aggregate_bpak_serial_nos()
+		old = self.get_doc_before_save()
+		previous_links = {row.bpak for row in old.bpaks} if old else set()
+		links = [row.bpak for row in self.bpaks if row.bpak]
+		if len(links) != len(set(links)):
+			frappe.throw(_("Each BpAK can only be attached once."))
+		for bpak in set(links) - previous_links:
+			get_linked_bpak(bpak, self.name)
 
 	def _aggregate_bpak_serial_nos(self):
 		"""Populate `serial_no` on SO Items from Package Item rows under the linked BpAK."""
+		if not any(it.get("bpak_row") for it in self.items):
+			return
 		bpak_by_row = {r.name: r.bpak for r in (self.get("bpaks") or []) if r.bpak}
 		if not bpak_by_row:
 			for it in self.items or []:
@@ -346,9 +307,13 @@ class SalesOrder(SellingController):
 
 	def before_insert(self):
 		super().before_insert()
-		if not self.get("update_recipients_initialized") and not self.get("update_recipients"):
-			for user in default_recipients():
-				self.append("update_recipients", {"user": user})
+		if (
+			not self.get("update_recipients_initialized")
+			and not self.get("update_recipients")
+			and not self.get("update_recipient_groups")
+		):
+			for group in default_groups():
+				self.append("update_recipient_groups", {"group": group})
 		self.update_recipients_initialized = 1
 
 	def _get_missing_mandatory_fields(self):
@@ -361,6 +326,7 @@ class SalesOrder(SellingController):
 		from erpnext.selling.doctype.sales_order.attachment_resolver import sync_items_from_attachments
 
 		validate_recipients(self, "update_recipients")
+		validate_groups(self)
 		if not frappe.flags.saving_sales_order_wizard_step:
 			previous = self.get_doc_before_save()
 			self.order_wizard_step = previous.get("order_wizard_step") if previous else 0
@@ -786,6 +752,9 @@ class SalesOrder(SellingController):
 		self.calculate_commission()
 		self.calculate_contribution()
 		self.check_credit_limit()
+		production_route.reopen_after_item_change(
+			self, self.flags.get("before_item_update") or self.get_doc_before_save()
+		)
 		notify_sales_order_updates(self)
 
 	def before_update_after_submit(self):
@@ -793,6 +762,8 @@ class SalesOrder(SellingController):
 		self.validate_drop_ship()
 		self.validate_supplier_after_submit()
 		self.validate_delivery_date()
+		if previous := self.flags.get("before_item_update"):
+			sync_updated_variants(self, previous, self.flags.added_variants)
 
 	def validate_supplier_after_submit(self):
 		"""Check that supplier is the same after submit if PO is already made"""
@@ -1151,7 +1122,13 @@ def get_requested_item_qty(sales_order):
 
 
 @frappe.whitelist()
-def make_material_request(source_name, target_doc=None):
+def make_material_request(source_name: str, target_doc: str | dict | Document | None = None):
+	order = frappe.get_doc("Sales Order", source_name, check_permission="read")
+	if order.production_route_stage:
+		if target_doc:
+			frappe.throw(_("Create a Material Request from the Sales Order production route."))
+		return production_route.make_material_request(order)
+
 	requested_item_qty = get_requested_item_qty(source_name)
 
 	def postprocess(source, target):
@@ -1221,7 +1198,11 @@ def make_material_request(source_name, target_doc=None):
 		"Sales Order",
 		source_name,
 		{
-			"Sales Order": {"doctype": "Material Request", "validation": {"docstatus": ["=", 1]}},
+			"Sales Order": {
+				"doctype": "Material Request",
+				"validation": {"docstatus": ["=", 1]},
+				"field_no_map": ["production_sales_order"],
+			},
 			"Packed Item": {
 				"doctype": "Material Request Item",
 				"field_map": {"parent": "sales_order", "uom": "stock_uom", "name": "packed_item"},
@@ -1965,7 +1946,8 @@ def is_product_bundle(item_code):
 @frappe.whitelist()
 def make_work_orders(items: str, sales_order: str, company: str, project: str | None = None):
 	"""Make Work Orders against the given Sales Order for the given `items`"""
-	frappe.has_permission("Sales Order", "read", sales_order, throw=True)
+	order = frappe.get_doc("Sales Order", sales_order, check_permission="read")
+	production_route.require_production_access(order)
 
 	items = json.loads(items).get("items")
 	out = []
@@ -1997,8 +1979,9 @@ def make_work_orders(items: str, sales_order: str, company: str, project: str | 
 
 
 @frappe.whitelist()
-def make_production_plan(source_name, target_doc=None):
-	sales_order = frappe.get_doc("Sales Order", source_name)
+def make_production_plan(source_name: str, target_doc: str | dict | Document | None = None):
+	sales_order = frappe.get_doc("Sales Order", source_name, check_permission="read")
+	production_route.require_production_access(sales_order)
 
 	production_plan = frappe.new_doc(
 		"Production Plan",
@@ -2034,12 +2017,15 @@ def update_status(status, name):
 
 
 @frappe.whitelist()
-def make_raw_material_request(items, company, sales_order, project=None):
+def make_raw_material_request(items: str | dict, company: str, sales_order: str, project: str | None = None):
+	order = frappe.get_doc("Sales Order", sales_order, check_permission="read")
+	if order.production_route_stage:
+		frappe.throw(_("Create a Material Request from the Sales Order production route."))
+
 	if not frappe.has_permission("Sales Order", "write"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
-	if isinstance(items, str):
-		items = frappe._dict(json.loads(items))
+	items = frappe._dict(parse_json(items))
 
 	for item in items.get("items"):
 		item["include_exploded_items"] = items.get("include_exploded_items")
@@ -2200,10 +2186,11 @@ def update_produced_qty_in_so_item(sales_order, sales_order_item):
 
 
 @frappe.whitelist()
-def get_work_order_items(sales_order, for_raw_material_request=0):
+def get_work_order_items(sales_order: str | None, for_raw_material_request: int = 0):
 	"""Returns items with BOM that already do not have a linked work order"""
 	if sales_order:
-		so = frappe.get_doc("Sales Order", sales_order)
+		so = frappe.get_doc("Sales Order", sales_order, check_permission="read")
+		production_route.require_production_access(so)
 
 		wo = qb.DocType("Work Order")
 

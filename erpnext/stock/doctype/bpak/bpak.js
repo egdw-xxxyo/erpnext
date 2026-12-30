@@ -50,16 +50,22 @@ function render_packed_summary(frm) {
 		wrapper.empty();
 		return;
 	}
+	const doc = frm.doc;
 	frappe.call({
 		method: "erpnext.stock.doctype.bpak.bpak.get_packed_summary",
-		args: { bpak_name: frm.doc.name },
+		args: { bpak_name: doc.name },
 		callback: function (r) {
+			if (frm.doc !== doc) return;
 			let d = r.message || { packages: [], packed_total: 0, planned_total: 0 };
+			erpnext.bpak_form?.set_packing_summary(frm, d);
 			let html = "";
 			if (!d.packages.length) {
-				html += `<p class="text-muted">${__("No packages yet.")}</p>`;
+				html += `<p class="text-muted bpak-empty-packages">${__("No packages yet.")}</p>`;
 			} else {
-				html += `<table class="table table-bordered" style="margin-bottom:8px;">
+				html += `<div class="table-responsive bpak-package-table" tabindex="0" aria-label="${frappe.utils.escape_html(
+					__("Packages")
+				)}">
+					<table class="table table-bordered">
 					<thead><tr>
 						<th>${__("Package")}</th>
 						<th>${__("Status")}</th>
@@ -78,7 +84,7 @@ function render_packed_summary(frm) {
 							)}">${frappe.utils.escape_html(pkg.name)}</a>`;
 							html += `<td rowspan="${items.length}">${pkg_link}</td>`;
 							html += `<td rowspan="${items.length}">${frappe.utils.escape_html(
-								pkg.status || ""
+								__(pkg.status || "", null, "BpAK Status")
 							)}</td>`;
 						}
 						let item_label = it.item_code
@@ -92,10 +98,13 @@ function render_packed_summary(frm) {
 						html += "</tr>";
 					});
 				});
-				html += "</tbody></table>";
+				html += "</tbody></table></div>";
 			}
 			let pct = d.planned_total ? Math.round((d.packed_total / d.planned_total) * 100) : 0;
-			html += `<div><strong>${__("Packed {0} out of {1}", [d.packed_total, d.planned_total])}</strong>`;
+			html += `<div class="bpak-packing-total"><strong>${__("Packed {0} out of {1}", [
+				d.packed_total,
+				d.planned_total,
+			])}</strong>`;
 			if (d.planned_total) html += ` <span class="text-muted">(${pct}%)</span>`;
 			html += "</div>";
 			wrapper.html(html);

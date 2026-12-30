@@ -15,7 +15,10 @@
   "sales_order",
   "customer",
   "planned_items_section",
+  "selected_variants_panel",
   "planned_items",
+  "variant_picker",
+  "selected_variants",
   "serial_section",
   "serial_no",
   "column_break_2",
@@ -86,8 +89,25 @@
   },
   {
    "fieldname": "planned_items_section",
-   "fieldtype": "Section Break",
-   "label": "Planned Items"
+   "fieldtype": "Section Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "variant_picker",
+   "fieldtype": "HTML",
+   "label": "Search by Template"
+  },
+  {
+   "fieldname": "selected_variants_panel",
+   "fieldtype": "HTML",
+   "label": "Selected Variants"
+  },
+  {
+   "fieldname": "selected_variants",
+   "fieldtype": "Table",
+   "hidden": 1,
+   "label": "Selected Variants",
+   "options": "BpAK Selected Variant"
   },
   {
    "allow_on_submit": 1,

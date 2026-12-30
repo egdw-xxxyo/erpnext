@@ -75,7 +75,7 @@
 			!!steps[step - 1] &&
 			!Number(doc.docstatus) &&
 			frm.has_perm(frm.is_new() ? "create" : "write");
-		const guided = show && (entry_modes.get(doc) ?? Boolean(saved_step));
+		const guided = show && (entry_modes.get(doc) ?? (frm.is_new() || Boolean(saved_step)));
 		wrapper.toggleClass("sales-order-wizard-active", guided);
 		wrapper.toggleClass("sales-order-wizard-checkpoint", guided && step < last_step);
 		items?.tab?.wrapper.toggleClass("sales-order-wizard-customer-step", guided && step === 1);

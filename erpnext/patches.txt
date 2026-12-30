@@ -610,3 +610,5 @@ erpnext.patches.v16_0.route_flow_buttons
 erpnext.patches.v16_0.component_stage_names
 erpnext.patches.v16_0.post_label_printing
 erpnext.patches.v16_0.checklist_on_every_branch
+erpnext.patches.v16_0.migrate_sales_order_update_groups
+erpnext.patches.v16_0.consolidate_production_request_description

@@ -25,6 +25,8 @@ develop_version = "15.x.x-develop"
 app_include_js = [
 	"erpnext.bundle.js",
 	"/assets/erpnext/js/custom/todo_planner.js",
+	"sales_order_production_route.bundle.js",
+	"sales_order_cards.bundle.js",
 	"/assets/erpnext/js/custom/doc_help.js",
 	"/assets/erpnext/js/custom/helper_guide.js",
 ]
@@ -189,6 +191,22 @@ doctype_js = {
 		"public/js/custom/sales_order_form.js",
 		"public/js/custom/procurement_form.js",
 		"public/js/custom/sales_order_production.js",
+		"public/js/custom/sales_item_variants.js",
+		"public/js/custom/sales_order_variant_picker.js",
+		"public/js/custom/bpak_variant_picker.js",
+		"public/js/custom/sales_order_bpak.js",
+	],
+	"BpAK": [
+		"public/js/custom/sales_item_variants.js",
+		"public/js/custom/sales_order_variant_picker.js",
+		"public/js/custom/bpak_variant_picker.js",
+		"public/js/custom/bpak_form.js",
+		"public/js/custom/procurement_form.js",
+	],
+	"Production Request": [
+		"public/js/custom/sales_item_variants.js",
+		"public/js/custom/production_request_form.js",
+		"public/js/custom/procurement_form.js",
 	],
 	"Delivery Note": [
 		"public/js/responsible_employee.js",
@@ -379,7 +397,11 @@ welcome_email = "erpnext.setup.utils.welcome_email"
 setup_wizard_requires = "assets/erpnext/js/setup_wizard.js"
 setup_wizard_stages = "erpnext.setup.setup_wizard.setup_wizard.get_setup_stages"
 
-after_install = ["erpnext.setup.install.after_install", "erpnext.setup.helper_guides.seed"]
+after_install = [
+	"erpnext.setup.install.after_install",
+	"erpnext.setup.helper_guides.seed",
+	"erpnext.selling.doctype.sales_order.production_route_setup.setup",
+]
 before_migrate = "erpnext.setup.payment_workflow_setup.before_migrate"
 
 after_app_install = "erpnext.setup.install.after_app_install"
@@ -391,6 +413,7 @@ after_migrate = [
 	"erpnext.support.repair_units_setup.execute",
 	"erpnext.setup.payment_workflow_setup.after_migrate",
 	"erpnext.setup.procurement_workflow_setup.after_migrate",
+	"erpnext.selling.doctype.sales_order.production_route_setup.setup",
 	"erpnext.buying.recurring_purchase.setup",
 	"erpnext.manufacturing.doctype.release_note.release_note.sync_release_notes",
 	"erpnext.devices.app_version.sync_required_app_version",
@@ -767,11 +790,23 @@ doc_events = {
 		"on_update": "erpnext.hr.designation_translation.sync_employee_department_name_en",
 	},
 	"Sales Order": {
-		"before_submit": "erpnext.stock.doctype.bpak.bpak.create_bpaks_on_so_submit",
+		"onload": "erpnext.selling.doctype.sales_order.production_route.onload",
+		"before_submit": [
+			"erpnext.selling.doctype.production_request.production_request.validate_pending_requests",
+			"erpnext.stock.doctype.bpak.bpak.create_bpaks_on_so_submit",
+			"erpnext.selling.doctype.sales_order.production_route.initialize",
+		],
+		"on_submit": "erpnext.selling.doctype.sales_order.production_route.assign_initial_review",
 		"validate": [
 			"erpnext.crm.utils.set_military_unit_from_party",
 			"erpnext.selling.quotation_rules.validate_sales_order_against_quotation",
+			"erpnext.selling.doctype.production_request.production_request.validate_order_configuration",
+			"erpnext.selling.doctype.sales_order.variant_selection.validate_selected_variants",
+			"erpnext.selling.doctype.sales_order.production_route.preserve_state",
 		],
+		"before_update_after_submit": "erpnext.selling.doctype.sales_order.production_route.preserve_state",
+		"before_cancel": "erpnext.selling.doctype.sales_order.production_route.preserve_state",
+		"on_cancel": "erpnext.selling.doctype.sales_order.production_route.cancel",
 	},
 	"Lead": {
 		"validate": "erpnext.crm.lead_rules.validate",
@@ -874,6 +909,7 @@ doc_events = {
 	# a unit waiting for packing is stock but not sellable
 	"Delivery Note": {
 		"before_submit": [
+			"erpnext.selling.doctype.sales_order.production_route.validate_operational_release",
 			"erpnext.manufacturing.packing.block_unpacked_delivery",
 			# a serial ships only after the receipt that brought it in is posted
 			"erpnext.stock.serial_receipt_guard.block_unreceived",
@@ -884,10 +920,11 @@ doc_events = {
 		"on_cancel": "erpnext.stock.package_shipping.revert_shipped",
 	},
 	"Work Order": {
+		"validate": "erpnext.selling.doctype.sales_order.production_route.validate_work_order",
 		"before_validate": [
 			"erpnext.manufacturing.unit_route.drop_after_stock_operations",
 			"erpnext.manufacturing.flow.tiers.keep_single_level",
-		]
+		],
 	},
 	# every desk notification is mirrored to WhatsApp for users who opted into CallMeBot,
 	# and pushed to the mobile app's registered devices
@@ -935,7 +972,10 @@ doc_events = {
 	},
 	"Sales Invoice": {
 		"validate": "erpnext.stock.package_shipping.validate_whole_packages",
-		"before_submit": "erpnext.stock.serial_receipt_guard.block_unreceived",
+		"before_submit": [
+			"erpnext.selling.doctype.sales_order.production_route.validate_operational_release",
+			"erpnext.stock.serial_receipt_guard.block_unreceived",
+		],
 		"on_submit": [
 			"erpnext.regional.italy.utils.sales_invoice_on_submit",
 			"erpnext.stock.package_shipping.mark_shipped",
@@ -997,6 +1037,7 @@ doc_events = {
 		"validate": [
 			"erpnext.buying.procurement_automation.validate_material_request_purchase_receipts",
 			"erpnext.buying.order_justification.validate",
+			"erpnext.selling.doctype.sales_order.production_route.validate_material_request",
 		],
 		"on_submit": [
 			"erpnext.buying.procurement_automation.on_material_request_submit",

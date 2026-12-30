@@ -19,17 +19,13 @@ def enabled_users(users):
 	) - {"Guest"}
 
 
-def default_recipients():
-	settings = frappe.get_cached_doc("Selling Settings")
-	users = list(dict.fromkeys(row.user for row in settings.get("sales_order_update_recipients", [])))
-	enabled = enabled_users(users)
-	return [user for user in users if user in enabled]
-
-
 @frappe.whitelist()
 def get_default_recipients():
+	from erpnext.selling.doctype.sales_order.recipient_groups import default_groups, group_users
+
 	frappe.has_permission("Sales Order", "create", throw=True)
-	return default_recipients()
+	members = group_users(default_groups())
+	return sorted(enabled_users({user for users in members.values() for user in users}))
 
 
 def validate_recipients(doc, fieldname):
@@ -68,6 +64,14 @@ def _wizard_items(data):
 	return [row for row in items if row.get("item_code")]
 
 
+def prepare_draft_items(data):
+	data["items"] = _wizard_items(data)
+	if not data["items"]:
+		for fieldname in ("grand_total", "base_grand_total", "rounded_total", "base_rounded_total"):
+			if data.get(fieldname) is None:
+				data[fieldname] = 0
+
+
 @frappe.whitelist(methods=["POST"])
 def save_wizard_step(doc: str | dict, next_step: int | str):
 	data = frappe.parse_json(doc)
@@ -94,11 +98,7 @@ def save_wizard_step(doc: str | dict, next_step: int | str):
 	if data.get("transaction_date") and getdate(data["delivery_date"]) < getdate(data["transaction_date"]):
 		frappe.throw(_("Expected Delivery Date should be after Sales Order Date"))
 
-	data["items"] = _wizard_items(data)
-	if not data["items"]:
-		for fieldname in ("grand_total", "base_grand_total", "rounded_total", "base_rounded_total"):
-			if data.get(fieldname) is None:
-				data[fieldname] = 0
+	prepare_draft_items(data)
 	data["order_wizard_step"] = next_step
 	with temporary_flag("saving_sales_order_wizard_step", True):
 		savedocs(frappe.as_json(data), "Save")

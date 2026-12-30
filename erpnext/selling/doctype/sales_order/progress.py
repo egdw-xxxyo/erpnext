@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import flt
 
 
 @frappe.whitelist()
@@ -7,14 +8,16 @@ def get_attachment_progress(sales_order: str | None):
 	if not sales_order or not frappe.db.exists("Sales Order", sales_order):
 		return {}
 
-	so = frappe.get_doc("Sales Order", sales_order)
-	so.check_permission("read")
+	so = frappe.get_doc("Sales Order", sales_order, check_permission="read")
+	return attachment_progress(so)
 
+
+def attachment_progress(so):
 	planned = {}
 	for it in so.get("items") or []:
 		if not it.item_code:
 			continue
-		qty = float(it.qty or 0)
+		qty = flt(it.qty)
 		if (it.get("source_type") or "Direct") == "Direct":
 			planned[it.item_code] = planned.get(it.item_code, 0) + qty
 
@@ -38,11 +41,6 @@ def get_attachment_progress(sales_order: str | None):
 
 	total_planned = sum(planned.values())
 	total_attached = sum(attached.values())
-	overall_pct = (
-		round(min(total_attached, total_planned) / total_planned * 100, 1)
-		if total_planned
-		else (100.0 if total_attached else 0.0)
-	)
 
 	package_names = set()
 	for sopkg in so.get("packages") or []:
@@ -92,7 +90,7 @@ def get_attachment_progress(sales_order: str | None):
 		"rows": rows,
 		"total_planned": total_planned,
 		"total_attached": total_attached,
-		"overall_pct": overall_pct,
+		"overall_pct": packing_percentage(total_planned, total_attached),
 		"package_count": len(package_names),
 		"package_status": pkg_status,
 		"pallet_count": len(so.get("pallets") or []),
@@ -100,6 +98,10 @@ def get_attachment_progress(sales_order: str | None):
 		"bpak_count": len(so.get("bpaks") or []),
 		"tree": tree,
 	}
+
+
+def packing_percentage(planned, attached):
+	return round(min(attached, planned) / planned * 100, 1) if planned else (100.0 if attached else 0.0)
 
 
 def get_bpak_progress_by_name(bpak_names):

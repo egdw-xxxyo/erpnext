@@ -10,6 +10,7 @@
  "field_order": [
   "attribute_name",
   "numeric_values",
+  "is_boolean",
   "column_break_vbik",
   "disabled",
   "section_break_4",
@@ -34,6 +35,12 @@
    "fieldname": "numeric_values",
    "fieldtype": "Check",
    "label": "Numeric Values"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_boolean",
+   "fieldtype": "Check",
+   "label": "Checkbox Attribute"
   },
   {
    "depends_on": "numeric_values",
@@ -102,6 +109,26 @@
    "role": "Item Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "role": "Sales User",
+   "select": 1
+  },
+  {
+   "role": "Sales Manager",
+   "select": 1
+  },
+  {
+   "role": "Manufacturing User",
+   "select": 1
+  },
+  {
+   "role": "Manufacturing Manager",
+   "select": 1
+  },
+  {
+   "role": "System Manager",
+   "select": 1
   }
  ],
  "sort_field": "creation",

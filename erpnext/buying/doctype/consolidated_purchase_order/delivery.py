@@ -82,7 +82,7 @@ def can_remove_shipment(doc):
 
 def _can_change_shipments(doc, roles):
 	return doc.procurement_completion_status != COMPLETED_PROCUREMENT_STATUS and (
-		doc.has_permission("write") or bool(roles.intersection(frappe.get_roles()))
+		frappe.has_permission(doc=doc, ptype="write") or bool(roles.intersection(frappe.get_roles()))
 	)
 
 

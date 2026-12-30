@@ -14,6 +14,7 @@
   "custom_task",
   "customer",
   "company",
+  "production_sales_order",
   "auto_created_via_reorder",
   "column_break_2",
   "transaction_date",
@@ -50,6 +51,17 @@
   "connections_tab"
  ],
  "fields": [
+  {
+   "depends_on": "eval:doc.production_sales_order",
+   "fieldname": "production_sales_order",
+   "fieldtype": "Link",
+   "label": "Originating Sales Order",
+   "no_copy": 1,
+   "options": "Sales Order",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
   {
    "fieldname": "type_section",
    "fieldtype": "Section Break",
@@ -385,7 +397,7 @@
  "idx": 70,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-03-09 17:15:30.124509",
+ "modified": "2026-12-24 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Stock",
  "name": "Material Request",

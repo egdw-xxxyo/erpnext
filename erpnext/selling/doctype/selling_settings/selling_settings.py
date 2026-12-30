@@ -11,6 +11,7 @@ from frappe.model.document import Document
 from frappe.utils import cint
 
 from erpnext.selling.doctype.sales_order.order_setup import validate_recipients
+from erpnext.selling.doctype.sales_order.production_route import validate_settings
 
 UTM_DOCTYPES = [
 	"Lead",
@@ -73,6 +74,7 @@ class SellingSettings(Document):
 
 	def validate(self):
 		validate_recipients(self, "sales_order_update_recipients")
+		validate_settings(self)
 		old_doc = self.get_doc_before_save()
 
 		for key in [

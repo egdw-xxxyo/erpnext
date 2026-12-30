@@ -1,0 +1,32 @@
+{
+ "doctype": "DocType",
+ "name": "Production Request Attribute",
+ "module": "Selling",
+ "modified": "2026-12-21 12:00:00.000000",
+ "istable": 1,
+ "field_order": [
+  "attribute",
+  "attribute_value",
+  "proposed_value"
+ ],
+ "fields": [
+  {
+   "fieldname": "attribute",
+   "fieldtype": "Link",
+   "label": "Attribute",
+   "options": "Item Attribute",
+   "reqd": 1
+  },
+  {
+   "fieldname": "attribute_value",
+   "fieldtype": "Data",
+   "label": "Existing Value"
+  },
+  {
+   "fieldname": "proposed_value",
+   "fieldtype": "Data",
+   "label": "Propose a New Value"
+  }
+ ],
+ "permissions": []
+}

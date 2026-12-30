@@ -12,6 +12,8 @@
 	const purchase_receipt = "Purchase Receipt";
 	const recurring_purchase = "Recurring Purchase";
 	const sales_order = "Sales Order";
+	const production_request = "Production Request";
+	const bpak = "BpAK";
 	const doctypes = [
 		consolidated,
 		material_request,
@@ -21,6 +23,8 @@
 		purchase_receipt,
 		recurring_purchase,
 		sales_order,
+		production_request,
+		bpak,
 	];
 	const new_titles = {
 		[consolidated]: "New Consolidated Purchase Order",
@@ -31,6 +35,8 @@
 		[purchase_receipt]: "New Purchase Receipt",
 		[recurring_purchase]: "New Recurring Purchase",
 		[sales_order]: "New Sales Order",
+		[production_request]: "New Production Request",
+		[bpak]: "New BpAK",
 	};
 
 	function is_standard(doctype) {
@@ -131,6 +137,9 @@
 	}
 
 	function update_header(frm) {
+		const sales_indicator =
+			frm.doctype === sales_order && erpnext.sales_order_production_route?.get_indicator(frm.doc);
+		if (sales_indicator && !frm.is_dirty()) frm.page.set_indicator(...sales_indicator);
 		const header = frm.body.children(".procurement-form-header");
 		if (!header.length) return;
 
@@ -142,10 +151,15 @@
 		const sales_title =
 			frm.doctype === sales_order && !Number(frm.get_field("title")?.df.mask) && frm.doc.title;
 		const recurring_title = is_new && frm.doctype === recurring_purchase && frm.doc.title;
+		const request_title =
+			frm.doctype === production_request && !is_new && erpnext.production_request_form?.get_title(frm);
+		const bpak_title = frm.doctype === bpak && erpnext.bpak_form?.get_title(frm);
 		const title =
 			sales_title ||
 			customer ||
 			recurring_title ||
+			request_title ||
+			bpak_title ||
 			(is_new ? __(new_titles[frm.doctype]) : (!is_consolidated && frm.doc.title) || frm.doc.name);
 		header
 			.find(".procurement-form-context")
@@ -154,9 +168,16 @@
 
 		const procurement_status =
 			is_consolidated && !is_new && !frm.is_dirty() && frm.doc.procurement_completion_status;
+		const request_indicator =
+			frm.doctype === production_request &&
+			!is_new &&
+			!frm.is_dirty() &&
+			erpnext.production_request_form?.get_indicator(frm);
+		const bpak_indicator =
+			frm.doctype === bpak && !is_new && !frm.is_dirty() && erpnext.bpak_form?.get_indicator(frm);
 		const [label, color] = procurement_status
 			? [__(procurement_status), erpnext.buying.get_procurement_status_color(procurement_status)]
-			: frappe.get_indicator(frm.doc) || [];
+			: sales_indicator || request_indicator || bpak_indicator || frappe.get_indicator(frm.doc) || [];
 		header
 			.find(".procurement-form-status")
 			.attr("class", `procurement-form-status indicator-pill no-indicator-dot ${color || ""}`)
@@ -239,12 +260,15 @@
 			[purchase_invoice]: erpnext.purchase_invoice_form,
 			[purchase_receipt]: erpnext.purchase_receipt_form,
 			[sales_order]: erpnext.sales_order_form,
+			[production_request]: erpnext.production_request_form,
+			[bpak]: erpnext.bpak_form,
 		}[frm.doctype];
 		const wrapper = $(frm.wrapper);
 		wrapper.toggleClass(scope, enabled).off("dirty.procurement-form");
 		wrapper.toggleClass("procurement-consolidated-form", enabled && is_consolidated);
 		wrapper.toggleClass("procurement-purchase-invoice-form", enabled && frm.doctype === purchase_invoice);
 		wrapper.toggleClass("procurement-recurring-purchase-form", frm.doctype === recurring_purchase);
+		wrapper.toggleClass("production-request-form", enabled && frm.doctype === production_request);
 		update_dialog_theme();
 		if (is_consolidated) frm.trigger("render_supplier_invoice_actions");
 		frm.body.find(".procurement-section-caption").remove();
@@ -252,6 +276,7 @@
 		if (frm.doctype === recurring_purchase) frm.trigger("render_recurring_purchase_view");
 		if (!enabled) {
 			if (is_consolidated) frm.trigger("render_procurement_users");
+			if (frm.doctype === sales_order) update_header(frm);
 			form_view?.apply(frm, false);
 			return;
 		}
@@ -267,6 +292,7 @@
 				[consolidated]: "details_section",
 				[purchase_receipt]: "supplier_section",
 				[sales_order]: "customer_section",
+				[bpak]: "details_section",
 			}[frm.doctype] || "type_section";
 		const details = frm.layout.sections_dict[details_section];
 		if (details && !details.df.label) {
@@ -286,7 +312,11 @@
 	function refresh(frm) {
 		frm.page.menu.find(".procurement-form-switch").closest("li").remove();
 		const new_view =
-			frm.doctype === sales_order ? __("Use New Sales Order UI") : __("Use New Procurement UI");
+			{
+				[sales_order]: __("Use New Sales Order UI"),
+				[production_request]: __("Use New Production Request UI"),
+				[bpak]: __("Use New BpAK UI"),
+			}[frm.doctype] || __("Use New Procurement UI");
 		frm.page
 			.add_menu_item(
 				is_standard(frm.doctype) ? new_view : __("Return to Standard Frappe UI"),
@@ -327,6 +357,11 @@
 	frappe.ui.form.on(sales_order, {
 		customer: update_header,
 		customer_name: update_header,
+	});
+	frappe.ui.form.on(bpak, {
+		bpak_template: update_header,
+		bpak_template_name: update_header,
+		serial_no: update_header,
 	});
 	frappe.router.on("change", update_dialog_theme);
 	document.addEventListener("awesomplete-open", fit_dialog_dropdown);

@@ -4,9 +4,9 @@ import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 from frappe.translate import get_user_lang
-from frappe.utils import cstr, escape_html, flt
+from frappe.utils import cstr, escape_html, flt, fmt_money, formatdate
 
-from erpnext.selling.doctype.sales_order.order_setup import enabled_users
+from erpnext.selling.doctype.sales_order.recipient_groups import notification_users
 
 
 def _visible_fields(meta, names):
@@ -21,16 +21,21 @@ def _qty(value):
 	return str(flt(value)).removesuffix(".0")
 
 
+def _date(value):
+	return formatdate(value) if value else "—"
+
+
 def _item_changes(order, previous, lang):
 	item_meta = frappe.get_meta("Sales Order Item")
 	if not _visible_fields(order.meta, ("items",)) or not _visible_fields(item_meta, ("item_code", "qty")):
 		return
 
 	fields = {
-		name: _(item_meta.get_label(name), lang=lang)
-		for name in ("delivery_date", "rate", "uom")
-		if _visible_fields(item_meta, (name,))
+		"delivery_date": (cstr, _date),
+		"rate": (flt, lambda value: fmt_money(value, currency=order.currency)),
+		"uom": (cstr, lambda value: _(value, lang=lang) if value else "—"),
 	}
+	visible = [name for name in fields if _visible_fields(item_meta, (name,))]
 	# An item replacement is a removal and an addition, even when the row name is reused.
 	old_items = {(row.name, row.item_code): row for row in previous.get("items", []) if row.item_code}
 	for row in order.items:
@@ -44,10 +49,15 @@ def _item_changes(order, previous, lang):
 				row.item_code, _qty(old.qty), _qty(row.qty)
 			)
 		if old:
-			for fieldname, label in fields.items():
-				normalize = flt if fieldname == "rate" else cstr
+			for fieldname in visible:
+				normalize, format_value = fields[fieldname]
 				if normalize(old.get(fieldname)) != normalize(row.get(fieldname)):
-					yield _("Item {0}: {1} changed", lang=lang).format(row.item_code, label)
+					yield _("Item {0}: {1} {2} → {3}", lang=lang).format(
+						row.item_code,
+						_(item_meta.get_label(fieldname), lang=lang),
+						format_value(old.get(fieldname)),
+						format_value(row.get(fieldname)),
+					)
 	for row in old_items.values():
 		yield _("Removed item {0} (quantity: {1})", lang=lang).format(row.item_code, _qty(row.qty))
 
@@ -85,20 +95,23 @@ def _changes(order, previous, lang):
 		if cstr(previous.get(fieldname)) != cstr(order.get(fieldname)) and _visible_fields(
 			order.meta, (fieldname,)
 		):
-			yield _("Changed: {0}", lang=lang).format(_(order.meta.get_label(fieldname), lang=lang))
-	if previous.docstatus == 0 and order.docstatus == 1:
-		yield _("Sales order submitted", lang=lang)
+			if fieldname == "delivery_date":
+				yield _("Delivery date: {0} → {1}", lang=lang).format(
+					_date(previous.delivery_date), _date(order.delivery_date)
+				)
+			else:
+				yield _("Changed: {0}", lang=lang).format(_(order.meta.get_label(fieldname), lang=lang))
 
 
 def notify_sales_order_updates(order):
-	if order.get("creation_notification_pending"):
+	if not order.docstatus.is_submitted():
 		return
-	users = enabled_users({row.user for row in order.get("update_recipients", []) if row.user})
+	users = notification_users(order)
 	if not users:
 		return
 
 	previous = order.flags.get("before_item_update") or order.get_doc_before_save()
-	created = not previous or previous.get("creation_notification_pending")
+	submitted = not previous or previous.docstatus == 0
 	recipients = defaultdict(list)
 	for user in users:
 		if frappe.has_permission("Sales Order", "read", doc=order, user=user):
@@ -106,8 +119,8 @@ def notify_sales_order_updates(order):
 
 	for lang, users in recipients.items():
 		details = []
-		if created:
-			title = _("Sales order {0} created", lang=lang).format(order.name)
+		if submitted:
+			title = _("Sales order {0} submitted", lang=lang).format(order.name)
 		else:
 			details = list(_changes(order, previous, lang))
 			if not details:

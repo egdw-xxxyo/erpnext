@@ -46,8 +46,6 @@
   "allow_zero_qty_in_quotation",
   "column_break_zwvf",
   "allow_zero_qty_in_sales_order",
-  "sales_order_updates_section",
-  "sales_order_update_recipients",
   "blanket_orders_section",
   "blanket_order_allowance",
   "advanced_features_tab",
@@ -63,18 +61,45 @@
   "column_break_mla9",
   "deliver_secondary_items",
   "default_naming_tab",
-  "transaction_naming_html"
+  "transaction_naming_html",
+  "sales_order_updates_tab",
+  "sales_order_updates_section",
+  "sales_order_update_groups",
+  "sales_order_update_recipients",
+  "sales_order_production_tab",
+  "sales_order_production_routes"
  ],
  "fields": [
+  {
+   "fieldname": "sales_order_production_tab",
+   "fieldtype": "Tab Break",
+   "label": "Production Route"
+  },
+  {
+   "fieldname": "sales_order_production_routes",
+   "fieldtype": "Table",
+   "label": "Sales Order Production Routes",
+   "options": "Sales Order Production Route"
+  },
+  {
+   "fieldname": "sales_order_updates_tab",
+   "fieldtype": "Tab Break",
+   "label": "Update Groups"
+  },
   {
    "fieldname": "sales_order_updates_section",
    "fieldtype": "Section Break",
    "label": "Sales Order Updates"
   },
   {
-   "description": "Copied into newly created sales orders. Each order can have its own recipients.",
+   "fieldname": "sales_order_update_groups",
+   "fieldtype": "HTML",
+   "label": "Update Groups"
+  },
+  {
    "fieldname": "sales_order_update_recipients",
    "fieldtype": "Table MultiSelect",
+   "hidden": 1,
    "label": "Default Sales Order Update Recipients",
    "options": "Sales Order Update Recipient"
   },
@@ -426,7 +451,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-02 00:00:00.000000",
+ "modified": "2026-12-24 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Selling",
  "name": "Selling Settings",

@@ -96,21 +96,32 @@ frappe.ui.form.on("Sales Order", {
 		if (frm.doc.docstatus === 1) {
 			if (
 				frm.doc.status !== "Closed" &&
-				flt(frm.doc.per_delivered) < 100 &&
-				flt(frm.doc.per_billed) < 100 &&
+				(frm.doc.production_route_stage ||
+					(flt(frm.doc.per_delivered) < 100 && flt(frm.doc.per_billed) < 100)) &&
+				frm.doc.production_route_stage !== "Operational Review Rejected" &&
 				frm.has_perm("write") &&
 				!frm.doc.is_subcontracted
 			) {
 				frm.add_custom_button(__("Update Items"), () => {
 					erpnext.utils.update_child_items({
-						frm: frm,
+						frm,
 						child_docname: "items",
-						child_doctype: "Sales Order Detail",
 						cannot_add_row: false,
-						has_reserved_stock: frm.doc.__onload && frm.doc.__onload.has_reserved_stock,
+						has_reserved_stock: frm.doc.__onload?.has_reserved_stock,
+						on_dialog: frm.has_perm("create")
+							? (dialog, add_item) =>
+									erpnext.selling.add_update_item_picker(frm, dialog, add_item)
+							: undefined,
 					});
 				});
-
+			}
+			if (
+				frm.doc.status !== "Closed" &&
+				flt(frm.doc.per_delivered) < 100 &&
+				flt(frm.doc.per_billed) < 100 &&
+				frm.has_perm("write") &&
+				!frm.doc.is_subcontracted
+			) {
 				// Stock Reservation > Reserve button should only be visible if the SO has unreserved stock and no Pick List is created against the SO.
 				if (
 					frm.doc.__onload &&
@@ -952,10 +963,11 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends erpnex
 	refresh(doc, dt, dn) {
 		var me = this;
 		super.refresh();
-		let allow_delivery = false;
 
 		if (doc.docstatus == 1) {
 			if (
+				doc.is_subcontracted &&
+				this.frm.has_perm("write") &&
 				!["Closed", "Completed"].includes(doc.status) &&
 				flt(doc.per_delivered) < 100 &&
 				flt(doc.per_billed) < 100
@@ -971,234 +983,9 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends erpnex
 					});
 				}
 			}
-			if (this.frm.has_perm("submit")) {
-				if (doc.status === "On Hold") {
-					// un-hold
-					this.frm.add_custom_button(
-						__("Resume"),
-						function () {
-							me.frm.cscript.update_status("Resume", "Draft");
-						},
-						__("Status")
-					);
-
-					if (flt(doc.per_delivered) < 100 || flt(doc.per_billed) < 100) {
-						// close
-						this.frm.add_custom_button(__("Close"), () => this.close_sales_order(), __("Status"));
-					}
-				} else if (doc.status === "Closed") {
-					// un-close
-					this.frm.add_custom_button(
-						__("Re-open"),
-						function () {
-							me.frm.cscript.update_status("Re-open", "Draft");
-						},
-						__("Status")
-					);
-				}
-			}
-			if (doc.status !== "Closed") {
-				if (doc.status !== "On Hold") {
-					const items_are_deliverable = this.frm.doc.items.some(
-						(item) => item.delivered_by_supplier === 0 && item.qty > flt(item.delivered_qty)
-					);
-					allow_delivery =
-						(this.frm.doc.has_unit_price_items || items_are_deliverable) &&
-						!this.frm.doc.skip_delivery_note;
-
-					if (this.frm.has_perm("submit")) {
-						if (flt(doc.per_delivered) < 100 || flt(doc.per_billed) < 100) {
-							// hold
-							this.frm.add_custom_button(
-								__("Hold"),
-								() => this.hold_sales_order(),
-								__("Status")
-							);
-							// close
-							this.frm.add_custom_button(
-								__("Close"),
-								() => this.close_sales_order(),
-								__("Status")
-							);
-						}
-					}
-
-					if (doc.is_subcontracted) {
-						if (!doc.items.every((item) => item.qty == item.subcontracted_qty)) {
-							this.frm.add_custom_button(
-								__("Subcontracting Inward Order"),
-								() => {
-									me.make_subcontracting_inward_order();
-								},
-								__("Create")
-							);
-						}
-					}
-
-					if (
-						(!doc.__onload || !doc.__onload.has_reserved_stock) &&
-						flt(doc.per_picked) < 100 &&
-						flt(doc.per_delivered) < 100 &&
-						frappe.model.can_create("Pick List") &&
-						!doc.is_subcontracted
-					) {
-						this.frm.add_custom_button(
-							__("Pick List"),
-							() => this.create_pick_list(),
-							__("Create")
-						);
-					}
-
-					const order_is_a_sale = ["Sales", "Shopping Cart"].indexOf(doc.order_type) !== -1;
-					const order_is_maintenance = ["Maintenance"].indexOf(doc.order_type) !== -1;
-					// order type has been customised then show all the action buttons
-					const order_is_a_custom_sale =
-						["Sales", "Shopping Cart", "Maintenance"].indexOf(doc.order_type) === -1;
-
-					// delivery note
-					if (
-						flt(doc.per_delivered) < 100 &&
-						(order_is_a_sale || order_is_a_custom_sale) &&
-						allow_delivery
-					) {
-						if (frappe.model.can_create("Delivery Note")) {
-							this.frm.add_custom_button(
-								__("Delivery Note"),
-								() => this.make_delivery_note_based_on_delivery_date(true),
-								__("Create")
-							);
-						}
-
-						if (frappe.model.can_create("Work Order") && !doc.is_subcontracted) {
-							this.frm.add_custom_button(
-								__("Work Order"),
-								() => this.make_work_order(),
-								__("Create")
-							);
-						}
-
-						if (frappe.model.can_create("Production Plan") && !doc.is_subcontracted) {
-							this.frm.add_custom_button(
-								__("Production Plan"),
-								() => this.make_production_plan(),
-								__("Create")
-							);
-						}
-					}
-
-					// sales invoice
-					if (
-						(flt(doc.per_billed) < 100 && frappe.model.can_create("Sales Invoice")) ||
-						doc.is_subcontracted
-					) {
-						this.frm.add_custom_button(
-							__("Sales Invoice"),
-							() => me.make_sales_invoice(),
-							__("Create")
-						);
-					}
-
-					// material request
-					if (
-						(!doc.order_type ||
-							((order_is_a_sale || order_is_a_custom_sale) && flt(doc.per_delivered) < 100)) &&
-						frappe.model.can_create("Material Request") &&
-						!doc.is_subcontracted
-					) {
-						if (!doc.is_subcontracted) {
-							this.frm.add_custom_button(
-								__("Material Request"),
-								() => this.make_material_request(),
-								__("Create")
-							);
-						}
-						this.frm.add_custom_button(
-							__("Request for Raw Materials"),
-							() => this.make_raw_material_request(),
-							__("Create")
-						);
-					}
-
-					// Make Purchase Order
-					if (
-						!this.frm.doc.is_internal_customer &&
-						frappe.model.can_create("Purchase Order") &&
-						!doc.is_subcontracted
-					) {
-						this.frm.add_custom_button(
-							__("Purchase Order"),
-							() => this.make_purchase_order(),
-							__("Create")
-						);
-					}
-
-					// maintenance
-					if (flt(doc.per_delivered) < 100 && (order_is_maintenance || order_is_a_custom_sale)) {
-						if (frappe.model.can_create("Maintenance Visit")) {
-							this.frm.add_custom_button(
-								__("Maintenance Visit"),
-								() => this.make_maintenance_visit(),
-								__("Create")
-							);
-						}
-						if (frappe.model.can_create("Maintenance Schedule")) {
-							this.frm.add_custom_button(
-								__("Maintenance Schedule"),
-								() => this.make_maintenance_schedule(),
-								__("Create")
-							);
-						}
-					}
-
-					// project
-					if (flt(doc.per_delivered) < 100 && frappe.model.can_create("Project")) {
-						this.frm.add_custom_button(__("Project"), () => this.make_project(), __("Create"));
-					}
-
-					if (
-						doc.docstatus === 1 &&
-						!doc.inter_company_order_reference &&
-						frappe.model.can_create("Purchase Order")
-					) {
-						let me = this;
-						let internal = me.frm.doc.is_internal_customer;
-						if (internal) {
-							let button_label =
-								me.frm.doc.company === me.frm.doc.represents_company
-									? __("Internal Purchase Order")
-									: __("Inter Company Purchase Order");
-
-							me.frm.add_custom_button(
-								button_label,
-								function () {
-									me.make_inter_company_order();
-								},
-								__("Create")
-							);
-						}
-					}
-				}
-				// payment request
-				if (flt(doc.per_billed) < 100 + frappe.boot.sysdefaults.over_billing_allowance) {
-					if (frappe.boot.user.in_create.includes("Payment Request")) {
-						this.frm.add_custom_button(
-							__("Payment Request"),
-							() => this.make_payment_request_with_schedule(),
-							__("Create")
-						);
-					}
-
-					if (frappe.model.can_create("Payment Entry")) {
-						this.frm.add_custom_button(
-							__("Payment"),
-							() => this.make_payment_entry(),
-							__("Create")
-						);
-					}
-				}
-				this.frm.page.set_inner_btn_group_as_primary(__("Create"));
-			}
+			this.add_creation_menu(doc);
 		}
+		this.add_order_actions(doc);
 
 		if (
 			this.frm.doc.docstatus === 0 &&
@@ -1236,6 +1023,229 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends erpnex
 		}
 
 		this.order_type(doc);
+	}
+
+	add_order_actions(doc) {
+		const { page } = this.frm;
+		page.actions.find(".sales-order-action").closest("li").remove();
+		if (!page.actions.find(".dropdown-item").length) page.hide_actions_menu();
+		if (Number(doc.docstatus) !== 1 || this.frm.is_dirty()) return;
+
+		const add = (label, run) => page.add_action_item(label, run, true).addClass("sales-order-action");
+		for (const { label, run } of erpnext.sales_order_production_route.get_actions(this.frm)) {
+			add(label, run);
+		}
+		if (!this.frm.has_perm("submit")) return;
+
+		if (doc.status === "Closed") {
+			add(__("Re-open", null, "Sales Order"), () => this.update_status("Re-open", "Draft"));
+			return;
+		}
+		const pending = flt(doc.per_delivered) < 100 || flt(doc.per_billed) < 100;
+		if (doc.status === "On Hold") {
+			add(__("Resume", null, "Sales Order"), () => this.update_status("Resume", "Draft"));
+		} else if (pending) {
+			add(__("Hold", null, "Sales Order"), () => this.hold_sales_order());
+		}
+		if (pending) add(__("Close"), () => this.close_sales_order());
+	}
+
+	add_creation_menu(doc) {
+		const group = __("Create");
+		if (doc.production_route_stage && doc.production_route_stage !== "Ready for Packing and Invoicing") {
+			this.frm.remove_custom_button(__("Quality Inspection(s)"), group);
+			if (!doc.__onload?.production_route?.can_create) return;
+
+			if (frappe.model.can_create("Work Order")) {
+				this.frm.add_custom_button(__("Work Order"), () => this.make_work_order(), group);
+			}
+			if (frappe.model.can_create("Material Request")) {
+				this.frm.add_custom_button(__("Material Request"), () => this.make_material_request(), group);
+			}
+		} else if (doc.status !== "Closed") {
+			this.add_standard_creation_menu(doc);
+		}
+		if (this.frm.page.get_inner_group_button(group).length) {
+			this.frm.page.set_inner_btn_group_as_primary(group);
+		}
+	}
+
+	add_standard_creation_menu(doc) {
+		const me = this;
+		if (doc.status !== "On Hold") {
+			const items_are_deliverable = doc.items.some(
+				(item) => item.delivered_by_supplier === 0 && item.qty > flt(item.delivered_qty)
+			);
+			const allow_delivery =
+				(doc.has_unit_price_items || items_are_deliverable) && !doc.skip_delivery_note;
+
+			if (doc.is_subcontracted) {
+				if (!doc.items.every((item) => item.qty == item.subcontracted_qty)) {
+					this.frm.add_custom_button(
+						__("Subcontracting Inward Order"),
+						() => {
+							me.make_subcontracting_inward_order();
+						},
+						__("Create")
+					);
+				}
+			}
+
+			if (
+				(!doc.__onload || !doc.__onload.has_reserved_stock) &&
+				flt(doc.per_picked) < 100 &&
+				flt(doc.per_delivered) < 100 &&
+				frappe.model.can_create("Pick List") &&
+				!doc.is_subcontracted
+			) {
+				this.frm.add_custom_button(__("Pick List"), () => this.create_pick_list(), __("Create"));
+			}
+
+			const order_is_a_sale = ["Sales", "Shopping Cart"].indexOf(doc.order_type) !== -1;
+			const order_is_maintenance = ["Maintenance"].indexOf(doc.order_type) !== -1;
+			// order type has been customised then show all the action buttons
+			const order_is_a_custom_sale =
+				["Sales", "Shopping Cart", "Maintenance"].indexOf(doc.order_type) === -1;
+
+			// delivery note
+			if (
+				flt(doc.per_delivered) < 100 &&
+				(order_is_a_sale || order_is_a_custom_sale) &&
+				allow_delivery
+			) {
+				if (frappe.model.can_create("Delivery Note")) {
+					this.frm.add_custom_button(
+						__("Delivery Note"),
+						() => this.make_delivery_note_based_on_delivery_date(true),
+						__("Create")
+					);
+				}
+
+				if (
+					!doc.production_route_stage &&
+					frappe.model.can_create("Work Order") &&
+					!doc.is_subcontracted
+				) {
+					this.frm.add_custom_button(__("Work Order"), () => this.make_work_order(), __("Create"));
+				}
+
+				if (
+					!doc.production_route_stage &&
+					frappe.model.can_create("Production Plan") &&
+					!doc.is_subcontracted
+				) {
+					this.frm.add_custom_button(
+						__("Production Plan"),
+						() => this.make_production_plan(),
+						__("Create")
+					);
+				}
+			}
+
+			// sales invoice
+			if (
+				(flt(doc.per_billed) < 100 && frappe.model.can_create("Sales Invoice")) ||
+				doc.is_subcontracted
+			) {
+				this.frm.add_custom_button(__("Sales Invoice"), () => me.make_sales_invoice(), __("Create"));
+			}
+
+			// material request
+			if (
+				!doc.production_route_stage &&
+				(!doc.order_type ||
+					((order_is_a_sale || order_is_a_custom_sale) && flt(doc.per_delivered) < 100)) &&
+				frappe.model.can_create("Material Request") &&
+				!doc.is_subcontracted
+			) {
+				if (!doc.is_subcontracted) {
+					this.frm.add_custom_button(
+						__("Material Request"),
+						() => this.make_material_request(),
+						__("Create")
+					);
+				}
+				this.frm.add_custom_button(
+					__("Request for Raw Materials"),
+					() => this.make_raw_material_request(),
+					__("Create")
+				);
+			}
+
+			// Make Purchase Order
+			if (
+				!this.frm.doc.is_internal_customer &&
+				frappe.model.can_create("Purchase Order") &&
+				!doc.is_subcontracted
+			) {
+				this.frm.add_custom_button(
+					__("Purchase Order"),
+					() => this.make_purchase_order(),
+					__("Create")
+				);
+			}
+
+			// maintenance
+			if (flt(doc.per_delivered) < 100 && (order_is_maintenance || order_is_a_custom_sale)) {
+				if (frappe.model.can_create("Maintenance Visit")) {
+					this.frm.add_custom_button(
+						__("Maintenance Visit"),
+						() => this.make_maintenance_visit(),
+						__("Create")
+					);
+				}
+				if (frappe.model.can_create("Maintenance Schedule")) {
+					this.frm.add_custom_button(
+						__("Maintenance Schedule"),
+						() => this.make_maintenance_schedule(),
+						__("Create")
+					);
+				}
+			}
+
+			// project
+			if (flt(doc.per_delivered) < 100 && frappe.model.can_create("Project")) {
+				this.frm.add_custom_button(__("Project"), () => this.make_project(), __("Create"));
+			}
+
+			if (
+				doc.docstatus === 1 &&
+				!doc.inter_company_order_reference &&
+				frappe.model.can_create("Purchase Order")
+			) {
+				let me = this;
+				let internal = me.frm.doc.is_internal_customer;
+				if (internal) {
+					let button_label =
+						me.frm.doc.company === me.frm.doc.represents_company
+							? __("Internal Purchase Order")
+							: __("Inter Company Purchase Order");
+
+					me.frm.add_custom_button(
+						button_label,
+						function () {
+							me.make_inter_company_order();
+						},
+						__("Create")
+					);
+				}
+			}
+		}
+
+		// payment request
+		if (flt(doc.per_billed) < 100 + frappe.boot.sysdefaults.over_billing_allowance) {
+			if (frappe.boot.user.in_create.includes("Payment Request")) {
+				this.frm.add_custom_button(
+					__("Payment Request"),
+					() => this.make_payment_request_with_schedule(),
+					__("Create")
+				);
+			}
+
+			if (frappe.model.can_create("Payment Entry")) {
+				this.frm.add_custom_button(__("Payment"), () => this.make_payment_entry(), __("Create"));
+			}
+		}
 	}
 
 	items_add(doc, cdt, cdn) {
@@ -1878,194 +1888,9 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends erpnex
 
 extend_cscript(cur_frm.cscript, new erpnext.selling.SalesOrderController({ frm: cur_frm }));
 
-erpnext.selling.setup_bpak_create_button = function (frm) {
-	const grid = frm.fields_dict.bpaks && frm.fields_dict.bpaks.grid;
-	if (!grid) return;
-	if (!frm.doc.delivered_in_bpaks || frm.doc.docstatus !== 0) {
-		grid.custom_buttons && grid.custom_buttons[__("Create new BpAK")]?.hide();
-		grid.custom_buttons && grid.custom_buttons[__("Refresh Items")]?.hide();
-		return;
-	}
-	if (grid.custom_buttons && grid.custom_buttons[__("Create new BpAK")]) {
-		grid.custom_buttons[__("Create new BpAK")].show();
-	} else {
-		grid.add_custom_button(__("Create new BpAK"), () => {
-			erpnext.selling.open_bpak_create_dialog(frm);
-		});
-	}
-	if (grid.custom_buttons && grid.custom_buttons[__("Refresh Items")]) {
-		grid.custom_buttons[__("Refresh Items")].show();
-	} else {
-		grid.add_custom_button(__("Refresh Items"), () => {
-			erpnext.selling.refresh_items_from_bpaks(frm);
-		});
-	}
-};
-
-erpnext.selling.refresh_items_from_bpaks = function (frm) {
-	const bpak_rows = (frm.doc.bpaks || [])
-		.filter((r) => r.bpak)
-		.map((r) => ({ name: r.name, bpak: r.bpak }));
-	if (!bpak_rows.length) {
-		frappe.msgprint(__("No BpAK linked to this Sales Order."));
-		return;
-	}
-	frappe.call({
-		method: "erpnext.selling.doctype.sales_order.sales_order.aggregate_bpak_planned_items",
-		args: { bpak_rows: bpak_rows },
-		freeze: true,
-		freeze_message: __("Refreshing items..."),
-		callback: (r) => {
-			const aggregated = r.message || [];
-			const planned_by_key = {};
-			aggregated.forEach((p) => {
-				planned_by_key[`${p.bpak_row}::${p.item_code}`] = p;
-			});
-
-			const kept = [];
-			const seen = new Set();
-			(frm.doc.items || []).forEach((row) => {
-				if (!row.bpak_row) {
-					kept.push(row);
-					return;
-				}
-				const key = `${row.bpak_row}::${row.item_code}`;
-				const planned = planned_by_key[key];
-				if (!planned) return;
-				if (Number(row.qty || 0) !== Number(planned.qty || 0)) {
-					row.qty = planned.qty;
-				}
-				kept.push(row);
-				seen.add(key);
-			});
-			frm.doc.items = kept;
-			(frm.doc.items || []).forEach((row, i) => {
-				row.idx = i + 1;
-			});
-
-			const to_add = aggregated.filter((p) => !seen.has(`${p.bpak_row}::${p.item_code}`));
-			const promises = to_add.map((p) => {
-				const it = frm.add_child("items", {
-					item_code: p.item_code,
-					qty: p.qty,
-					uom: p.uom,
-					bpak_row: p.bpak_row,
-				});
-				return frm.script_manager.trigger("item_code", it.doctype, it.name).then(() => {
-					frappe.model.set_value(it.doctype, it.name, "qty", p.qty);
-					if (p.uom) {
-						frappe.model.set_value(it.doctype, it.name, "uom", p.uom);
-					}
-					frappe.model.set_value(it.doctype, it.name, "bpak_row", p.bpak_row);
-				});
-			});
-
-			Promise.all(promises).then(() => {
-				frm.refresh_field("items");
-				frappe.show_alert({
-					message: __("Items refreshed from {0} BpAK(s)", [bpak_rows.length]),
-					indicator: "green",
-				});
-			});
-		},
-	});
-};
-
-erpnext.selling.open_bpak_create_dialog = function (frm) {
-	const dialog = new frappe.ui.Dialog({
-		title: __("Create new BpAK"),
-		size: "large",
-		fields: [
-			{
-				fieldname: "bpak_template",
-				fieldtype: "Link",
-				label: __("BpAK Template"),
-				options: "BpAK Template",
-				reqd: 1,
-			},
-			{
-				fieldname: "items",
-				fieldtype: "Table",
-				label: __("Planned Items"),
-				cannot_add_rows: false,
-				in_place_edit: true,
-				data: [],
-				fields: [
-					{
-						fieldtype: "Link",
-						fieldname: "item_code",
-						options: "Item",
-						label: __("Item"),
-						in_list_view: 1,
-						reqd: 1,
-						columns: 4,
-					},
-					{
-						fieldtype: "Float",
-						fieldname: "qty",
-						label: __("Qty"),
-						in_list_view: 1,
-						reqd: 1,
-						default: 1,
-						columns: 2,
-					},
-					{
-						fieldtype: "Link",
-						fieldname: "uom",
-						options: "UOM",
-						label: __("UOM"),
-						in_list_view: 1,
-						fetch_from: "item_code.stock_uom",
-						columns: 2,
-					},
-				],
-			},
-		],
-		primary_action_label: __("Create & Attach"),
-		primary_action: (values) => {
-			if (!values.items || !values.items.length) {
-				frappe.msgprint(__("Add at least one item."));
-				return;
-			}
-			frappe.call({
-				method: "erpnext.stock.doctype.bpak.bpak.create_and_attach",
-				args: {
-					bpak_template: values.bpak_template,
-					items: values.items,
-					sales_order: frm.is_new() ? null : frm.doc.name,
-					customer: frm.doc.customer,
-				},
-				freeze: true,
-				freeze_message: __("Creating BpAK..."),
-				callback: (r) => {
-					if (!r.message) return;
-					const bpak_row = frm.add_child("bpaks", { bpak: r.message.name });
-					frm.script_manager.trigger("bpak", bpak_row.doctype, bpak_row.name);
-					(r.message.planned_items || []).forEach((p) => {
-						const it = frm.add_child("items", {
-							item_code: p.item_code,
-							qty: p.qty,
-							uom: p.uom,
-							bpak_row: bpak_row.name,
-						});
-						frm.script_manager.trigger("item_code", it.doctype, it.name);
-					});
-					frm.refresh_field("bpaks");
-					frm.refresh_field("items");
-					dialog.hide();
-					frappe.show_alert({
-						message: __("BpAK {0} created and attached", [r.message.name]),
-						indicator: "green",
-					});
-				},
-			});
-		},
-	});
-	dialog.show();
-};
-
 erpnext.selling.add_bpak_buttons = function (frm) {
-	if (!frm.doc.delivered_in_bpaks || frm.is_new() || frm.doc.docstatus !== 1) return;
+	if (!frm.doc.delivered_in_bpaks || frm.is_new() || frm.doc.docstatus !== 1 || !frm.has_perm("write"))
+		return;
 	frm.add_custom_button(__("Refresh BpAK"), () => {
 		frappe.call({
 			method: "erpnext.stock.doctype.bpak.bpak.refresh_bpak_aggregates",
@@ -2235,7 +2060,7 @@ erpnext.selling.open_pick_dialog = function (frm, doctype, table_field, link_fie
 			});
 		},
 	});
-	d.show();
+	erpnext.utils.show_single_use_dialog(d);
 };
 
 erpnext.selling.render_attachment_tree = function (frm) {

@@ -1,4 +1,5 @@
 (() => {
+	if (erpnext.sales_order_packing) return;
 	const layouts = new WeakMap();
 	const packing_data = new WeakMap();
 	const tab_fieldname = "__packing";
@@ -89,7 +90,7 @@
 			: "—";
 	}
 
-	function item_table(items) {
+	function item_table(items, assembly_components) {
 		if (!items?.length) return `<p class="text-muted m-0">${escape(__("No items"))}</p>`;
 		const grouped = new Map();
 		for (const item of items) {
@@ -115,11 +116,19 @@
 				const serials = item.serials.length
 					? `<ul>${item.serials.map((serial) => `<li>${escape(serial)}</li>`).join("")}</ul>`
 					: "—";
-				return `<tr>${cells([name, qty(item.qty), serials])}</tr>`;
+				const components = assembly_components?.get(code);
+				const assembly = components?.length
+					? `<small class="text-muted d-block mt-1">${escape(
+							__("Assembly Components")
+					  )}<br>${components
+							.map((part) => escape(part.item_name || part.item_code))
+							.join(" · ")}</small>`
+					: "";
+				return `<tr>${cells([name + assembly, qty(item.qty), serials])}</tr>`;
 			})
 			.join("");
 		const markup = table([__("Item"), __("Qty"), __("Serial Nos")], rows);
-		return `<div class="sales-order-packing-items">${markup}</div>`;
+		return `<div class="sales-order-packing-items sales-order-table-frame">${markup}</div>`;
 	}
 
 	function box_table(state, boxes, { pallet = true, bpak = true } = {}) {
@@ -138,7 +147,10 @@
 				if (bpak) values.push(link("BpAK", box.bpak));
 				values.push(qty(box.qty), status_pill(box.status), link("Delivery Note", box.delivery_note));
 				const contents = open
-					? `<tr><td colspan="${headings.length}">${item_table(box.items)}</td></tr>`
+					? `<tr><td colspan="${headings.length}">${item_table(
+							box.items,
+							box.bpak ? undefined : state.assembly_components
+					  )}</td></tr>`
 					: "";
 				return `<tr>${cells(values)}</tr>${contents}`;
 			})
@@ -226,10 +238,14 @@
 				if (open) {
 					const limit = state.group_limits.get(key) || page_size;
 					if (matches.length) {
-						contents = box_table(state, matches.slice(0, limit), {
-							pallet: by_bpak,
-							bpak: !by_bpak,
-						});
+						contents = `<div class="sales-order-table-frame">${box_table(
+							state,
+							matches.slice(0, limit),
+							{
+								pallet: by_bpak,
+								bpak: !by_bpak,
+							}
+						)}</div>`;
 						if (matches.length > limit) {
 							contents += `<button type="button" class="btn btn-default btn-sm" data-more="${escape(
 								key
@@ -252,9 +268,9 @@
 	}
 
 	function render(state) {
-		const data = packing_data.get(state.doc);
+		const data = state.doc ? packing_data.get(state.doc) : state.data;
 		const { output, footer, previous, next, count } = state;
-		state.management.toggleClass("has-packing-overview", Boolean(data?.has_bpak_progress));
+		state.management?.toggleClass("has-packing-overview", Boolean(data?.has_bpak_progress));
 		footer.prop("hidden", true);
 		if (!data?.boxes.length && !data?.pallets.size && !data?.bpaks.size) {
 			output.text(
@@ -319,16 +335,8 @@
 		}
 	}
 
-	function make_layout(frm, items) {
-		const layout = frm.layout;
-		const { current_tab, section, column } = layout;
-		const tab = layout.make_tab({ fieldname: tab_fieldname, label: "Packing" });
-		const tab_section = layout.section;
-		Object.assign(layout, { current_tab, section, column });
-		tab.tab_link.insertAfter(items.tab.tab_link);
-		tab.wrapper.insertAfter(items.tab.wrapper);
-
-		const panel = $('<section class="frappe-control sales-order-packing">').appendTo(tab_section.body);
+	function make_viewer(parent) {
+		const panel = $('<section class="frappe-control sales-order-packing">').appendTo(parent);
 		const toolbar = $('<div class="sales-order-packing-toolbar">').appendTo(panel);
 		const search_label = __("Search pallet, BpAK, box or serial number");
 		const search_field = $('<div class="sales-order-packing-search">').appendTo(toolbar);
@@ -358,7 +366,7 @@
 			$("<option>").val(name).text(label).appendTo(status);
 		}
 
-		const output = $('<div class="sales-order-packing-output">').appendTo(panel);
+		const output = $('<div class="sales-order-packing-output sales-order-table-frame">').appendTo(panel);
 		const footer = $('<div class="sales-order-packing-pages" hidden>').appendTo(panel);
 		const count = $('<span aria-live="polite">').appendTo(footer);
 		const previous = $('<button type="button" class="btn btn-default btn-sm">')
@@ -367,21 +375,8 @@
 		const next = $('<button type="button" class="btn btn-default btn-sm">')
 			.text(__("Next"))
 			.appendTo(footer);
-		const management = $('<details class="sales-order-packing-management">').appendTo(tab.wrapper);
-		$("<summary>").text(__("Manage Attachments")).appendTo(management);
-		const shortcut = $(
-			'<button type="button" class="btn btn-default btn-sm sales-order-packing-shortcut">'
-		)
-			.text(__("View Packing"))
-			.insertAfter(items.$wrapper)
-			.on("click", () => {
-				tab.set_active();
-				panel[0].scrollIntoView({ block: "start" });
-				search[0].focus({ preventScroll: true });
-			});
-
 		const state = {
-			tab,
+			panel,
 			search,
 			status_input: status,
 			modes,
@@ -390,10 +385,14 @@
 			count,
 			previous,
 			next,
-			management,
-			shortcut,
-			moved: [],
+			query: "",
+			status: "",
+			page: 0,
+			expanded: new Map(),
+			group_limits: new Map(),
+			assembly_components: new Map(),
 		};
+		set_mode(state, "all");
 		function filter() {
 			state.page = 0;
 			state.expanded.clear();
@@ -432,6 +431,38 @@
 			)?.focus({ preventScroll: true });
 		});
 		return state;
+	}
+
+	function make_layout(frm, items) {
+		const layout = frm.layout;
+		const { current_tab, section, column } = layout;
+		const tab = layout.make_tab({ fieldname: tab_fieldname, label: "Packing" });
+		const parent = layout.section.body;
+		Object.assign(layout, { current_tab, section, column });
+		tab.tab_link.insertAfter(items.tab.tab_link);
+		tab.wrapper.insertAfter(items.tab.wrapper);
+
+		const state = make_viewer(parent);
+		const management = $('<details class="sales-order-packing-management">').appendTo(tab.wrapper);
+		$("<summary>").text(__("Manage Attachments")).appendTo(management);
+		const shortcut = $(
+			'<button type="button" class="btn btn-default btn-sm sales-order-packing-shortcut">'
+		)
+			.text(__("View Packing"))
+			.insertAfter(items.$wrapper)
+			.on("click", () => open(frm));
+		return Object.assign(state, { tab, management, shortcut, moved: [] });
+	}
+
+	function open(frm) {
+		const state = layouts.get(frm);
+		if (!state || state.doc !== frm.doc || state.tab.is_hidden()) return;
+		state.tab.set_active();
+		requestAnimationFrame(() => {
+			if (state.doc !== frm.doc || !state.tab.is_active() || !state.panel[0].isConnected) return;
+			frm.page.wrapper[0]?.scrollIntoView({ block: "start", behavior: "instant" });
+			state.tab.tab_link.find("button")[0]?.focus({ preventScroll: true });
+		});
 	}
 
 	function set_mode(state, mode) {
@@ -493,6 +524,13 @@
 			state.management.prop("open", false);
 			set_mode(state, "all");
 		}
+		const read_components = erpnext.sales_item_variants?.read_component_snapshot;
+		state.assembly_components = new Map();
+		for (const variant of frm.doc.selected_variants || []) {
+			if (read_components && variant.component_snapshot) {
+				state.assembly_components.set(variant.item_code, read_components(variant.component_snapshot));
+			}
+		}
 		move_management(frm, state);
 		state.tab.df.hidden = 0;
 		state.tab.refresh();
@@ -507,5 +545,12 @@
 		if (state?.doc === frm.doc && !state.tab.df.hidden) render(state);
 	}
 
-	erpnext.sales_order_packing = { apply, update };
+	function mount(parent, tree, components) {
+		const state = make_viewer(parent);
+		state.data = normalize_tree(tree || {});
+		state.assembly_components = new Map(Object.entries(components || {}));
+		render(state);
+	}
+
+	erpnext.sales_order_packing = { apply, update, mount, open };
 })();

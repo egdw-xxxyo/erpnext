@@ -29,6 +29,7 @@
   "is_sales_item",
   "allow_alternative_item",
   "has_variants",
+  "available_for_sales_selection",
   "column_break_kpmi",
   "is_purchase_item",
   "is_customer_provided_item",
@@ -546,6 +547,13 @@
    "in_standard_filter": 1,
    "label": "Has Variants",
    "show_description_on_click": 1
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.has_variants && !doc.variant_of",
+   "fieldname": "available_for_sales_selection",
+   "fieldtype": "Check",
+   "label": "Available for Sales Selection"
   },
   {
    "default": "Item Attribute",
