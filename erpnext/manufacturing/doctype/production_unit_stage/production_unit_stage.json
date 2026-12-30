@@ -25,7 +25,10 @@
   "inspection_required",
   "quality_inspection",
   "measurement_source",
-  "reason"
+  "repair_reason",
+  "reason",
+  "checklist",
+  "checklist_ticks"
  ],
  "fields": [
   {
@@ -57,16 +60,16 @@
    "fieldname": "employee",
    "fieldtype": "Link",
    "label": "Employee",
-   "options": "Employee",
-   "in_list_view": 1,
-   "columns": 2
+   "options": "Employee"
   },
   {
    "fieldname": "employee_name",
    "fieldtype": "Data",
    "label": "Employee Name",
    "fetch_from": "employee.employee_name",
-   "read_only": 1
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
   },
   {
    "fieldname": "started_by",
@@ -152,14 +155,34 @@
    "read_only": 1
   },
   {
+   "fieldname": "repair_reason",
+   "fieldtype": "Link",
+   "label": "Repair Reason",
+   "options": "Repair Reason"
+  },
+  {
    "fieldname": "reason",
    "fieldtype": "Small Text",
-   "label": "Reason"
+   "label": "Comment"
+  },
+  {
+   "fieldname": "checklist",
+   "fieldtype": "Link",
+   "label": "Checklist",
+   "options": "Operation Checklist",
+   "read_only": 1
+  },
+  {
+   "fieldname": "checklist_ticks",
+   "fieldtype": "JSON",
+   "label": "Checklist Ticks",
+   "read_only": 1,
+   "hidden": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-23 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Production Unit Stage",

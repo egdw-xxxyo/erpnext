@@ -92,15 +92,7 @@ def mode(workplace):
 	from erpnext.devices.doctype.scanner.scanner_api import _get_workplace_script
 
 	script = _get_workplace_script(workplace)
-	return SESSION_MODE if script and script.name in session_scripts() else SPOOL_MODE
-
-
-def session_scripts():
-	from erpnext.devices.scripts.fo_reel_workplace_v1 import RECEIVING_SCRIPT
-	from erpnext.manufacturing.flow.post_flow import NAME as POST_FLOW
-	from erpnext.manufacturing.fo.inventory import SCRIPT as INVENTORY
-
-	return (POST_FLOW, INVENTORY, RECEIVING_SCRIPT)
+	return SESSION_MODE if script and script.get("otdr_session") else SPOOL_MODE
 
 
 @frappe.whitelist(methods=["GET"])

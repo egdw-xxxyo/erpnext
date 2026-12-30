@@ -66,7 +66,9 @@ class Scanner(Document):
 
 		api_key: DF.Data | None
 		employee: DF.Link | None
+		fixed_workplace: DF.Check
 		is_active: DF.Check
+		relay_to: DF.Link | None
 		scanner_configuration: DF.Link | None
 		scanner_name: DF.Data | None
 		workplace: DF.Link | None

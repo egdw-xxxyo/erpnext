@@ -1,0 +1,144 @@
+{
+ "actions": [],
+ "autoname": "PSUB-.YYYY.-.#####",
+ "naming_rule": "Expression (old style)",
+ "creation": "2026-12-26 18:00:00.000000",
+ "description": "Who switched a production post to another label printer, and when",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "workplace",
+  "production_shift",
+  "employee",
+  "employee_name",
+  "company",
+  "column_break_main",
+  "label_size",
+  "own_printer",
+  "label_printer",
+  "started_on",
+  "ended_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "workplace",
+   "fieldtype": "Link",
+   "label": "Workplace",
+   "options": "Workplace",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "production_shift",
+   "fieldtype": "Link",
+   "label": "Shift",
+   "options": "Production Shift",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "options": "Employee",
+   "read_only": 1,
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "fetch_from": "employee.employee_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1,
+   "fetch_from": "workplace.company"
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "label_size",
+   "fieldtype": "Link",
+   "label": "Label Size",
+   "options": "Label Size",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "own_printer",
+   "fieldtype": "Link",
+   "label": "Own Printer",
+   "options": "Label Printer",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "label_printer",
+   "fieldtype": "Link",
+   "label": "Temporary Printer",
+   "options": "Label Printer",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "label": "Started On",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ended_on",
+   "fieldtype": "Datetime",
+   "label": "Ended On",
+   "read_only": 1,
+   "in_list_view": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [
+  {
+   "link_doctype": "Print Job",
+   "link_fieldname": "printer_substitution"
+  }
+ ],
+ "modified": "2026-12-26 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Manufacturing",
+ "name": "Printer Substitution",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Manufacturing Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1
+  },
+  {
+   "role": "Manufacturing User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

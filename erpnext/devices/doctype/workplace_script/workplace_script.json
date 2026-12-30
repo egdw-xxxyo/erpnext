@@ -14,6 +14,7 @@
   "is_active",
   "column_break_2",
   "parent_script",
+  "otdr_session",
   "section_printing",
   "requires_printer",
   "column_break_printing",
@@ -77,6 +78,13 @@
    "label": "Parent Script (Subflow Of)",
    "options": "Workplace Script",
    "description": "If set, this script is a subflow invoked by the parent. Subflows have no Workplaces and are not subject to per-workplace uniqueness."
+  },
+  {
+   "fieldname": "otdr_session",
+   "fieldtype": "Check",
+   "label": "OTDR Measures What Is Open on the Post",
+   "default": "0",
+   "description": "A reflectometer measurement from this workplace goes to the unit, piece or reel open in the post session, without a badge or a spool from the day plan."
   },
   {
    "fieldname": "section_printing",
@@ -248,7 +256,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-29 14:00:00.000000",
+ "modified": "2026-12-22 23:30:00.000000",
  "modified_by": "Administrator",
  "module": "Devices",
  "name": "Workplace Script",

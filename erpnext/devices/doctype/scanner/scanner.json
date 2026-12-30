@@ -19,6 +19,8 @@
   "company",
   "column_break_status",
   "employee",
+  "fixed_workplace",
+  "relay_to",
   "regenerate_api_key",
   "api_key",
   "section_config_barcodes",
@@ -98,6 +100,24 @@
    "description": "Встановлюється скануванням бейджа працівника"
   },
   {
+   "fieldname": "fixed_workplace",
+   "fieldtype": "Check",
+   "label": "Fixed to Workplace",
+   "default": "0",
+   "depends_on": "eval:!doc.is_virtual",
+   "description": "A handheld scanner that stays at its workplace. Its scans go into the session of whoever picked this workplace in the app; a badge scan hands it over to the badge owner."
+  },
+  {
+   "fieldname": "relay_to",
+   "fieldtype": "Link",
+   "label": "Works Through",
+   "options": "Scanner",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.fixed_workplace",
+   "description": "The app scanner whose session this scanner's scans currently go into."
+  },
+  {
    "fieldname": "regenerate_api_key",
    "fieldtype": "Button",
    "label": "Згенерувати новий API ключ"
@@ -134,7 +154,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-24 14:00:00.000000",
+ "modified": "2026-12-22 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Devices",
  "name": "Scanner",

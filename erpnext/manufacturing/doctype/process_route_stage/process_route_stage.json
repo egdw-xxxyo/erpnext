@@ -16,7 +16,12 @@
   "inspection",
   "inspection_template",
   "column_break_inspection",
-  "inspection_every"
+  "inspection_every",
+  "auto_pass",
+  "buttons_section",
+  "allow_repair",
+  "allow_cancel",
+  "column_break_buttons"
  ],
  "fields": [
   {
@@ -78,7 +83,7 @@
    "options": "Quality Inspection Template",
    "description": "Readings the worker or a device records before the stage can pass",
    "depends_on": "inspection",
-   "mandatory_depends_on": "eval:doc.inspection === 'Manual'"
+   "mandatory_depends_on": "inspection"
   },
   {
    "fieldname": "column_break_inspection",
@@ -91,11 +96,40 @@
    "default": "1",
    "depends_on": "inspection",
    "description": "1: every unit. 3: the 3rd, 6th, 9th unit of the order, in the order they arrive"
+  },
+  {
+   "fieldname": "auto_pass",
+   "fieldtype": "Check",
+   "label": "Passed Measurement Closes the Stage",
+   "default": "0",
+   "depends_on": "eval:doc.inspection === 'Device'",
+   "description": "Off: the worker presses «Stage Passed» after the measurement"
+  },
+  {
+   "fieldname": "buttons_section",
+   "fieldtype": "Section Break",
+   "label": "Post Buttons"
+  },
+  {
+   "fieldname": "allow_repair",
+   "fieldtype": "Check",
+   "label": "Button: Send to Repair",
+   "default": "1"
+  },
+  {
+   "fieldname": "allow_cancel",
+   "fieldtype": "Check",
+   "label": "Button: Cancel the Stage",
+   "default": "1"
+  },
+  {
+   "fieldname": "column_break_buttons",
+   "fieldtype": "Column Break"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-26 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Process Route Stage",

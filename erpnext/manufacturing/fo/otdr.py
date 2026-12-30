@@ -3,7 +3,7 @@ from frappe import _
 from frappe.utils import flt, get_datetime
 
 from erpnext.devices import spool_qc
-from erpnext.manufacturing.flow import actions, breaks, engine, routes
+from erpnext.manufacturing.flow import actions, breaks, buttons, engine, routes
 
 
 def _unit_for(identifier):
@@ -50,14 +50,24 @@ def _source_batch(unit):
 def _measure(unit_name, workplace, employee, payload, cfg, log):
 	row = _ensure_open(unit_name, workplace.name, employee)
 	unit = frappe.get_doc("Production Unit", unit_name)
-	qi = spool_qc.build_quality_inspection(unit.item_code, payload, cfg, log, batch_no=_source_batch(unit))
+	stage = routes.stage(unit.route, row.stage_no)
+	if not stage.inspection_template:
+		frappe.throw(_("Stage {0} has no measurement").format(stage.stage_name))
+	qi = spool_qc.build_quality_inspection(
+		unit.item_code,
+		payload,
+		cfg,
+		log,
+		batch_no=_source_batch(unit),
+		template=stage.inspection_template,
+	)
 	if not qi:
 		return None
 	qi.flags.ignore_permissions = True
 	qi.insert()
 	qi.submit()
 	_record(unit_name, row.name, qi)
-	if qi.status == "Accepted":
+	if qi.status == "Accepted" and stage.auto_pass:
 		engine.finish_stage(unit_name, "Passed", quality_inspection=qi.name, employee=employee)
 	return qi
 
@@ -75,7 +85,11 @@ def handle_measurement(e):
 	workplace = e.get("workplace")
 	unit = frappe.get_doc("Production Unit", unit_name)
 	row = engine.open_row(unit)
-	if row and row.workplace != workplace.name and engine.break_stage(unit, row):
+	if (
+		row
+		and row.workplace != workplace.name
+		and buttons.measured_on(unit, routes.stage(unit.route, row.stage_no))
+	):
 		log("Length measured while the unit is on another stage", unit=unit_name, stage=row.stage_name)
 		return _skipped("length_only", unit=unit_name)
 	cfg = spool_qc._get_config(workplace.get("otdr_configuration"))

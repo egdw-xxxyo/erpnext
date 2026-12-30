@@ -13,9 +13,12 @@
   "uom",
   "column_break_component",
   "stage_no",
+  "stage_name",
   "warehouse",
   "source_warehouse",
   "from_rejected",
+  "returned",
+  "returned_to",
   "rewound_from",
   "rewound_row",
   "reserved",
@@ -74,6 +77,14 @@
    "columns": 1
   },
   {
+   "fieldname": "stage_name",
+   "fieldtype": "Data",
+   "label": "Stage",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
    "fieldname": "warehouse",
    "fieldtype": "Link",
    "label": "Warehouse",
@@ -92,6 +103,21 @@
    "fieldname": "from_rejected",
    "fieldtype": "Check",
    "label": "From Reject"
+  },
+  {
+   "fieldname": "returned",
+   "fieldtype": "Check",
+   "label": "Returned to Stock",
+   "read_only": 1,
+   "description": "The unit was scrapped, this component survived and went back to stock"
+  },
+  {
+   "fieldname": "returned_to",
+   "fieldtype": "Link",
+   "label": "Returned To",
+   "options": "Warehouse",
+   "read_only": 1,
+   "depends_on": "returned"
   },
   {
    "fieldname": "rewound_from",
@@ -122,7 +148,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-26 15:20:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Production Unit Component",

@@ -160,7 +160,41 @@ def _resolve_serial_no(value: str) -> dict | None:
 		"bpak": bpak_info,
 		"quality_inspections": qi_rows,
 		"additional_attributes": _serial_additional_attributes(sn["name"]),
+		"movements": _serial_movements(sn["name"]),
 	}
+
+
+_PARTY_FIELD = {
+	"Delivery Note": "customer",
+	"Sales Invoice": "customer",
+	"Purchase Receipt": "supplier",
+	"Purchase Invoice": "supplier",
+	"Stock Entry": "stock_entry_type",
+}
+
+
+def _serial_movements(serial_no: str) -> list[dict]:
+	"""Every stock move of the serial, oldest first; `balance` counts posted moves only."""
+	rows = frappe.db.sql(
+		"""
+		SELECT sbb.posting_datetime, sbb.voucher_type, sbb.voucher_no, sbb.type_of_transaction,
+			sbe.warehouse, sbb.docstatus
+		FROM `tabSerial and Batch Entry` sbe
+		JOIN `tabSerial and Batch Bundle` sbb ON sbb.name = sbe.parent
+		WHERE sbe.serial_no = %(s)s AND sbb.is_cancelled = 0 AND sbb.docstatus < 2
+		ORDER BY sbb.posting_datetime, sbb.creation
+		""",
+		{"s": serial_no},
+		as_dict=True,
+	)
+	balance = 0
+	for row in rows:
+		field = _PARTY_FIELD.get(row.voucher_type)
+		row.party = frappe.db.get_value(row.voucher_type, row.voucher_no, field) if field else None
+		if row.docstatus == 1:
+			balance += {"Inward": 1, "Outward": -1}.get(row.type_of_transaction, 0)
+		row.balance = balance
+	return rows
 
 
 def _serial_additional_attributes(serial_no: str) -> list[dict]:

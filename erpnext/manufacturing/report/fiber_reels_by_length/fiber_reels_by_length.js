@@ -55,13 +55,23 @@ frappe.query_reports["Fiber Reels by Length"] = {
 		{ fieldname: "manufacturer", label: __("Manufacturer"), fieldtype: "Link", options: "Manufacturer" },
 		{ fieldname: "supplier", label: __("Supplier"), fieldtype: "Link", options: "Supplier" },
 		{
-			fieldname: "thickness",
-			label: __("Thickness"),
+			fieldname: "attribute",
+			label: __("Attribute"),
+			fieldtype: "Link",
+			options: "Item Attribute",
+			default: "Товщина волокна",
+			on_change: () => {
+				frappe.query_report.set_filter_value("attribute_value", []);
+			},
+		},
+		{
+			fieldname: "attribute_value",
+			label: __("Attribute Value"),
 			fieldtype: "MultiSelectList",
 			get_data: (txt) =>
 				frappe.xcall(
-					"erpnext.manufacturing.report.fiber_reels_by_length.fiber_reels_by_length.thickness_options",
-					{ txt }
+					"erpnext.manufacturing.report.fiber_reels_by_length.fiber_reels_by_length.attribute_options",
+					{ attribute: frappe.query_report.get_filter_value("attribute"), txt }
 				),
 		},
 		{ fieldname: "min_km", label: __("Length from, km"), fieldtype: "Float" },

@@ -22,3 +22,7 @@ def run(e):
 	if not e.params.label_template:
 		return e.unit.serial_no and labels.print_serial_label(e.unit.serial_no, e.row.workplace)
 	return labels.print_stage_label(e.unit, e.row, e.params.label_template)
+
+
+def prints(e):
+	return labels.planned(e.params.label_template, e.item_code, e.workplace)

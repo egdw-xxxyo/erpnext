@@ -21,6 +21,9 @@
   "parent_name",
   "scanner",
   "scan_log_entry",
+  "workplace",
+  "printer_substitution",
+  "scanned_on",
   "raw_data",
   "preview_section",
   "preview_html",
@@ -144,6 +147,30 @@
    "description": "The scan whose script queued this label (Scanner Scan Log Entry)"
   },
   {
+   "fieldname": "workplace",
+   "fieldtype": "Link",
+   "label": "Workplace",
+   "options": "Workplace",
+   "read_only": 1,
+   "search_index": 1,
+   "description": "The production post that printed the label"
+  },
+  {
+   "fieldname": "printer_substitution",
+   "fieldtype": "Link",
+   "label": "Printer Substitution",
+   "options": "Printer Substitution",
+   "read_only": 1,
+   "search_index": 1,
+   "description": "Printed on a temporary printer: the post scans the label before the next step"
+  },
+  {
+   "fieldname": "scanned_on",
+   "fieldtype": "Datetime",
+   "label": "Label Scanned On",
+   "read_only": 1
+  },
+  {
    "fieldname": "raw_data",
    "fieldtype": "Code",
    "label": "Raw Data",
@@ -213,7 +240,7 @@
  "allow_comments": 0,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-25 12:00:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Devices",
  "name": "Print Job",

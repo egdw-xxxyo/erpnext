@@ -64,6 +64,7 @@
   "repair_note",
   "components_section",
   "components",
+  "nonconforming",
   "stages_section",
   "stages",
   "genealogy_section",
@@ -250,6 +251,14 @@
    "read_only": 1
   },
   {
+   "fieldname": "nonconforming",
+   "fieldtype": "Table",
+   "label": "Nonconforming Parts",
+   "options": "Production Unit Nonconformity",
+   "read_only": 1,
+   "description": "Parts written off at a stage over the norm: found unfit before installing"
+  },
+  {
    "fieldname": "stages_section",
    "fieldtype": "Section Break",
    "label": "Stages"
@@ -275,7 +284,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-22 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Production Unit",

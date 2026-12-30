@@ -12,6 +12,9 @@ class ProductionUnit(Document):
 		from erpnext.manufacturing.doctype.production_unit_component.production_unit_component import (
 			ProductionUnitComponent,
 		)
+		from erpnext.manufacturing.doctype.production_unit_nonconformity.production_unit_nonconformity import (
+			ProductionUnitNonconformity,
+		)
 		from erpnext.manufacturing.doctype.production_unit_stage.production_unit_stage import (
 			ProductionUnitStage,
 		)
@@ -27,6 +30,7 @@ class ProductionUnit(Document):
 		material_qty: DF.Float
 		merged_into: DF.Link | None
 		next_stage: DF.Int
+		nonconforming: DF.Table[ProductionUnitNonconformity]
 		production_line: DF.Link | None
 		rewound_from: DF.Link | None
 		repair_note: DF.SmallText | None
@@ -46,6 +50,14 @@ class ProductionUnit(Document):
 		stock_entry: DF.Link | None
 		was_repaired: DF.Check
 		work_order: DF.Link | None
+
+	def before_save(self):
+		unnamed = [row for row in self.components if row.stage_no and not row.stage_name]
+		if not (self.route and unnamed):
+			return
+		names = {row.idx: row.stage_name for row in frappe.get_cached_doc("Process Route", self.route).stages}
+		for row in unnamed:
+			row.stage_name = names.get(row.stage_no)
 
 	def on_trash(self):
 		if self.status != "Free" or self.stages:

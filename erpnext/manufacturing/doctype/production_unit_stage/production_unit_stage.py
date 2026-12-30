@@ -8,6 +8,8 @@ class ProductionUnitStage(Document):
 		from frappe.types import DF
 
 		attempt: DF.Int
+		checklist: DF.Link | None
+		checklist_ticks: DF.JSON | None
 		employee: DF.Link | None
 		employee_name: DF.Data | None
 		finished_on: DF.Datetime | None

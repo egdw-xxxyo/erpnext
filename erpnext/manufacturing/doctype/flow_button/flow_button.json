@@ -1,0 +1,174 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Manufacturing",
+ "name": "Flow Button",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "modified": "2026-12-26 10:00:00.000000",
+ "states": [],
+ "links": [],
+ "field_order": [
+  "button_name",
+  "enabled",
+  "style",
+  "column_break_main",
+  "command",
+  "description",
+  "asks_section",
+  "asks",
+  "quantity_label",
+  "confirm",
+  "column_break_asks",
+  "prompt",
+  "confirm_label",
+  "outcome_section",
+  "outcome"
+ ],
+ "fields": [
+  {
+   "fieldname": "button_name",
+   "fieldtype": "Data",
+   "label": "Button Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "style",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Problem\nOrdinary",
+   "default": "Problem",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Problem: shown on the «Defect» card. Ordinary: next to «Stage Passed»"
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "command",
+   "fieldtype": "Data",
+   "label": "Command Barcode",
+   "unique": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Print this barcode to press the button with a handheld scanner"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "asks_section",
+   "fieldtype": "Section Break",
+   "label": "What the Worker Answers"
+  },
+  {
+   "fieldname": "asks",
+   "fieldtype": "Select",
+   "label": "Ask For",
+   "options": "\nQuantity\nPart\nReason",
+   "in_list_view": 1,
+   "description": "Empty: the button works at once"
+  },
+  {
+   "fieldname": "quantity_label",
+   "fieldtype": "Data",
+   "label": "Quantity Label",
+   "depends_on": "eval:['Quantity', 'Part'].includes(doc.asks)"
+  },
+  {
+   "fieldname": "confirm",
+   "fieldtype": "Small Text",
+   "label": "Confirmation Question",
+   "depends_on": "eval:!doc.asks",
+   "description": "Asked before the button works. Empty: no question"
+  },
+  {
+   "fieldname": "column_break_asks",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "prompt",
+   "fieldtype": "Small Text",
+   "label": "Hint",
+   "depends_on": "asks",
+   "description": "Shown to the worker while the button waits for the answer"
+  },
+  {
+   "fieldname": "confirm_label",
+   "fieldtype": "Data",
+   "label": "Confirm Button Label",
+   "depends_on": "asks",
+   "description": "Empty: the name of the button"
+  },
+  {
+   "fieldname": "outcome_section",
+   "fieldtype": "Section Break",
+   "label": "Afterwards"
+  },
+  {
+   "fieldname": "outcome",
+   "fieldtype": "Select",
+   "label": "Then the Unit",
+   "options": "Stays on the Stage\nGoes to Repair",
+   "default": "Stays on the Stage",
+   "reqd": 1,
+   "in_list_view": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Manufacturing Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Manufacturing User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "autoname": "field:button_name",
+ "naming_rule": "By fieldname",
+ "allow_rename": 1,
+ "title_field": "button_name",
+ "search_fields": "description",
+ "track_changes": 1
+}

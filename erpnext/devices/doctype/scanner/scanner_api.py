@@ -176,6 +176,9 @@ def _kept_frame(scanner_name, state):
 	if not workplace and not state.get("subflow"):
 		return None
 	script = _get_workplace_script(workplace) if workplace == state.get("workplace") else None
+	held = _held_frame(script, workplace, state) if script and not state.get("subflow") else None
+	if held:
+		return held
 	declared = _declared_context_fields(script.name, None) if script and not state.get("subflow") else {}
 	kept = {
 		key: value
@@ -186,6 +189,14 @@ def _kept_frame(scanner_name, state):
 		_clear_state(scanner_name)
 		return None
 	return {"state": _subflow_initial_state(script.name), "context": kept, "rev": state.get("rev")}
+
+
+def _held_frame(script, workplace, state):
+	from erpnext.devices import builtin_flows
+
+	builtin = builtin_flows.named(script.name)
+	hold = builtin and builtin.get("hold_on_timeout")
+	return {**state, "updated_at": time.time()} if hold and hold(workplace, state) else None
 
 
 def _read_rev(scanner_name):
@@ -414,7 +425,11 @@ def handle_scan(scanner_key: str | None = None, data: str | None = None):
 		frappe.response["http_status_code"] = 403
 		return _resp(success=False, error="Invalid or inactive scanner key")
 
-	return fit_display(scanner, run_scan(scanner, data))
+	from erpnext.devices import scanner_relay
+
+	target = scanner_relay.route(scanner, data)
+	frappe.flags.relayed_from = scanner.name if target.name != scanner.name else None
+	return fit_display(scanner, run_scan(target, data))
 
 
 def _fit(text, cols, rows):
@@ -678,7 +693,7 @@ def _get_workplace_script(workplace):
 	builtin = builtin_flows.named(name)
 	if builtin:
 		return builtin_flows.script_row(builtin)
-	return frappe.db.get_value("Workplace Script", name, ["name", "script"], as_dict=True)
+	return frappe.db.get_value("Workplace Script", name, ["name", "script", "otdr_session"], as_dict=True)
 
 
 def _impersonate(employee_name):
@@ -701,6 +716,7 @@ def _create_scan_log(scanner, data, scanner_state=None):
 		raw_data=data,
 		status="Processing",
 		scanner_state=scanner_state,
+		relayed_from=frappe.flags.relayed_from,
 	)
 	frappe.db.commit()
 	return row_name
@@ -883,10 +899,23 @@ def _resp(success=True, **kwargs):
 # ---------------------------------------------------------------------------
 
 
+def _holds_stage(row):
+	raw = frappe.cache().get_value(_state_key(row.name))
+	state = json.loads(raw) if raw else None
+	if not state or not row.workplace or state.get("subflow") or state.get("workplace") != row.workplace:
+		return False
+	script = _get_workplace_script(row.workplace)
+	return bool(script and _held_frame(script, row.workplace, state))
+
+
 def expire_scanner_sessions():
+	from erpnext.devices import scanner_relay
+
 	now = time.time()
 	scanners = frappe.get_all(
-		"Scanner", filters={"is_active": 1}, fields=["name", "scanner_configuration", "employee", "workplace"]
+		"Scanner",
+		filters={"is_active": 1},
+		fields=["name", "scanner_configuration", "employee", "workplace", "fixed_workplace"],
 	)
 
 	for row in scanners:
@@ -902,9 +931,16 @@ def expire_scanner_sessions():
 		last_active_raw = frappe.cache().get_value(_last_active_key(scanner_name))
 		last_active = float(last_active_raw) if last_active_raw else None
 
-		if last_active is not None and (now - last_active) > idle_timeout:
-			if row.employee or row.workplace:
-				frappe.db.set_value("Scanner", scanner_name, {"employee": None, "workplace": None})
+		if last_active is not None and (now - last_active) > idle_timeout and not _holds_stage(row):
+			if row.employee or (row.workplace and not row.fixed_workplace):
+				frappe.db.set_value(
+					"Scanner",
+					scanner_name,
+					{"employee": None, "relay_to": None}
+					if row.fixed_workplace
+					else {"employee": None, "workplace": None},
+				)
+				scanner_relay.detach(scanner_name)
 				frappe.logger().info(
 					f"Scanner session expired: {scanner_name} (idle {int(now - last_active)}s > {idle_timeout}s)"
 				)

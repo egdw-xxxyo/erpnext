@@ -8,6 +8,7 @@
  "field_order": [
   "operation",
   "event",
+  "button",
   "action",
   "params"
  ],
@@ -25,8 +26,17 @@
    "fieldname": "event",
    "fieldtype": "Select",
    "label": "Event",
-   "options": "Component\nStart\nBefore Pass\nAfter Pass\nMeasured\nRepair\nBreak",
+   "options": "Component\nStart\nBefore Pass\nAfter Pass\nMeasured\nRepair\nButton\nBlank Rejected",
    "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "button",
+   "fieldtype": "Link",
+   "label": "Post Button",
+   "options": "Flow Button",
+   "depends_on": "eval:doc.event === 'Button'",
    "in_list_view": 1,
    "columns": 2
   },
@@ -47,7 +57,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-09 22:00:00.000000",
+ "modified": "2026-12-26 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Manufacturing",
  "name": "Process Route Hook",

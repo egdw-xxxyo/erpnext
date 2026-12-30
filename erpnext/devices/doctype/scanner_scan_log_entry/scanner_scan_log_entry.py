@@ -10,6 +10,7 @@ class ScannerScanLogEntry(Document):
 		error_message: DF.SmallText | None
 		prompt: DF.SmallText | None
 		raw_data: DF.Data | None
+		relayed_from: DF.Link | None
 		resolved_action: DF.Data | None
 		result_message: DF.SmallText | None
 		status: DF.Literal["Processing", "Success", "Error", "Command"]

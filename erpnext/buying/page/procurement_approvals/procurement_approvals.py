@@ -1,14 +1,29 @@
+from collections import Counter, defaultdict
+from decimal import Decimal
+from functools import reduce
+
 import frappe
 from frappe import _
 from frappe.model.workflow import get_transitions, has_approval_access
+from frappe.query_builder.functions import Count
+from frappe.query_builder.terms import ParameterizedValueWrapper
+from frappe.utils import getdate, nowdate
 
 from erpnext.accounts import payment_request_approval
 from erpnext.accounts.payment_workflow_reason import REASON_FIELD as PAYMENT_REASON_FIELD
 from erpnext.accounts.payment_workflow_reason import apply_workflow
 from erpnext.buying.order_justification import FIELD as JUSTIFICATION_FIELD
+from erpnext.buying.page.procurement_approvals.approval_history import (
+	APPROVED,
+	HISTORY_STATES,
+	get_activities,
+)
 from erpnext.buying.procurement_final_approval import (
+	APPROVAL_USER_FIELDS,
 	FINAL_APPROVAL_STATE,
 	FINAL_APPROVER_ROLE,
+	SNAPSHOT_FIELD,
+	VOTES_FIELD,
 	get_document_approved_users,
 	get_document_final_approvers,
 	has_administrator_approval,
@@ -25,11 +40,15 @@ STAGE_ROLES = {DEPARTMENT_STATE: DEPARTMENT_HEAD_ROLE, FINAL_APPROVAL_STATE: FIN
 DECISIONS = (REJECT_ACTION, RETURN_ACTION, "Погодити")
 ACTION_DOCTYPE = "Workflow Action"
 PREVIEW_LIMIT = 4
+HISTORY_PAGE_SIZES = (10, 20, 50, 100)
 
 
 @frappe.whitelist(methods=["GET"])
 def get_queue():
-	return [_card(doc, approval, unseen, allowed) for doc, approval, unseen, allowed in _pending_approvals()]
+	return [
+		_card(doc, approval.name, unseen, allowed) | {"queued_at": approval.creation}
+		for doc, approval, unseen, allowed in _pending_approvals()
+	]
 
 
 @frappe.whitelist(methods=["GET"])
@@ -48,7 +67,7 @@ def _pending_approvals(unseen_only=False):
 			"reference_doctype": ["in", DOCTYPES],
 			"workflow_state": ["in", states],
 		},
-		fields=["name", "reference_doctype", "reference_name", "workflow_state"],
+		fields=["name", "reference_doctype", "reference_name", "workflow_state", "creation"],
 		order_by="creation desc, name desc",
 	)
 	if not actions:
@@ -79,7 +98,183 @@ def _pending_approvals(unseen_only=False):
 		allowed = _decisions(doc, roles)
 		if not allowed:
 			continue
-		yield doc, action.name, unseen, allowed
+		yield doc, action, unseen, allowed
+
+
+@frappe.whitelist(methods=["GET"])
+def get_history(status: str, page: int = 1, page_size: int = HISTORY_PAGE_SIZES[0]):
+	_check_access()
+	if status not in HISTORY_STATES:
+		frappe.throw(_("Select an approval history status."))
+	if page_size not in HISTORY_PAGE_SIZES:
+		page_size = HISTORY_PAGE_SIZES[0]
+	queries = []
+	for doctype in DOCTYPES:
+		query = _history_query(doctype, status, ["name", "modified"], run=False, limit=0)
+		if query:
+			queries.append(query.select(ParameterizedValueWrapper(doctype).as_("doctype")))
+
+	total = 0
+	references = []
+	if queries:
+		history = reduce(lambda left, right: left.union_all(right), queries).as_("approval_history")
+		# Use the same permission-filtered rows for the count and for navigation.
+		total = frappe.qb.from_(history).select(Count("*")).run()[0][0]
+		total_pages = (total + page_size - 1) // page_size
+		page = min(max(1, page), max(1, total_pages))
+		references = (
+			frappe.qb.from_(history)
+			.select(history.name, history.doctype)
+			.orderby(history.modified, history.name, history.doctype, order=frappe.qb.desc)
+			.limit(page_size)
+			.offset((page - 1) * page_size)
+			.run(as_dict=True)
+		)
+	else:
+		page, total_pages = 1, 0
+
+	cards = []
+	docs = defaultdict(dict)
+	for row in references:
+		doc = _read_doc(row.doctype, row.name)
+		if doc and doc.workflow_state in HISTORY_STATES[status] and doc.docstatus != 2:
+			docs[row.doctype][row.name] = doc
+			cards.append(_card(doc, None, False, []) | {"state": doc.workflow_state})
+
+	activities = {doctype: get_activities(doctype, documents) for doctype, documents in docs.items()}
+	for card in cards:
+		card["activity"] = [
+			event | {"actor": _full_name(event["actor"])}
+			for event in activities[card["doctype"]][card["name"]]
+		]
+	return {
+		"cards": cards,
+		"page": page,
+		"page_size": page_size,
+		"page_sizes": HISTORY_PAGE_SIZES,
+		"total": total,
+		"total_pages": total_pages,
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_statistics(year: int | None = None):
+	_check_access()
+	counts = Counter()
+	amounts = defaultdict(Decimal)
+	totals = defaultdict(Decimal)
+	approvals = defaultdict(Counter)
+	current_year = getdate(nowdate()).year
+	first_year = current_year - 1
+	monthly_counts = defaultdict(Counter)
+	monthly_amounts = defaultdict(lambda: defaultdict(Decimal))
+	monthly_totals = defaultdict(lambda: defaultdict(Decimal))
+	monthly_approvals = defaultdict(lambda: defaultdict(Counter))
+	missing_dates = 0
+	for doctype in DOCTYPES:
+		final_fields = (
+			[payment_request_approval.SNAPSHOT, payment_request_approval.VOTES]
+			if doctype == PAYMENT_REQUEST
+			else [SNAPSHOT_FIELD, VOTES_FIELD, *APPROVAL_USER_FIELDS]
+		)
+		fields = ["name", "currency", "grand_total", *final_fields]
+		start = 0
+		while rows := _history_query(doctype, "approved", fields, start=start, page_length=100):
+			activities = get_activities(
+				doctype, {row.name: frappe._dict(row, doctype=doctype) for row in rows}
+			)
+			for row in rows:
+				events = activities[row.name]
+				approved_at = next(
+					(event["at"] for event in reversed(events) if event["state"] == APPROVED), None
+				)
+				month = None
+				if not approved_at:
+					missing_dates += 1
+				elif approved_at.year <= current_year:
+					month = approved_at.strftime("%Y-%m")
+					monthly_counts[month][doctype] += 1
+					first_year = min(first_year, approved_at.year)
+				counts[doctype] += 1
+				if row.currency and row.grand_total is not None:
+					amount = Decimal(str(row.grand_total))
+					amounts[doctype, row.currency] += amount
+					totals[row.currency] += amount
+					if month:
+						monthly_amounts[month][doctype, row.currency] += amount
+						monthly_totals[month][row.currency] += amount
+				for user in {event["actor"] for event in events if event["approved"] and event["actor"]}:
+					approvals[user][doctype] += 1
+					if month:
+						monthly_approvals[month][user][doctype] += 1
+			if len(rows) < 100:
+				break
+			start += len(rows)
+
+	year = min(max(year if year is not None else current_year, first_year), current_year)
+	months = [f"{year:04d}-{number:02d}" for number in range(1, 13)]
+	approver_names = {user: _full_name(user) for user in approvals}
+	return {
+		"total": counts.total(),
+		"amounts": _currency_amounts(totals),
+		"by_type": _type_statistics(counts, amounts),
+		"year": year,
+		"first_year": first_year,
+		"last_year": current_year,
+		"by_month": [
+			{
+				"month": month,
+				"total": monthly_counts[month].total(),
+				"amounts": _currency_amounts(monthly_totals[month]),
+				"by_type": _type_statistics(monthly_counts[month], monthly_amounts[month]),
+				"by_approver": _approver_statistics(monthly_approvals[month], approver_names),
+			}
+			for month in months
+		],
+		"missing_approval_dates": missing_dates,
+		"by_approver": _approver_statistics(approvals, approver_names),
+	}
+
+
+def _approver_statistics(approvals, names):
+	return [
+		{"name": names[user], "total": entries.total(), "counts": entries}
+		for user, entries in sorted(approvals.items(), key=lambda item: (-item[1].total(), item[0]))
+	]
+
+
+def _currency_amounts(totals):
+	return [{"currency": currency, "amount": amount} for currency, amount in sorted(totals.items())]
+
+
+def _type_statistics(counts, amounts):
+	return [
+		{
+			"doctype": doctype,
+			"count": counts[doctype],
+			"amounts": _currency_amounts(
+				{currency: amount for (group, currency), amount in amounts.items() if group == doctype}
+			),
+		}
+		for doctype in DOCTYPES
+	]
+
+
+def _history_query(doctype, status, fields, **options):
+	try:
+		return frappe.get_list(
+			doctype,
+			filters={
+				"workflow_state": ["in", HISTORY_STATES[status]],
+				"docstatus": ["!=", 2],
+			},
+			fields=fields,
+			order_by="modified desc, name desc",
+			**options,
+		)
+	except frappe.PermissionError:
+		frappe.clear_last_message()
+		return []
 
 
 @frappe.whitelist(methods=["POST"])

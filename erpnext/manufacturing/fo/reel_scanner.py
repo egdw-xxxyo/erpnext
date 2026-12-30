@@ -207,8 +207,7 @@ def pick(e):
 	if e.scan_type != "batch":
 		frappe.throw(_("Scan the fiber reel"))
 	batch_qc.check_inspectable(e.doc.name)
-	found = batches.inspection_stage(e.doc.item, _workplace(e))
-	e.state.set(MEASURE, {"reel": e.doc.name, batches.TEMPLATE: found.stage.inspection_template})
+	e.state.set(MEASURE, {"reel": e.doc.name, **batches.opened(e.doc, _workplace(e), DONE)})
 	return _reply(_("Reel {0}").format(e.doc.name), _("Enter the readings and finish"))
 
 
@@ -220,7 +219,7 @@ def measure(e):
 		return _reply(_("Cancelled"), _("Scan the fiber reel"))
 	if command != DONE:
 		frappe.throw(_("Enter the readings and finish"))
-	result = batches.record(reel, _workplace(e), readings_of(e.state.context))
+	result = batches.record(reel, _workplace(e), readings_of(e.state.context), employee=e.scanner.employee)
 	e.state.set(PICK, {})
 	verdict = _("Passed", context="Batch") if result.passed else _("Failed", context="Batch")
 	return {

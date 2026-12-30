@@ -627,6 +627,11 @@ def print_label(print_job_name, label_printer=None):
 
 		is_mock = printer.mock_printing
 
+		# Release every lock before talking to the printer: a job queued in this request
+		# still holds the PJ- naming series row, and a slow or dead printer would block
+		# all other Print Jobs on the site (box labels, QC labels) until lock wait timeout.
+		frappe.db.commit()
+
 		if not is_mock:
 			t0 = time.monotonic()
 			_send_pcx_label(printer, pcx_data, size, copies=job.copies or 1)

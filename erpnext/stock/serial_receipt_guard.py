@@ -4,6 +4,10 @@ A draft Purchase Receipt already creates its Serial Nos as Active in the target 
 stock check of an outbound document trusts that warehouse. So a unit can leave on a Delivery Note
 before its receipt is submitted; the receipt posted later puts it back into stock on paper. Both
 hooks here compare the posted movements of each serial instead.
+
+An outbound document needs the last posted move of each serial to be an inward one. Serials shipped
+before this guard existed and received afterwards end with that late receipt: stock already treats them
+as on hand, and so does this check. `block_receipt_after_shipment` stops new receipts of that kind.
 """
 
 import frappe
@@ -40,6 +44,35 @@ def net_movements(serials, until, exclude_voucher=None):
 	return {row.serial_no: int(row.net or 0) for row in rows}
 
 
+def last_moves(serials, until, exclude_voucher=None):
+	"""`{serial: type_of_transaction}` of the last posted bundle up to `until`; at one instant an inward
+	sorts last, so a transfer leaves the serial in stock. A serial never moved is absent."""
+	if not serials:
+		return {}
+	rows = frappe.db.sql(
+		"""
+		SELECT serial_no, type_of_transaction FROM (
+			SELECT sbe.serial_no, sbb.type_of_transaction,
+				ROW_NUMBER() OVER (
+					PARTITION BY sbe.serial_no
+					ORDER BY sbb.posting_datetime DESC, sbb.type_of_transaction = 'Inward' DESC,
+						sbb.creation DESC
+				) AS rn
+			FROM `tabSerial and Batch Entry` sbe
+			JOIN `tabSerial and Batch Bundle` sbb ON sbb.name = sbe.parent
+			WHERE sbe.serial_no IN %(serials)s
+			  AND sbb.docstatus = 1 AND sbb.is_cancelled = 0
+			  AND sbb.posting_datetime <= %(until)s
+			  AND sbb.voucher_no != %(exclude)s
+		) moves
+		WHERE rn = 1
+		""",
+		{"serials": list(serials), "until": until, "exclude": exclude_voucher or ""},
+		as_dict=True,
+	)
+	return {row.serial_no: row.type_of_transaction for row in rows}
+
+
 def _draft_receipts(serials):
 	return frappe.db.sql_list(
 		"""
@@ -60,8 +93,8 @@ def block_unreceived(doc, method=None):
 	serials = delivered_serials(doc)
 	if not serials:
 		return
-	net = net_movements(serials, _posting_datetime(doc), exclude_voucher=doc.name)
-	missing = sorted(s for s in serials if net.get(s, 0) < 1)
+	last = last_moves(serials, _posting_datetime(doc), exclude_voucher=doc.name)
+	missing = sorted(s for s in serials if last.get(s) != "Inward")
 	if not missing:
 		return
 	message = _("Serial numbers are not received yet on {0}: {1}").format(
