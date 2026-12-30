@@ -26,7 +26,7 @@ app_include_js = [
 	"erpnext.bundle.js",
 	"/assets/erpnext/js/custom/todo_planner.js",
 	"sales_order_production_route.bundle.js",
-	"/assets/erpnext/js/custom/sales_order_cards.js",
+	"sales_order_cards.bundle.js",
 	"/assets/erpnext/js/custom/doc_help.js",
 	"/assets/erpnext/js/custom/helper_guide.js",
 ]
@@ -770,6 +770,7 @@ doc_events = {
 			"erpnext.stock.doctype.bpak.bpak.create_bpaks_on_so_submit",
 			"erpnext.selling.doctype.sales_order.production_route.initialize",
 		],
+		"on_submit": "erpnext.selling.doctype.sales_order.production_route.assign_initial_review",
 		"validate": [
 			"erpnext.crm.utils.set_military_unit_from_party",
 			"erpnext.selling.quotation_rules.validate_sales_order_against_quotation",
@@ -882,6 +883,7 @@ doc_events = {
 	# a unit waiting for packing is stock but not sellable
 	"Delivery Note": {
 		"before_submit": [
+			"erpnext.selling.doctype.sales_order.production_route.validate_operational_release",
 			"erpnext.manufacturing.packing.block_unpacked_delivery",
 			# a serial ships only after the receipt that brought it in is posted
 			"erpnext.stock.serial_receipt_guard.block_unreceived",
@@ -944,7 +946,10 @@ doc_events = {
 	},
 	"Sales Invoice": {
 		"validate": "erpnext.stock.package_shipping.validate_whole_packages",
-		"before_submit": "erpnext.stock.serial_receipt_guard.block_unreceived",
+		"before_submit": [
+			"erpnext.selling.doctype.sales_order.production_route.validate_operational_release",
+			"erpnext.stock.serial_receipt_guard.block_unreceived",
+		],
 		"on_submit": [
 			"erpnext.regional.italy.utils.sales_invoice_on_submit",
 			"erpnext.stock.package_shipping.mark_shipped",

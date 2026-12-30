@@ -5,7 +5,8 @@
 	const api = "erpnext.selling.doctype.sales_order.list_cards";
 	const escape = frappe.utils.escape_html;
 	const dash = "—";
-	const animations = new WeakMap();
+	const fulfillment = erpnext.sales_order_fulfillment;
+	const { labels, metric, reveal } = fulfillment;
 
 	frappe.router.list_views_route[route] = view;
 
@@ -42,75 +43,9 @@
 		return `<div><dt>${text(label)}</dt><dd>${text(value || dash)}</dd></div>`;
 	}
 
-	function metric(label, value, caption) {
-		const progress = value == null ? "" : Math.max(0, Math.min(100, Number(value)));
-		return `<span class="sales-order-card-metric">
-			<span class="sales-order-progress-caption"><span>${text(label)}</span><strong>${text(caption)}</strong></span>
-			<progress max="100" value="${progress === "" ? 0 : progress}" aria-label="${text(
-			label
-		)}" aria-valuetext="${text(caption)}" ${progress === "" ? "hidden" : ""}></progress>
-		</span>`;
-	}
-
-	function percent_metric(label, value) {
-		const amount = value == null || value === "" ? NaN : Number(value);
-		return Number.isFinite(amount)
-			? metric(label, amount, `${format_number(amount, null, 1).replace(/[.,]0$/, "")}%`)
-			: metric(label, null, dash);
-	}
-
 	function metric_button(kind, markup, panel_id) {
 		return `<button type="button" class="sales-order-card-metric-button" data-detail="${kind}"
 			aria-expanded="false" aria-controls="${text(panel_id)}">${markup}</button>`;
-	}
-
-	function reveal(panel, update) {
-		const from = panel.getBoundingClientRect().height;
-		animations.get(panel)?.cancel();
-		update();
-		const to = panel.getBoundingClientRect().height;
-		if (from === to || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-		animations.set(
-			panel,
-			panel.animate(
-				[
-					{ height: `${from}px`, overflow: "hidden" },
-					{ height: `${to}px`, overflow: "hidden" },
-				],
-				{
-					duration: 220,
-					easing: "cubic-bezier(.2,.7,.3,1)",
-				}
-			)
-		);
-	}
-
-	function document_row(row, kind) {
-		const doctype = kind === "billing" ? "Sales Invoice" : "Delivery Note";
-		const name = `<a href="${text(frappe.utils.get_form_link(doctype, row.name))}">${text(row.name)}</a>`;
-		const amounts =
-			kind === "billing"
-				? [currency(row.grand_total, row.currency), currency(row.outstanding_amount, row.currency)]
-				: [row.total_qty == null ? dash : format_number(row.total_qty)];
-		return `<tr><td>${name}</td><td>${text(date(row.posting_date))}</td><td>${text(
-			__(row.status) || dash
-		)}</td>
-			${amounts.map((value) => `<td class="text-right">${text(value)}</td>`).join("")}</tr>`;
-	}
-
-	function document_table(kind) {
-		const headings = [__("Document"), __("Posting Date"), __("Status")];
-		headings.push(
-			...(kind === "billing" ? [__("Grand Total"), __("Outstanding Amount")] : [__("Total Quantity")])
-		);
-		return `<div class="table-responsive"><table class="table sales-order-card-documents"><thead><tr>
-			${headings
-				.map(
-					(label, index) =>
-						`<th scope="col"${index > 2 ? ' class="text-right"' : ""}>${text(label)}</th>`
-				)
-				.join("")}
-			</tr></thead><tbody></tbody></table></div>`;
 	}
 
 	function item_card(item, code) {
@@ -198,7 +133,7 @@
 				const { order } = button.closest("[data-order]").dataset;
 				opened.set(order, [...(opened.get(order) || []), button.dataset.detail || "items"]);
 			}
-			this.packing_observer?.disconnect();
+			this.progress_observer?.disconnect();
 			this.$result
 				.children(".list-row-container")
 				.filter((_, row) => !row.querySelector("header"))
@@ -217,7 +152,7 @@
 					}
 				}
 			}
-			this.observe_packing();
+			this.observe_progress();
 		}
 
 		get_list_row_html(order) {
@@ -228,23 +163,12 @@
 			const id = `sales-order-card-${encodeURIComponent(order.name)}`;
 			const details_id = `${id}-progress`;
 			const items_id = `${id}-items`;
-			const metrics = `<div class="sales-order-progress sales-order-progress-metrics">
-				${metric_button("billing", percent_metric(__("Billed"), order.per_billed), details_id)}
-				${metric_button(
-					"packing",
-					`<span data-packing>${metric(__("Packing", null, "Sales Order"), null, dash)}</span>`,
-					details_id
-				)}
-				${
-					Number(order.skip_delivery_note)
-						? ""
-						: metric_button(
-								"shipping",
-								percent_metric(__("Shipped", null, "Sales Order"), order.per_delivered),
-								details_id
-						  )
-				}
-			</div>`;
+			const values = { shipping: order.per_delivered, billing: order.per_billed };
+			const metrics = `<div class="sales-order-progress sales-order-progress-metrics">${Object.keys(
+				labels
+			)
+				.map((kind) => metric_button(kind, metric(labels[kind](), values[kind]), details_id))
+				.join("")}</div>`;
 			return `<article class="list-row-container sales-order-card" tabindex="0"
 				data-order="${text(order.name)}" data-currency="${text(order.currency || "")}">
 				<div class="sales-order-card-heading">
@@ -290,39 +214,37 @@
 				: this.get_indicator_html(order);
 		}
 
-		observe_packing() {
-			const placeholders = this.$result[0].querySelectorAll("[data-packing]");
+		observe_progress() {
+			const cards = this.$result[0].querySelectorAll("[data-order]:has([data-progress-panel])");
 			const observer = new IntersectionObserver(
 				(entries) => {
-					if (this.packing_observer !== observer) return;
+					if (this.progress_observer !== observer) return;
 					const visible = entries
-						.filter((entry) => entry.isIntersecting)
+						.filter((entry) => entry.isIntersecting && entry.target.isConnected)
 						.map((entry) => entry.target);
 					for (const target of visible) observer.unobserve(target);
 					for (let start = 0; start < visible.length; start += 100) {
-						const nodes = visible.slice(start, start + 100);
-						this.load_packing(nodes);
-						this.load_completion(nodes);
+						const batch = visible.slice(start, start + 100);
+						this.load_progress(batch);
+						this.load_completion(batch);
 					}
 				},
 				{ root: this.$result.closest(".result-container")[0], rootMargin: "150px 0px" }
 			);
-			this.packing_observer = observer;
-			for (const placeholder of placeholders) observer.observe(placeholder);
+			this.progress_observer = observer;
+			for (const card of cards) observer.observe(card);
 		}
 
-		async load_completion(placeholders) {
+		async load_completion(cards) {
 			const by_name = new Map(this.data.map((order) => [order.name, order]));
-			const candidates = placeholders
-				.map((node) => node.closest("[data-order]"))
-				.filter((card) => {
-					const order = by_name.get(card.dataset.order);
-					return (
-						order?.production_route_stage === "Ready for Packing and Invoicing" &&
-						flt(order.per_delivered) >= 100 &&
-						flt(order.per_billed) >= 100
-					);
-				});
+			const candidates = cards.filter((card) => {
+				const order = by_name.get(card.dataset.order);
+				return (
+					order?.production_route_stage === "Ready for Packing and Invoicing" &&
+					flt(order.per_delivered) >= 100 &&
+					flt(order.per_billed) >= 100
+				);
+			});
 			if (!candidates.length) return;
 			try {
 				const completed = new Set(
@@ -348,23 +270,31 @@
 			}
 		}
 
-		async load_packing(placeholders) {
-			const label = __("Packing", null, "Sales Order");
-			const orders = placeholders.map((node) => node.closest("article").dataset.order);
+		async load_progress(cards) {
+			const orders = cards.map((card) => card.dataset.order);
 			try {
-				const summaries = await frappe.xcall(`${api}.get_packing_summaries`, { orders }, "POST", {
-					silent: true,
-				});
-				placeholders.forEach((node, index) => {
-					const sum = summaries?.[orders[index]];
-					if (node.isConnected && sum) {
-						node.innerHTML = metric(label, sum.percent, `${sum.packed} / ${sum.planned}`);
-					}
-				});
+				const { production, packing } = await fulfillment.get_progress_summaries(orders);
+				for (const card of cards) {
+					if (!card.isConnected) continue;
+					const order = card.dataset.order;
+					card.querySelector('[data-detail="production"]').innerHTML = metric(
+						labels.production(),
+						production?.[order]?.percent
+					);
+					card.querySelector('[data-detail="packing"]').innerHTML = fulfillment.packing_metric(
+						packing?.[order]
+					);
+				}
 			} catch {
-				for (const node of placeholders) {
-					if (node.isConnected)
-						node.innerHTML = metric(label, null, __("Unavailable", null, "Sales Order"));
+				for (const card of cards) {
+					if (!card.isConnected) continue;
+					for (const kind of ["production", "packing"]) {
+						card.querySelector(`[data-detail="${kind}"]`).innerHTML = metric(
+							labels[kind](),
+							null,
+							__("Unavailable", null, "Sales Order")
+						);
+					}
 				}
 			}
 		}
@@ -383,9 +313,10 @@
 					section = document.createElement("section");
 					section.className = "sales-order-card-detail-content";
 					section.dataset.detailSection = kind;
+					section.setAttribute("aria-label", labels[kind]());
 					panel.append(section);
 				}
-				for (const child of panel.children) child.hidden = child !== section;
+				for (const child of panel.children) child.hidden = !open || child !== section;
 				panel.classList.toggle("is-open", open);
 				panel.inert = !open;
 			};
@@ -409,69 +340,39 @@
 					const data = await frappe.xcall(`${api}.get_packing_details`, { order }, "GET", {
 						silent: true,
 					});
-					if (!data?.restricted && !erpnext.sales_order_packing)
+					const tree = data?.tree;
+					const has_packing = Boolean(
+						tree?.pallets?.length || tree?.bpaks?.length || tree?.packages?.length
+					);
+					if (has_packing && !erpnext.sales_order_packing)
 						await frappe.require("/assets/erpnext/js/custom/sales_order_packing.js");
 					if (!section.isConnected) return;
 					reveal(panel, () => {
-						if (data?.restricted) {
-							section.textContent = __("Not permitted");
+						if (!has_packing) {
+							fulfillment.render_empty(section, data?.restricted);
 						} else {
 							section.replaceChildren();
-							erpnext.sales_order_packing.mount(
-								$(section),
-								data?.tree,
-								data?.assembly_components
-							);
+							erpnext.sales_order_packing.mount($(section), tree, data?.assembly_components);
 						}
 					});
-				} else {
-					const data = await frappe.xcall(
-						`${api}.get_related_documents`,
-						{ order, kind, start },
-						"GET",
-						{ silent: true }
-					);
+				} else if (kind === "production") {
+					const data = await fulfillment.get_production(order);
 					if (!section.isConnected) return;
-					reveal(panel, () => this.render_documents(section, kind, start, data));
+					reveal(panel, () => fulfillment.render_production(section, data));
+				} else {
+					const data = await fulfillment.get_documents(order, kind, start);
+					if (!section.isConnected) return;
+					reveal(panel, () => fulfillment.render_documents(section, kind, start, data));
 				}
 				section.dataset.loaded = "true";
 			} catch {
 				if (!section.isConnected) return;
 				reveal(panel, () => {
-					section.querySelector("[data-load-documents]")?.remove();
 					if (!start) section.replaceChildren();
-					section.insertAdjacentHTML(
-						"beforeend",
-						`<button type="button" class="btn btn-default btn-sm" data-load-documents="${start}">${text(
-							__("Retry")
-						)}</button>`
-					);
+					fulfillment.action_button(section, start, __("Retry"));
 				});
 			} finally {
 				section.removeAttribute("aria-busy");
-			}
-		}
-
-		render_documents(section, kind, start, data) {
-			const rows = data?.rows || [];
-			if (!start) {
-				if (!rows.length) {
-					section.textContent = data?.restricted ? __("Not permitted") : __("Nothing to show");
-					return;
-				}
-				section.innerHTML = document_table(kind);
-			}
-			section.querySelector("[data-load-documents]")?.remove();
-			section
-				.querySelector("tbody")
-				.insertAdjacentHTML("beforeend", rows.map((row) => document_row(row, kind)).join(""));
-			if (data.next_start != null) {
-				section.insertAdjacentHTML(
-					"beforeend",
-					`<button type="button" class="btn btn-default btn-sm" data-load-documents="${
-						data.next_start
-					}">${text(__("Load more"))}</button>`
-				);
 			}
 		}
 

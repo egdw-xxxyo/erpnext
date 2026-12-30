@@ -98,6 +98,7 @@ frappe.ui.form.on("Sales Order", {
 				frm.doc.status !== "Closed" &&
 				(frm.doc.production_route_stage ||
 					(flt(frm.doc.per_delivered) < 100 && flt(frm.doc.per_billed) < 100)) &&
+				frm.doc.production_route_stage !== "Operational Review Rejected" &&
 				frm.has_perm("write") &&
 				!frm.doc.is_subcontracted
 			) {
@@ -1031,8 +1032,9 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends erpnex
 		if (Number(doc.docstatus) !== 1 || this.frm.is_dirty()) return;
 
 		const add = (label, run) => page.add_action_item(label, run, true).addClass("sales-order-action");
-		const route_action = erpnext.sales_order_production_route.get_action(this.frm);
-		if (route_action) add(route_action.label, route_action.run);
+		for (const { label, run } of erpnext.sales_order_production_route.get_actions(this.frm)) {
+			add(label, run);
+		}
 		if (!this.frm.has_perm("submit")) return;
 
 		if (doc.status === "Closed") {

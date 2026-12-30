@@ -4,6 +4,7 @@
  "engine": "InnoDB",
  "field_order": [
   "company",
+  "operations_reviewer",
   "department_head",
   "production_engineer"
  ],
@@ -15,6 +16,14 @@
    "label": "Company",
    "options": "Company",
    "reqd": 1
+  },
+  {
+   "fieldname": "operations_reviewer",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Operations Reviewer",
+   "link_filters": "[[\"User\",\"enabled\",\"=\",1],[\"User\",\"user_type\",\"=\",\"System User\"]]",
+   "options": "User"
   },
   {
    "fieldname": "department_head",

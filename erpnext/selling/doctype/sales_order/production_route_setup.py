@@ -1,13 +1,18 @@
 import frappe
 from frappe.permissions import setup_custom_perms
 
-from erpnext.selling.doctype.sales_order.production_route import ENGINEER_ROLE, HEAD_ROLE, INITIATOR_ROLE
+from erpnext.selling.doctype.sales_order.production_route import (
+	ENGINEER_ROLE,
+	HEAD_ROLE,
+	INITIATOR_ROLE,
+	OPERATIONS_ROLE,
+)
 
 ORDER_PERMISSIONS = ("read", "write", "create", "submit")
 
 
 def setup():
-	for role in (INITIATOR_ROLE, HEAD_ROLE, ENGINEER_ROLE):
+	for role in (INITIATOR_ROLE, OPERATIONS_ROLE, HEAD_ROLE, ENGINEER_ROLE):
 		if not frappe.db.exists("Role", role):
 			frappe.new_doc("Role", role_name=role, desk_access=1, is_custom=1).insert(ignore_permissions=True)
 		ensure_permission("Sales Order", role, ("read",))

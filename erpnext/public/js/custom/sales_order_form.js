@@ -1,5 +1,14 @@
 (() => {
 	const totals_sections = ["section_break_31", "section_break_43", "totals_section", "base_totals_section"];
+	const more_info_sections = [
+		"accounting_dimensions_section",
+		"currency_and_price_list",
+		"taxes_section",
+		"section_break_40",
+		"additional_discount_section",
+		"sec_tax_breakup",
+		"pricing_rule_details",
+	];
 	const contact_fields = ["contact_display", "contact_mobile", "contact_phone", "contact_email"];
 	const address_fields = {
 		customer_address: "address_display",
@@ -8,65 +17,140 @@
 		company_address: "company_address_display",
 	};
 	const contact_summary_field = "sales-order-contact-summary-field";
-	const packing_progress = new WeakMap();
+	const fulfillment = erpnext.sales_order_fulfillment;
 	const information_footers = new WeakMap();
+	const moved_more_info_sections = new WeakMap();
 	const contact_selections = new WeakMap();
 	const company_contacts = new WeakMap();
 	const pending_contact_updates = new WeakSet();
 
-	function progress_metric(frm, fieldname, label) {
+	function progress_value(frm, fieldname) {
 		const field = frm.get_field(fieldname);
-		if (!field || field.get_status() === "None" || Number(field.df.mask)) return;
-		const value = flt(frm.doc[fieldname], 1);
-		return { label, value, text: frappe.format(value, field.df, { inline: true }) };
+		return field && field.get_status() !== "None" && !Number(field.df.mask)
+			? flt(frm.doc[fieldname], 1)
+			: null;
 	}
 
 	function render_progress(frm) {
+		const doc = frm.doc;
 		const header = frm.body.children(".procurement-form-header");
-		header.children(".sales-order-progress").remove();
-		if (!header.length || Number(frm.doc.docstatus) !== 1) return;
-
-		const packing = packing_progress.get(frm.doc);
-		const delivery =
-			!Number(frm.doc.skip_delivery_note) &&
-			progress_metric(frm, "per_delivered", __("Shipped", null, "Sales Order"));
-		const billed = progress_metric(frm, "per_billed", __("Billed"));
-		const metrics = [billed, packing, delivery].filter(Boolean);
-		if (!metrics.length) return;
+		if (!header.length || Number(doc.docstatus) !== 1) return;
+		const { labels, metric, reveal } = fulfillment;
 
 		const section = $('<section class="sales-order-progress">')
 			.attr("aria-label", __("Order Fulfilment"))
 			.appendTo(header);
 		const grid = $('<div class="sales-order-progress-metrics">').appendTo(section);
-		for (const { label, value, text } of metrics) {
-			const metric = $("<div>").appendTo(grid);
-			const caption = $('<div class="sales-order-progress-caption">').appendTo(metric);
-			$("<span>").text(label).appendTo(caption);
-			$("<strong>").text(text).appendTo(caption);
-			$("<progress>")
-				.attr({
-					max: 100,
-					value: Math.max(0, Math.min(100, value)),
-					"aria-label": label,
-					"aria-valuetext": text,
-				})
-				.appendTo(metric);
+		const panel = $('<div class="sales-order-card-reveal sales-order-form-progress-detail" inert>')
+			.attr("id", "sales-order-fulfilment-detail")
+			.appendTo(section)[0];
+		const controls = new Map();
+		let active_kind;
+		let production_request;
+		const current = () => frm.doc === doc && section[0].isConnected;
+
+		const values = {
+			shipping: progress_value(frm, "per_delivered"),
+			billing: progress_value(frm, "per_billed"),
+		};
+		for (const kind of Object.keys(labels)) {
+			const label = labels[kind]();
+			const control = $('<button type="button" class="sales-order-card-metric-button">')
+				.html(metric(label, values[kind]))
+				.appendTo(grid);
+			controls.set(kind, control);
+			if (kind === "packing") {
+				control.on("click", () => {
+					if (active_kind) toggle_detail(active_kind);
+					erpnext.sales_order_packing.open(frm);
+				});
+			} else {
+				control.attr({ "aria-expanded": "false", "aria-controls": panel.id });
+				control.on("click", () => toggle_detail(kind));
+			}
 		}
+
+		function toggle_detail(kind) {
+			active_kind = active_kind === kind ? null : kind;
+			let content;
+			reveal(panel, () => {
+				for (const [name, control] of controls) {
+					if (name !== "packing") control.attr("aria-expanded", name === active_kind);
+				}
+				panel.classList.toggle("is-open", Boolean(active_kind));
+				panel.inert = !active_kind;
+				panel.replaceChildren();
+				if (active_kind) {
+					content = $('<section class="sales-order-card-detail-content">')
+						.attr("aria-label", labels[kind]())
+						.appendTo(panel)[0];
+				}
+			});
+			if (content) load_detail(content, kind);
+		}
+
+		function get_production() {
+			production_request ||= fulfillment.get_production(doc.name).then(
+				(data) => {
+					if (current())
+						controls.get("production").html(metric(labels.production(), data?.percent));
+					return data;
+				},
+				(error) => {
+					production_request = null;
+					throw error;
+				}
+			);
+			return production_request;
+		}
+
+		async function load_detail(content, kind, start = 0) {
+			if (content.getAttribute("aria-busy") === "true") return;
+			content.setAttribute("aria-busy", "true");
+			if (!start) content.textContent = __("Loading...");
+			try {
+				const data = await (kind === "production"
+					? get_production()
+					: fulfillment.get_documents(doc.name, kind, start));
+				if (!current() || !content.isConnected) return;
+				reveal(panel, () => {
+					if (kind === "production") fulfillment.render_production(content, data);
+					else fulfillment.render_documents(content, kind, start, data);
+				});
+			} catch {
+				if (!current() || !content.isConnected) return;
+				if (!start) content.replaceChildren();
+				fulfillment.action_button(content, start, __("Retry"));
+			} finally {
+				content.removeAttribute("aria-busy");
+			}
+		}
+
+		$(panel).on("click", "[data-load-documents]", (event) => {
+			const content = event.currentTarget.closest("section");
+			load_detail(content, active_kind, Number(event.currentTarget.dataset.loadDocuments));
+		});
+		get_production().catch(() => {
+			if (current())
+				controls
+					.get("production")
+					.html(metric(labels.production(), null, __("Unavailable", null, "Sales Order")));
+		});
+		fulfillment.get_packing_summaries([doc.name]).then(
+			(rows) => {
+				if (current()) controls.get("packing").html(fulfillment.packing_metric(rows?.[doc.name]));
+			},
+			() => {
+				if (current())
+					controls
+						.get("packing")
+						.html(metric(labels.packing(), null, __("Unavailable", null, "Sales Order")));
+			}
+		);
 	}
 
 	function update_attachment_progress(frm, data) {
 		erpnext.sales_order_packing.update(frm, data.tree);
-		const planned = flt(data.total_planned);
-		if (planned > 0 && (data.package_count || data.pallet_count || data.bpak_count)) {
-			packing_progress.set(frm.doc, {
-				label: __("Packing", null, "Sales Order"),
-				value: flt(data.overall_pct),
-				text: `${flt(data.total_attached)} / ${planned}`,
-			});
-		} else {
-			packing_progress.delete(frm.doc);
-		}
-		render_progress(frm);
 	}
 
 	function render_author(frm) {
@@ -409,9 +493,41 @@
 		});
 	}
 
+	function apply_more_info_sections(layout, enabled) {
+		const moved = moved_more_info_sections.get(layout);
+		if (enabled === Boolean(moved)) return;
+		const tab = layout.tabs.find(({ df }) => df.fieldname === "more_info");
+		if (!tab) return;
+
+		if (enabled) {
+			const sections = [];
+			for (const name of more_info_sections) {
+				const section = layout.sections_dict[name];
+				if (!section || section.wrapper.parent()[0] === tab.wrapper[0]) continue;
+				const marker = document.createComment("sales-order-section-position");
+				section.wrapper.before(marker);
+				const original_tabs = section.fields_list.map((field) => [field, field.tab]);
+				for (const [field] of original_tabs) tab.add_field(field);
+				sections.push({ section, marker, original_tabs });
+			}
+			tab.wrapper.prepend(...sections.map(({ section }) => section.wrapper[0]));
+			moved_more_info_sections.set(layout, sections);
+		} else {
+			for (const { section, marker, original_tabs } of moved) {
+				marker.replaceWith(section.wrapper[0]);
+				for (const [field, original_tab] of original_tabs) field.tab = original_tab;
+			}
+			moved_more_info_sections.delete(layout);
+		}
+
+		tab.refresh();
+		if (tab.is_active() && tab.is_hidden()) layout.fields_dict.items?.tab?.set_active();
+	}
+
 	function apply(frm, enabled) {
 		apply_title(frm, enabled);
 		apply_order_information(frm, enabled);
+		apply_more_info_sections(frm.layout, enabled);
 		for (const name of totals_sections) {
 			frm.layout.sections_dict[name]?.wrapper.toggleClass("sales-order-totals-card", enabled);
 		}
@@ -426,9 +542,8 @@
 		erpnext.sales_order_wizard.apply(frm, enabled);
 	}
 
-	frappe.ui.form.on(
-		"Sales Order",
-		Object.fromEntries(
+	frappe.ui.form.on("Sales Order", {
+		...Object.fromEntries(
 			[
 				"contact_person",
 				"company_contact_person",
@@ -436,8 +551,17 @@
 				...Object.keys(address_fields),
 				...Object.values(address_fields),
 			].map((fieldname) => [fieldname, schedule_contact_update])
-		)
-	);
+		),
+		on_submit(frm) {
+			const name = frm.docname;
+			requestAnimationFrame(() => {
+				const [view, doctype, docname] = frappe.get_route();
+				if (view !== "Form" || doctype !== frm.doctype || docname !== name) return;
+				frm.get_field("items")?.tab?.set_active();
+				frm.page.wrapper[0]?.scrollIntoView({ block: "start", behavior: "instant" });
+			});
+		},
+	});
 
 	erpnext.sales_order_form = {
 		apply,

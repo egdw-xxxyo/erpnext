@@ -128,7 +128,7 @@
 			})
 			.join("");
 		const markup = table([__("Item"), __("Qty"), __("Serial Nos")], rows);
-		return `<div class="sales-order-packing-items">${markup}</div>`;
+		return `<div class="sales-order-packing-items sales-order-table-frame">${markup}</div>`;
 	}
 
 	function box_table(state, boxes, { pallet = true, bpak = true } = {}) {
@@ -238,10 +238,14 @@
 				if (open) {
 					const limit = state.group_limits.get(key) || page_size;
 					if (matches.length) {
-						contents = box_table(state, matches.slice(0, limit), {
-							pallet: by_bpak,
-							bpak: !by_bpak,
-						});
+						contents = `<div class="sales-order-table-frame">${box_table(
+							state,
+							matches.slice(0, limit),
+							{
+								pallet: by_bpak,
+								bpak: !by_bpak,
+							}
+						)}</div>`;
 						if (matches.length > limit) {
 							contents += `<button type="button" class="btn btn-default btn-sm" data-more="${escape(
 								key
@@ -362,7 +366,7 @@
 			$("<option>").val(name).text(label).appendTo(status);
 		}
 
-		const output = $('<div class="sales-order-packing-output">').appendTo(panel);
+		const output = $('<div class="sales-order-packing-output sales-order-table-frame">').appendTo(panel);
 		const footer = $('<div class="sales-order-packing-pages" hidden>').appendTo(panel);
 		const count = $('<span aria-live="polite">').appendTo(footer);
 		const previous = $('<button type="button" class="btn btn-default btn-sm">')
@@ -446,12 +450,19 @@
 		)
 			.text(__("View Packing"))
 			.insertAfter(items.$wrapper)
-			.on("click", () => {
-				tab.set_active();
-				state.panel[0].scrollIntoView({ block: "start" });
-				state.search[0].focus({ preventScroll: true });
-			});
+			.on("click", () => open(frm));
 		return Object.assign(state, { tab, management, shortcut, moved: [] });
+	}
+
+	function open(frm) {
+		const state = layouts.get(frm);
+		if (!state || state.doc !== frm.doc || state.tab.is_hidden()) return;
+		state.tab.set_active();
+		requestAnimationFrame(() => {
+			if (state.doc !== frm.doc || !state.tab.is_active() || !state.panel[0].isConnected) return;
+			frm.page.wrapper[0]?.scrollIntoView({ block: "start", behavior: "instant" });
+			state.tab.tab_link.find("button")[0]?.focus({ preventScroll: true });
+		});
 	}
 
 	function set_mode(state, mode) {
@@ -541,5 +552,5 @@
 		render(state);
 	}
 
-	erpnext.sales_order_packing = { apply, update, mount };
+	erpnext.sales_order_packing = { apply, update, mount, open };
 })();

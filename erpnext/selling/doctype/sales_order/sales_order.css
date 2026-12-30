@@ -87,6 +87,11 @@
 	text-align: end;
 	margin-top: 12px;
 }
+.sales-order-production-route-feedback {
+	color: var(--text-muted);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
 .procurement-form-ui .form-section[data-fieldname="production_route_section"] {
 	display: none;
 }

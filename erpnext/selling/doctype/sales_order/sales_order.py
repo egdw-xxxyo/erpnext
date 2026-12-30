@@ -246,6 +246,7 @@ class SalesOrder(SellingController):
 			self.docstatus.is_submitted()
 			and not self.is_subcontracted
 			and self.status != "Closed"
+			and self.production_route_stage != production_route.REJECTED
 			and (bool(self.production_route_stage) or (self.per_delivered < 100 and self.per_billed < 100))
 		)
 

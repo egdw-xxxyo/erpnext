@@ -4,6 +4,7 @@
  "allow_import": 1,
  "autoname": "naming_series:",
  "creation": "2013-06-18 12:39:59",
+ "default_view": "Ordercards",
  "doctype": "DocType",
  "document_type": "Document",
  "editable_grid": 1,
@@ -218,7 +219,7 @@
    "in_standard_filter": 1,
    "label": "Production Stage",
    "no_copy": 1,
-   "options": "\nAwaiting Review Request\nDepartment Review\nIn Production\nReady for Packing and Invoicing",
+   "options": "\nAwaiting Review Request\nOperational Review\nOperational Review Rework\nOperational Review Rejected\nDepartment Review\nIn Production\nReady for Packing and Invoicing",
    "read_only": 1
   },
   {

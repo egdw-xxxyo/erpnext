@@ -5,7 +5,14 @@ from frappe import _
 from frappe.model import get_permitted_fields
 from frappe.utils import flt
 
-from erpnext.selling.doctype.sales_order.fulfillment import RELATED_DOCUMENTS, related_items, settled_orders
+from erpnext.accounts.utils import get_currency_precision
+from erpnext.selling.doctype.sales_order.fulfillment import (
+	RELATED_DOCUMENTS,
+	invoice_payments,
+	production_progress,
+	related_items,
+	settled_orders,
+)
 from erpnext.selling.doctype.sales_order.production_route import eligible_for_completion
 from erpnext.selling.doctype.sales_order.progress import attachment_progress, packing_percentage
 
@@ -61,7 +68,11 @@ def get_related_documents(order: str, kind: str, start: int = 0) -> dict:
 	if not linked:
 		return {"rows": []}
 	fields = ["name", "posting_date", "status"]
-	fields.extend(("grand_total", "outstanding_amount", "currency") if kind == "billing" else ("total_qty",))
+	fields.extend(
+		("grand_total", "outstanding_amount", "currency", "is_return")
+		if kind == "billing"
+		else ("total_qty",)
+	)
 	permitted = set(get_permitted_fields(doctype, permission_type="read"))
 	start = max(start, 0)
 	rows = frappe.get_list(
@@ -72,8 +83,25 @@ def get_related_documents(order: str, kind: str, start: int = 0) -> dict:
 		start=start,
 		page_length=DOCUMENT_PAGE_SIZE + 1,
 	)
+	page = rows[:DOCUMENT_PAGE_SIZE]
+	if kind == "billing" and page:
+		payments = invoice_payments([row.name for row in page if not row.get("is_return")])
+		precision = get_currency_precision()
+		for row in page:
+			row.payments = payments.get(row.name, [])
+			if row.get("is_return") or row.get("outstanding_amount") is None:
+				continue
+			outstanding = flt(row.outstanding_amount, precision)
+			if outstanding <= 0:
+				row.payment_status = "Paid"
+			elif row.payments or (
+				row.get("grand_total") is not None and outstanding < flt(row.grand_total, precision)
+			):
+				row.payment_status = "Partly Paid"
+			else:
+				row.payment_status = "Unpaid"
 	return {
-		"rows": rows[:DOCUMENT_PAGE_SIZE],
+		"rows": page,
 		"next_start": start + DOCUMENT_PAGE_SIZE if len(rows) > DOCUMENT_PAGE_SIZE else None,
 	}
 
@@ -81,11 +109,21 @@ def get_related_documents(order: str, kind: str, start: int = 0) -> dict:
 @frappe.whitelist(methods=["POST"])
 def get_packing_summaries(orders: list[str] | str | None = None) -> dict:
 	"""Return packing progress for a bounded batch of visible, readable orders."""
+	return packing_summaries(readable_submitted_orders(orders))
+
+
+@frappe.whitelist(methods=["POST"])
+def get_progress_summaries(orders: list[str] | str | None = None) -> dict:
+	readable = readable_submitted_orders(orders)
+	return {"production": production_progress(readable), "packing": packing_summaries(readable)}
+
+
+def readable_submitted_orders(orders):
 	if isinstance(orders, str):
 		try:
 			orders = frappe.parse_json(orders)
 		except ValueError:
-			return {}
+			return []
 	if (
 		not isinstance(orders, list)
 		or not orders
@@ -93,11 +131,14 @@ def get_packing_summaries(orders: list[str] | str | None = None) -> dict:
 		or not all(isinstance(name, str) for name in orders)
 		or not frappe.has_permission(SALES_ORDER, "read")
 	):
-		return {}
+		return []
 
-	readable = frappe.get_list(
+	return frappe.get_list(
 		SALES_ORDER, filters={"name": ["in", orders], "docstatus": 1}, pluck="name", limit=0
 	)
+
+
+def packing_summaries(readable):
 	if not readable:
 		return {}
 
@@ -105,7 +146,7 @@ def get_packing_summaries(orders: list[str] | str | None = None) -> dict:
 	read_levels = {0, *meta.get_permlevel_access("read")}
 	permitted = {field.fieldname for field in meta.get_table_fields() if field.permlevel in read_levels}
 	item_fields = get_permitted_fields("Sales Order Item", parenttype=SALES_ORDER, permission_type="read")
-	if "items" not in permitted or not {"item_code", "qty"}.issubset(item_fields):
+	if "items" not in permitted or not {"item_code", "stock_qty"}.issubset(item_fields):
 		return {}
 
 	packages_by_order = defaultdict(set)
@@ -139,54 +180,52 @@ def get_packing_summaries(orders: list[str] | str | None = None) -> dict:
 			):
 				for order in orders_by_link[package[link]]:
 					packages_by_order[order].add(package.name)
-		# An order can have an empty pallet or BpAK and still show 0 packed.
-		for row in links:
-			if row.get(link):
-				packages_by_order.setdefault(row.parent, set())
-
-	if not packages_by_order:
-		return {}
-
-	planned = defaultdict(float)
-	fields = ["parent", "item_code", "qty"]
-	if frappe.get_meta("Sales Order Item").has_field("source_type"):
-		fields.append("source_type")
+	planned = defaultdict(lambda: defaultdict(float))
 	for item in frappe.get_all(
 		"Sales Order Item",
 		filters={
-			"parent": ["in", list(packages_by_order)],
+			"parent": ["in", readable],
 			"parenttype": SALES_ORDER,
 			"parentfield": "items",
 		},
-		fields=fields,
+		fields=["parent", "item_code", "stock_qty"],
 	):
-		if item.item_code and (item.source_type or "Direct") == "Direct":
-			planned[item.parent] += flt(item.qty)
+		if item.item_code and flt(item.stock_qty) > 0:
+			planned[item.parent][item.item_code] += flt(item.stock_qty)
 
-	attached = defaultdict(float)
+	attached = defaultdict(dict)
 	package_names = set().union(*packages_by_order.values())
 	if package_names:
-		for item in frappe.get_all(
-			"Package Item",
+		packed_names = frappe.get_all(
+			"Package",
 			filters={
-				"parent": ["in", list(package_names)],
-				"parenttype": "Package",
-				"item_code": ["is", "set"],
+				"name": ["in", list(package_names)],
+				"docstatus": 1,
+				"status": ["in", ["Packed", "Shipped"]],
 			},
-			fields=["parent", {"SUM": "qty", "as": "qty"}],
-			group_by="parent",
-		):
-			attached[item.parent] = flt(item.qty)
+			pluck="name",
+		)
+		if packed_names:
+			for item in frappe.get_all(
+				"Package Item",
+				filters={"parent": ["in", packed_names], "parenttype": "Package", "parentfield": "items"},
+				fields=["parent", "item_code", {"SUM": "qty", "as": "qty"}],
+				group_by="parent, item_code",
+			):
+				attached[item.parent][item.item_code] = flt(item.qty)
 
 	result = {}
-	for order, packages in packages_by_order.items():
-		if planned[order] <= 0:
-			continue
-		packed = sum(attached[package] for package in packages)
+	for order, target in planned.items():
+		quantities = defaultdict(float)
+		for package in packages_by_order[order]:
+			for code, qty in attached[package].items():
+				quantities[code] += qty
+		packed = sum(min(target[code], quantities[code]) for code in target)
+		total = sum(target.values())
 		result[order] = {
-			"planned": planned[order],
+			"planned": total,
 			"packed": packed,
-			"percent": packing_percentage(planned[order], packed),
+			"percent": packing_percentage(total, packed),
 		}
 	return result
 

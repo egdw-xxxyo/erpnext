@@ -1,20 +1,27 @@
 import frappe
 from frappe import _
+from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 from frappe.desk.form.assign_to import _add as add_assignment
-from frappe.utils import flt, now_datetime, strip_html
+from frappe.translate import get_user_lang
+from frappe.utils import escape_html, flt, get_datetime, now_datetime, strip_html
 
 from erpnext.selling.doctype.sales_order.fulfillment import settled_orders
 
 ORDER = "Sales Order"
 INITIATOR_ROLE = "Sales Order Route Initiator"
+OPERATIONS_ROLE = "Sales Order Operations Reviewer"
 HEAD_ROLE = "Sales Order Department Head"
 ENGINEER_ROLE = "Sales Order Production Engineer"
 
 SUBMITTED = "Awaiting Review Request"
+OPERATIONS = "Operational Review"
+REWORK = "Operational Review Rework"
+REJECTED = "Operational Review Rejected"
 REVIEW = "Department Review"
 PRODUCTION = "In Production"
 READY = "Ready for Packing and Invoicing"
 COMPLETE = "Fulfilment Complete"
+OPERATIONS_HOLD = (OPERATIONS, REWORK, REJECTED)
 
 
 def validate_settings(settings):
@@ -23,6 +30,8 @@ def validate_settings(settings):
 		if row.company in companies:
 			frappe.throw(_("Configure only one Sales Order production route per company."))
 		companies.add(row.company)
+		if row.operations_reviewer:
+			validate_assignee(row.operations_reviewer, OPERATIONS_ROLE)
 		validate_assignee(row.department_head, HEAD_ROLE)
 		validate_assignee(row.production_engineer, ENGINEER_ROLE)
 
@@ -44,6 +53,8 @@ def has_role(user, role):
 
 def preserve_state(order, method=None):
 	previous = order.get_doc_before_save()
+	if method == "before_update_after_submit" and previous and previous.production_route_stage == REJECTED:
+		frappe.throw(_("A rejected Sales Order cannot be changed."))
 	order.production_route_stage = previous.production_route_stage if previous else None
 	order.production_route_details = previous.production_route_details if previous else None
 
@@ -54,15 +65,29 @@ def initialize(order, method=None):
 	settings = frappe.get_cached_doc("Selling Settings")
 	for row in settings.sales_order_production_routes:
 		if row.company == order.company:
-			order.production_route_stage = SUBMITTED
+			if not row.operations_reviewer:
+				frappe.throw(
+					_("Set an Operations Reviewer in Selling Settings for company {0}.").format(row.company)
+				)
+			validate_assignee(row.operations_reviewer, OPERATIONS_ROLE, order)
+			order.production_route_stage = OPERATIONS
 			order.production_route_details = frappe.as_json(
 				{
+					"operations_reviewer": row.operations_reviewer,
 					"department_head": row.department_head,
 					"production_engineer": row.production_engineer,
 					"submitted": {"by": frappe.session.user, "at": now_datetime()},
 				}
 			)
 			break
+
+
+def assign_initial_review(order, method=None):
+	if order.production_route_stage != OPERATIONS:
+		return
+	state = get_state(order)
+	state["todo"] = assign_stage(order, state["operations_reviewer"], OPERATIONS)
+	order.db_set("production_route_details", frappe.as_json(state), update_modified=False, notify=False)
 
 
 def onload(order, method=None):
@@ -75,7 +100,9 @@ def onload(order, method=None):
 		else order.production_route_stage
 	)
 	steps = (
-		(state.get("submitted"), order.owner),
+		(state.get("operations_approved"), state["operations_reviewer"])
+		if state.get("operations_reviewer")
+		else (state.get("submitted"), order.owner),
 		(state.get("approved"), state.get("department_head")),
 		(state.get("completed"), state.get("production_engineer")),
 		(None, None),
@@ -85,6 +112,8 @@ def onload(order, method=None):
 		"production_route",
 		{
 			"stage": stage,
+			"operational_review": bool(state.get("operations_reviewer")),
+			"feedback": state.get("operations_feedback"),
 			"steps": [get_step(event, assignee) for event, assignee in steps],
 			"requested": get_step(state.get("requested")),
 			"returned": get_step(state.get("returned")),
@@ -127,8 +156,10 @@ def can_advance(order, state):
 	if not is_active(order):
 		return False
 	user = frappe.session.user
-	if order.production_route_stage == SUBMITTED:
+	if order.production_route_stage in (SUBMITTED, REWORK):
 		return is_actor(user, order.owner, INITIATOR_ROLE)
+	if order.production_route_stage == OPERATIONS:
+		return is_actor(user, state.get("operations_reviewer"), OPERATIONS_ROLE)
 	if order.production_route_stage == REVIEW:
 		return is_actor(user, state.get("department_head"), HEAD_ROLE)
 	return can_start_production_document(order, state)
@@ -180,15 +211,32 @@ def reopen_after_item_change(order, previous):
 
 
 @frappe.whitelist(methods=["POST"])
-def advance(sales_order: str, stage: str):
+def advance(
+	sales_order: str, stage: str, action: str = "approve", reason: str = "", modified: str | None = None
+):
 	order = frappe.get_doc(ORDER, sales_order, for_update=True, check_permission="read")
 	state = get_state(order)
-	if order.production_route_stage != stage:
+	if order.production_route_stage != stage or (
+		modified and get_datetime(order.modified) != get_datetime(modified)
+	):
 		frappe.throw(_("The production route has changed. Reload the Sales Order and try again."))
 	if not can_advance(order, state):
 		frappe.throw(_("You cannot advance the production route at this stage."), frappe.PermissionError)
+	if action != "approve" and (stage != OPERATIONS or action not in ("rework", "reject")):
+		frappe.throw(_("This action is not available for the current approval."), frappe.PermissionError)
+	if action in ("rework", "reject") and not reason.strip():
+		frappe.throw(_("Enter a comment for the operational review."))
 
-	if stage == SUBMITTED:
+	if stage == OPERATIONS and action == "rework":
+		next_stage, event = REWORK, "operations_feedback"
+		assignee, role = order.owner, INITIATOR_ROLE
+	elif stage == OPERATIONS and action == "reject":
+		next_stage, event = REJECTED, "operations_feedback"
+		assignee, role = None, None
+	elif stage == REWORK:
+		next_stage, event = OPERATIONS, "operations_resubmitted"
+		assignee, role = state["operations_reviewer"], OPERATIONS_ROLE
+	elif stage in (SUBMITTED, OPERATIONS):
 		next_stage, event = REVIEW, "requested"
 		assignee, role = state.get("department_head"), HEAD_ROLE
 	elif stage == REVIEW:
@@ -202,6 +250,10 @@ def advance(sales_order: str, stage: str):
 		validate_assignee(assignee, role, order)
 	close_assignment(order, state)
 	state[event] = {"by": frappe.session.user, "at": now_datetime()}
+	if stage == OPERATIONS and action == "approve":
+		state["operations_approved"] = state["requested"]
+	elif event == "operations_feedback":
+		state[event].update({"reason": reason.strip(), "stage": next_stage})
 	if assignee:
 		state["todo"] = assign_stage(order, assignee, next_stage)
 
@@ -213,6 +265,32 @@ def advance(sales_order: str, stage: str):
 			"production_route_details": frappe.as_json(state),
 		},
 	)
+	if event == "operations_feedback":
+		order.add_comment("Comment", text=f"{escape_html(_(next_stage))}: {escape_html(reason.strip())}")
+		if action == "reject" and frappe.has_permission(ORDER, "read", doc=order, user=order.owner):
+			lang = get_user_lang(order.owner)
+			enqueue_create_notification(
+				[order.owner],
+				{
+					"type": "Alert",
+					"document_type": ORDER,
+					"document_name": order.name,
+					"from_user": frappe.session.user,
+					"title": escape_html(_(REJECTED, lang=lang)),
+					"description": escape_html(reason.strip()),
+				},
+			)
+
+
+def validate_operational_release(doc, method=None):
+	if doc.get("is_return"):
+		return
+	link = {"Sales Invoice": "sales_order", "Delivery Note": "against_sales_order"}[doc.doctype]
+	orders = {row.get(link) for row in doc.items if row.get(link)}
+	if orders and frappe.db.exists(
+		ORDER, {"name": ["in", list(orders)], "production_route_stage": ["in", OPERATIONS_HOLD]}
+	):
+		frappe.throw(_("The Sales Order must pass operational review before invoicing or delivery."))
 
 
 def assign_stage(order, user, stage):
