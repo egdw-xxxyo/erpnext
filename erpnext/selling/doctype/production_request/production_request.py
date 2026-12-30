@@ -52,9 +52,10 @@ class ProductionRequest(Document):
 	def onload(self):
 		self.set_onload("can_edit_request", can_edit_request(self.status))
 		self.set_onload("request_actions", allowed_actions(self.status))
-		self.set_onload(
-			"can_create_item_variant", self.status == CONFIRMED and frappe.has_permission("Item", "create")
-		)
+		can_create_item = False
+		if self.status == CONFIRMED:
+			can_create_item = frappe.has_permission("Item", "create")
+		self.set_onload("can_create_item_variant", can_create_item)
 
 	def validate(self):
 		before = self.get_doc_before_save()

@@ -1122,7 +1122,7 @@ def get_requested_item_qty(sales_order):
 
 
 @frappe.whitelist()
-def make_material_request(source_name, target_doc=None):
+def make_material_request(source_name: str, target_doc: str | dict | Document | None = None):
 	order = frappe.get_doc("Sales Order", source_name, check_permission="read")
 	if order.production_route_stage:
 		if target_doc:
@@ -1979,7 +1979,7 @@ def make_work_orders(items: str, sales_order: str, company: str, project: str | 
 
 
 @frappe.whitelist()
-def make_production_plan(source_name, target_doc=None):
+def make_production_plan(source_name: str, target_doc: str | dict | Document | None = None):
 	sales_order = frappe.get_doc("Sales Order", source_name, check_permission="read")
 	production_route.require_production_access(sales_order)
 
@@ -2017,7 +2017,7 @@ def update_status(status, name):
 
 
 @frappe.whitelist()
-def make_raw_material_request(items, company, sales_order, project=None):
+def make_raw_material_request(items: str | dict, company: str, sales_order: str, project: str | None = None):
 	order = frappe.get_doc("Sales Order", sales_order, check_permission="read")
 	if order.production_route_stage:
 		frappe.throw(_("Create a Material Request from the Sales Order production route."))
@@ -2025,8 +2025,7 @@ def make_raw_material_request(items, company, sales_order, project=None):
 	if not frappe.has_permission("Sales Order", "write"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
-	if isinstance(items, str):
-		items = frappe._dict(json.loads(items))
+	items = frappe._dict(parse_json(items))
 
 	for item in items.get("items"):
 		item["include_exploded_items"] = items.get("include_exploded_items")
@@ -2187,7 +2186,7 @@ def update_produced_qty_in_so_item(sales_order, sales_order_item):
 
 
 @frappe.whitelist()
-def get_work_order_items(sales_order, for_raw_material_request=0):
+def get_work_order_items(sales_order: str | None, for_raw_material_request: int = 0):
 	"""Returns items with BOM that already do not have a linked work order"""
 	if sales_order:
 		so = frappe.get_doc("Sales Order", sales_order, check_permission="read")

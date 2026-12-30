@@ -7,7 +7,9 @@ from erpnext.selling.doctype.sales_order.recipient_groups import GROUP
 
 def execute():
 	settings = frappe.get_doc("Selling Settings")
-	users = list(dict.fromkeys(row.user for row in settings.get("sales_order_update_recipients", []) if row.user))
+	users = list(
+		dict.fromkeys(row.user for row in settings.get("sales_order_update_recipients", []) if row.user)
+	)
 	active = enabled_users(users)
 	if not active or frappe.db.exists(GROUP, "legacy-default"):
 		return
