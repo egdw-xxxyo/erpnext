@@ -251,72 +251,26 @@ class SalesOrder(SellingController):
 		)
 
 	def before_validate(self):
-		self.sync_bpak_items()
+		self.validate_bpak_links()
+		self._aggregate_bpak_serial_nos()
 		self.set_has_unit_price_items()
 		self.flags.allow_zero_qty = self.has_unit_price_items
 
-	def sync_bpak_items(self):
-		"""Mirror planned items from each BpAK row into the SO Items table.
-		Rows tagged with `bpak_row` are auto-managed: removed when their BpAK row
-		or planned item disappears, qty updated when it changes. Manually-added
-		rows (no bpak_row) are left untouched."""
-		if not self.get("delivered_in_bpaks"):
-			# Drop any leftover bpak-managed rows when the flag is turned off
-			self.items = [r for r in (self.items or []) if not r.get("bpak_row")]
-			return
+	def validate_bpak_links(self):
+		from erpnext.stock.doctype.bpak.bpak_plan import get_linked_bpak
 
-		aggregated = {}
-		for bpak_row in self.get("bpaks") or []:
-			if not bpak_row.bpak:
-				continue
-			planned = frappe.get_all(
-				"BpAK Planned Item",
-				filters={"parent": bpak_row.bpak, "parenttype": "BpAK"},
-				fields=["item_code", "qty", "uom"],
-			)
-			for it in planned:
-				if not it.item_code:
-					continue
-				key = (bpak_row.name, it.item_code)
-				if key in aggregated:
-					aggregated[key]["qty"] += float(it.qty or 0)
-				else:
-					aggregated[key] = {
-						"bpak_row": bpak_row.name,
-						"item_code": it.item_code,
-						"qty": float(it.qty or 0) or 1.0,
-						"uom": it.uom,
-					}
-
-		kept = []
-		for row in self.items or []:
-			if not row.get("bpak_row"):
-				kept.append(row)
-				continue
-			key = (row.bpak_row, row.item_code)
-			planned = aggregated.pop(key, None)
-			if not planned:
-				continue
-			if float(row.qty or 0) != planned["qty"]:
-				row.qty = planned["qty"]
-			kept.append(row)
-		self.items = kept
-
-		for planned in aggregated.values():
-			self.append(
-				"items",
-				{
-					"item_code": planned["item_code"],
-					"qty": planned["qty"],
-					"uom": planned["uom"],
-					"bpak_row": planned["bpak_row"],
-				},
-			)
-
-		self._aggregate_bpak_serial_nos()
+		old = self.get_doc_before_save()
+		previous_links = {row.bpak for row in old.bpaks} if old else set()
+		links = [row.bpak for row in self.bpaks if row.bpak]
+		if len(links) != len(set(links)):
+			frappe.throw(_("Each BpAK can only be attached once."))
+		for bpak in set(links) - previous_links:
+			get_linked_bpak(bpak, self.name)
 
 	def _aggregate_bpak_serial_nos(self):
 		"""Populate `serial_no` on SO Items from Package Item rows under the linked BpAK."""
+		if not any(it.get("bpak_row") for it in self.items):
+			return
 		bpak_by_row = {r.name: r.bpak for r in (self.get("bpaks") or []) if r.bpak}
 		if not bpak_by_row:
 			for it in self.items or []:

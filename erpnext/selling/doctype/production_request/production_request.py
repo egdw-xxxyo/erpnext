@@ -34,7 +34,7 @@ PRODUCTION_ROLES = {"Manufacturing User", "Manufacturing Manager"}
 GENERAL_ROLES = {"System Manager"}
 SALES_EDITABLE = {DRAFT, CHANGES_PROPOSED, REJECTED}
 DESCRIPTIONS = ("item_requirements", "component_requirements", "technical_requirements", "production_notes")
-REQUEST_FIELDS = ("sales_order", "item_template", "qty", *DESCRIPTIONS)
+REQUEST_FIELDS = ("sales_order", "item_template", "qty", "description", *DESCRIPTIONS)
 TRANSITIONS = {
 	"Send to Production": (DRAFT, AWAITING_REPLY),
 	"Resubmit Request": ((CHANGES_PROPOSED, REJECTED), AWAITING_REPLY),
@@ -179,9 +179,10 @@ def _save_order_draft(doc):
 def create_request(
 	template: str,
 	values: str | dict,
-	qty: float,
+	qty: float = 1,
 	sales_order: str | None = None,
 	order_doc: str | dict | None = None,
+	description: str | None = None,
 ):
 	frappe.has_permission(DOCTYPE, "create", throw=True)
 	if not _has_role(SALES_ROLES):
@@ -199,6 +200,7 @@ def create_request(
 			"sales_order": order.name,
 			"item_template": template,
 			"qty": qty,
+			"description": description,
 			"request_attributes": [
 				{
 					"attribute": name,
@@ -327,11 +329,7 @@ def apply_request_action(name: str, action: str, note: str = "", item: str | Non
 					for name, value, proposal in values
 				}
 			),
-			"request_details": "\n\n".join(
-				f"{_(request.meta.get_label(field))}\n{request.get(field)}"
-				for field in DESCRIPTIONS
-				if request.get(field)
-			),
+			"request_details": request.description,
 			"snapshot": frappe.as_json(
 				{field: request.get(field) for field in REQUEST_FIELDS}
 				| {"attributes": values, "item": request.item}

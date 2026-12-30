@@ -192,6 +192,15 @@ doctype_js = {
 		"public/js/custom/sales_order_production.js",
 		"public/js/custom/sales_item_variants.js",
 		"public/js/custom/sales_order_variant_picker.js",
+		"public/js/custom/bpak_variant_picker.js",
+		"public/js/custom/sales_order_bpak.js",
+	],
+	"BpAK": [
+		"public/js/custom/sales_item_variants.js",
+		"public/js/custom/sales_order_variant_picker.js",
+		"public/js/custom/bpak_variant_picker.js",
+		"public/js/custom/bpak_form.js",
+		"public/js/custom/procurement_form.js",
 	],
 	"Production Request": [
 		"public/js/custom/sales_item_variants.js",

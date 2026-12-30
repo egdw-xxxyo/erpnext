@@ -4169,10 +4169,10 @@ def update_child_qty_rate(
 			items_added_or_removed = True
 			check_doc_permissions(parent, "create")
 			child_item = get_new_child_item(d)
-			if parent_doctype == "Sales Order" and cint(d.get("from_variant_picker")):
-				child_item.selected_variant = child_item.item_code
-				if child_item.item_code not in added_variants:
-					added_variants.append(child_item.item_code)
+			if parent_doctype == "Sales Order" and d.get("selected_variant"):
+				child_item.selected_variant = d["selected_variant"]
+				if child_item.selected_variant not in added_variants:
+					added_variants.append(child_item.selected_variant)
 		else:
 			check_doc_permissions(parent, "write")
 			child_item = frappe.get_doc(parent_doctype + " Item", d.get("docname"))

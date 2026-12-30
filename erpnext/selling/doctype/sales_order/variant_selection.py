@@ -1,3 +1,4 @@
+from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
 import frappe
@@ -196,7 +197,7 @@ def get_linked_components(values, variant, *, for_sale=False):
 	]
 
 
-def get_selected_variant(item_code):
+def get_selected_variant(item_code, *, for_sale=False):
 	item = frappe.get_doc("Item", item_code, check_permission="read")
 	if not item.variant_of or item.disabled or not item.is_sales_item or item.has_variants:
 		frappe.throw(_("Select an active sellable item variant."))
@@ -205,14 +206,14 @@ def get_selected_variant(item_code):
 		"item_code": item.name,
 		"item_name": item.item_name,
 		"configuration_summary": "\n".join(f"{name}: {value}" for name, value in values.items()),
-		"component_snapshot": frappe.as_json(get_linked_components(values, item.name)),
+		"component_snapshot": frappe.as_json(get_linked_components(values, item.name, for_sale=for_sale)),
 	}
 
 
 @frappe.whitelist(methods=["POST"])
 def prepare_selected_variant(item_code: str, sales_order: str | None = None):
-	get_editable_order(sales_order)
-	return get_selected_variant(item_code)
+	get_editable_order(sales_order, allow_submitted=True)
+	return get_selected_variant(item_code, for_sale=True)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -267,12 +268,16 @@ def get_assembly_materials(sales_order: str):
 
 
 def validate_selected_variants(doc, method=None):
-	previous = doc.get_doc_before_save()
+	previous = doc.flags.get("before_item_update") or doc.get_doc_before_save()
 	old_selections = {row.name: row for row in previous.get("selected_variants", [])} if previous else {}
-	old_items = {row.name: row for row in previous.items} if previous else {}
+	old_lines = defaultdict(list)
+	for row in previous.get("items", []) if previous else []:
+		if row.get("selected_variant"):
+			old_lines[row.selected_variant].append(row)
+
 	selected = {}
-	components = {}
-	billed_variants = set()
+	imported_finished = set()
+	lines = defaultdict(list)
 	for row in doc.get("selected_variants") or []:
 		if row.item_code in selected:
 			frappe.throw(_("Each variant can only be selected once."))
@@ -282,8 +287,24 @@ def validate_selected_variants(doc, method=None):
 			row.item_name = old.item_name
 			row.configuration_summary = old.configuration_summary
 			row.component_snapshot = old.get("component_snapshot")
+			row.source_bpak = old.get("source_bpak")
 		else:
-			data = get_selected_variant(row.item_code)
+			if row.source_bpak:
+				from erpnext.stock.doctype.bpak.bpak_plan import get_linked_bpak, variant_snapshot
+
+				if row.source_bpak not in {link.bpak for link in doc.bpaks}:
+					frappe.throw(_("Attach the BpAK before importing its selected variants."))
+				bpak = get_linked_bpak(row.source_bpak, doc.name)
+				variant = next(
+					(entry for entry in bpak.selected_variants if entry.item_code == row.item_code), None
+				)
+				if not variant:
+					frappe.throw(_("Variant {0} is missing from its BpAK.").format(row.item_code))
+				data = variant_snapshot(variant)
+				if variant.packing_mode == "Finished Item":
+					imported_finished.add(row.item_code)
+			else:
+				data = get_selected_variant(row.item_code, for_sale=True)
 			row.item_name = data["item_name"]
 			row.configuration_summary = data["configuration_summary"]
 			row.component_snapshot = data["component_snapshot"]
@@ -294,35 +315,45 @@ def validate_selected_variants(doc, method=None):
 			continue
 		if variant not in selected:
 			frappe.throw(_("The selected variant for an order item is missing."))
-		if selected[variant].component_snapshot:
-			if row.item_code != variant:
-				frappe.throw(_("Only the finished variant belongs on its sales order line."))
-			billed_variants.add(variant)
-			continue
-		old = old_items.get(row.name)
-		if old and old.get("selected_variant") == variant and old.item_code == row.item_code:
-			continue
-		if variant not in components:
-			item = frappe.get_doc("Item", variant, check_permission="read")
-			components[variant] = {
-				part["item_code"]
-				for part in get_linked_components(variant_values(item), variant, for_sale=True)
-			}
-		if row.item_code not in components[variant]:
-			frappe.throw(_("The order item is not linked to its selected variant."))
+		lines[variant].append(row)
 
-	if any(row.component_snapshot and code not in billed_variants for code, row in selected.items()):
-		frappe.throw(_("The finished variant is missing from the sales order items."))
+	for code, selection in selected.items():
+		rows = lines[code]
+		item_codes = {row.item_code for row in rows}
+		components = {part["item_code"] for part in frappe.parse_json(selection.component_snapshot or "[]")}
+		previous_codes = {row.item_code for row in old_lines[code]}
+
+		# Preserve orders that used the finished variant itself as the sales line.
+		if item_codes == {code} and (not components or previous_codes == {code} or code in imported_finished):
+			continue
+
+		# Older component selections predate stored component snapshots.
+		if not selection.component_snapshot and item_codes == previous_codes:
+			continue
+
+		if not components or item_codes != components or len(rows) != len(components):
+			frappe.throw(_("Select all linked components for variant {0}.").format(code))
 
 
 def sync_updated_variants(order, previous, added_variants):
 	linked = {row.selected_variant for row in order.items if row.selected_variant}
 	removed = {row.selected_variant for row in previous.get("items", []) if row.selected_variant} - linked
-	if not removed and not added_variants:
+	if not order.selected_variants and not added_variants:
 		return
+	previous_rows = {row.name: row for row in previous.get("items", [])}
 	for row in list(order.selected_variants):
 		if row.item_code in removed:
 			order.remove(row)
+		elif row.configuration_qty:
+			items = [item for item in order.items if item.selected_variant == row.item_code]
+			original = [item for item in previous_rows.values() if item.selected_variant == row.item_code]
+			if not items or {item.name for item in items} != {item.name for item in original}:
+				continue
+			deltas = {flt(item.stock_qty - previous_rows[item.name].stock_qty, 6) for item in items}
+			if len(deltas) == 1:
+				delta = deltas.pop()
+				if delta.is_integer() and row.configuration_qty + delta > 0:
+					row.configuration_qty += int(delta)
 	selected = {row.item_code for row in order.selected_variants}
 	for item_code in added_variants:
 		if item_code not in selected:
@@ -343,6 +374,10 @@ def find_variants(
 	if order := get_editable_order(sales_order, allow_submitted=True):
 		price_list = price_list or order.selling_price_list
 		transaction_date = transaction_date or order.transaction_date
+	return search_variants(template, values, start, extra_attributes, price_list, transaction_date)
+
+
+def search_variants(template, values, start, extra_attributes, price_list=None, transaction_date=None):
 	extra = frappe.parse_json(extra_attributes) or []
 	if not isinstance(extra, list) or not all(isinstance(name, str) for name in extra):
 		frappe.throw(_("Select active item attributes for the search."))

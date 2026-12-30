@@ -17,6 +17,9 @@ def setup():
 			frappe.new_doc("Role", role_name=role, desk_access=1, is_custom=1).insert(ignore_permissions=True)
 		ensure_permission("Sales Order", role, ("read",))
 	ensure_permission("Sales Order", INITIATOR_ROLE, ORDER_PERMISSIONS, if_owner=1)
+	ensure_permission("BpAK", INITIATOR_ROLE, ("read",))
+	ensure_permission("BpAK", INITIATOR_ROLE, ORDER_PERMISSIONS, if_owner=1)
+	ensure_permission("BpAK Template", INITIATOR_ROLE, ("read",))
 	for doctype in ("Work Order", "Material Request"):
 		ensure_permission(doctype, ENGINEER_ROLE, ("read",))
 		ensure_permission(doctype, ENGINEER_ROLE, ORDER_PERMISSIONS, if_owner=1)

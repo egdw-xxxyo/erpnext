@@ -814,9 +814,8 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 	margin: 0;
 }
 
-.sales-order-variant-template,
-.sales-order-variant-search,
-.sales-order-variant-matches {
+:is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal)
+	:is(.sales-order-variant-template, .sales-order-variant-search, .sales-order-variant-matches) {
 	padding: clamp(12px, 2vw, 20px);
 	border: 1px solid var(--procurement-border, var(--border-color));
 	border-radius: 12px;
@@ -891,6 +890,172 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 
 .sales-order-variant-price small {
 	color: var(--text-muted);
+}
+
+.sales-order-selected-variants .sales-order-variant-card-actions {
+	align-items: flex-end;
+}
+
+.sales-order-selected-variants .sales-order-variant-price,
+.sales-order-variant-quantity {
+	display: grid;
+	gap: 4px;
+	margin: 0;
+}
+
+.sales-order-selected-variants .sales-order-variant-price small,
+.sales-order-variant-quantity small {
+	color: var(--procurement-muted, var(--text-muted));
+}
+
+.sales-order-selected-variants .sales-order-variant-price strong,
+.sales-order-variant-quantity strong {
+	line-height: 32px;
+	font-variant-numeric: tabular-nums;
+}
+
+.sales-order-variant-quantity .form-control {
+	inline-size: 5.25rem;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+:is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal) .sales-order-variant-quantity .form-control {
+	block-size: 32px;
+	padding: 4px 8px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 8px;
+	background: var(--procurement-input);
+	appearance: textfield;
+}
+
+:is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal) .sales-order-variant-quantity input::-webkit-inner-spin-button,
+:is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal) .sales-order-variant-quantity input::-webkit-outer-spin-button {
+	appearance: none;
+	margin: 0;
+}
+
+.sales-order-variant-remove.btn {
+	display: inline-grid;
+	place-items: center;
+	inline-size: 32px;
+	block-size: 32px;
+	padding: 0;
+}
+
+:is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal) .sales-order-variant-remove.btn {
+	border: 1px solid var(--procurement-border);
+	border-radius: 8px;
+	background: var(--card-bg);
+	color: var(--procurement-muted);
+}
+
+:is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal) .sales-order-variant-remove.btn:hover {
+	background: var(--bg-red);
+	color: var(--text-on-red);
+}
+
+.sales-order-variant-remove .icon {
+	--icon-stroke: currentColor;
+}
+
+:is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal)
+	:is(.sales-order-variant-quantity .form-control, .sales-order-variant-remove.btn):focus-visible {
+	outline: 2px solid var(--procurement-focus);
+	outline-offset: 2px;
+}
+
+.sales-order-update-variants .sales-order-selected-variants {
+	margin-bottom: 12px;
+}
+:is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal) .sales-order-variant-card-actions > select {
+	border: 1px solid var(--procurement-border);
+	background: var(--procurement-input);
+}
+.bpak-order-comparison {
+	display: grid;
+	gap: 10px;
+	max-block-size: 56vh;
+	overflow: auto;
+}
+.bpak-order-comparison fieldset {
+	min-inline-size: 0;
+	padding: 10px 12px;
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md);
+	background: var(--procurement-tint, var(--card-bg));
+}
+.bpak-order-comparison .table {
+	margin-block: 5px 0;
+}
+.procurement-form-ui.bpak-form .form-section[data-fieldname="details_section"] > .section-body {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+	grid-template-areas: none;
+	align-items: start;
+}
+.bpak-form .bpak-compact-field,
+.bpak-form [data-fieldname="details_section"] :is([data-fieldname="bpak_template_name"], [data-fieldname="status"]) {
+	display: none;
+}
+.bpak-form .bpak-serial-details {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+	gap: 12px 16px;
+	margin: 0 0 12px;
+	padding: 12px 16px;
+	border: 1px solid var(--procurement-border);
+	border-radius: 10px;
+	background: var(--procurement-tint);
+}
+.bpak-form .bpak-serial-details dt {
+	color: var(--procurement-muted);
+	font-size: var(--text-sm);
+	font-weight: 400;
+}
+.bpak-form .bpak-serial-details dd {
+	margin: 3px 0 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.bpak-form .bpak-serial-details a {
+	color: var(--procurement-accent);
+}
+.bpak-form .bpak-serial-details + .section-body:not(:has(.frappe-control:not(.bpak-compact-field, .hide-control))) {
+	display: none;
+}
+.bpak-package-table .table {
+	margin-bottom: 8px;
+}
+.bpak-form .bpak-package-table {
+	max-block-size: 26rem;
+	border: 1px solid var(--procurement-border);
+	border-radius: var(--border-radius-md);
+}
+.bpak-form .bpak-package-table .table {
+	margin-bottom: 0;
+	border: 0;
+}
+.bpak-form .bpak-package-table thead {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+.bpak-form .bpak-empty-packages {
+	padding-block: 14px;
+	text-align: center;
+}
+.bpak-form:has(.bpak-form-progress) .bpak-packing-total {
+	display: none;
+}
+
+.procurement-form-ui:has([data-fieldname="variant_picker"])
+	[data-fieldname="items"]
+	:is(.grid-add-multiple-rows, .grid-download, .grid-upload),
+.procurement-dialog-theme
+	.modal:has(.sales-order-update-item-picker)
+	[data-fieldname="trans_items"]
+	:is(.grid-add-multiple-rows, .grid-download, .grid-upload) {
+	display: none;
 }
 
 .sales-order-variant-filters {
@@ -978,14 +1143,14 @@ body:has(.procurement-guide.is-grid:not([hidden], .is-selecting)) #freeze.grid-f
 }
 
 .sales-order-variant-filters .sales-item-variant-check {
-	min-height: 36px;
-	padding-inline: 12px 8px;
-	border-radius: 10px;
-	background: var(--procurement-input, var(--control-bg));
+	min-height: var(--input-height);
 }
 
-.procurement-form-ui .sales-order-variant-filters .sales-item-variant-check {
+:is(.procurement-form-ui, :where(.procurement-dialog-theme) .modal) .sales-order-variant-filters .sales-item-variant-check {
 	min-height: 48px;
+	padding-inline: 12px 8px;
+	border-radius: 10px;
+	background: var(--procurement-input);
 }
 
 .sales-item-variant-check .sales-item-variant-clear {

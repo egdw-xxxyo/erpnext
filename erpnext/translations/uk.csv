@@ -20229,10 +20229,10 @@ Item Linked,Номенклатуру прив’язано
 Send to Production,Надіслати на розгляд
 Resubmit Request,Надіслати повторний запит
 Mark Feasible,Позначити «Можливо»
-Revise Request,Переглянути конфігурацію
+Revise Request,Переглянути модифікацію
 Propose Changes,Запропонувати зміни
 Reject Request,Відмовити
-Confirm Configuration,Підтвердити конфігурацію
+Confirm Configuration,Підтвердити модифікацію
 Link Item to Order,Прив’язати номенклатуру до замовлення
 Select a valid option for {0}.,Виберіть допустимий варіант для {0}.
 Enter a valid number for {0}.,Введіть коректне число для {0}.
@@ -20260,6 +20260,30 @@ Item Selection Results,Підбір номенклатури
 Select Variant,Обрати варіант
 Selected Variant,Обраний варіант
 Selected Variants,Обрані варіанти
+Create BpAK from Order Items,Створити БпАК із позицій замовлення
+Create new BpAK,Створити БпАК
+Create & Attach,Створити й прив’язати
+Refresh Items,Оновити позиції
+Refresh BpAK,Оновити пакування
+Compare BpAK Plan,Звірити план БпАК
+In Sales Order,У замовленні
+In BpAK,У БпАК
+Apply Selected Changes,Застосувати обрані зміни
+Order items already match the BpAK plan.,Позиції замовлення вже відповідають плану БпАК.
+Review matching order lines manually before updating this group.,Перевірте відповідні рядки замовлення вручну перед оновленням цієї групи.
+Review imported items with zero prices before submitting.,Перевірте ціни імпортованих позицій перед проведенням замовлення.
+Items and variants refreshed from the BpAK plan.,Позиції та обрані варіанти оновлено за планом БпАК.
+Packing Mode,Що пакуємо
+Finished Item,Готовий виріб
+Select variants in a draft BpAK.,Обирайте варіанти в чернетці БпАК.
+Complete the planned items for variant {0} and its quantity.,Заповніть заплановані позиції та кількість для варіанта {0}.
+The selected variant for a planned item is missing.,Для запланованої позиції відсутній обраний варіант.
+BpAK {0} already belongs to Sales Order {1}.,БпАК {0} уже прив’язано до замовлення клієнта {1}.
+The selected BpAKs have different plans for variant {0}.,Обрані БпАК мають різні плани для варіанта {0}.
+Each BpAK can only be attached once.,Кожен БпАК можна прив’язати лише один раз.
+Attach the BpAK before importing its selected variants.,Прив’яжіть БпАК перед імпортом обраних варіантів.
+Variant {0} is missing from its BpAK.,Імпортований варіант {0} відсутній у БпАК.
+Set the UOM conversion for item {0}.,Налаштуйте перерахунок одиниць виміру для номенклатури {0}.
 Components Total,Сума комплектуючих
 Variant Price List Rate,Ціна варіанта з прайса
 Adding selected variant,Додавання обраного варіанта
@@ -20363,3 +20387,13 @@ Hold,Призупинити,Sales Order
 Resume,Відновити,Sales Order
 Re-open,Відкрити повторно,Sales Order
 Fulfilment Complete,Завершено
+Select all linked components for variant {0}.,Додайте всі пов’язані комплектуючі для варіанта {0}.
+New BpAK,Новий БпАК
+Use New BpAK UI,Увімкнути новий інтерфейс БпАК
+Production Request Created,Запит на виробництво створено
+Select a saved draft Sales Order to create a production request from a BpAK.,Виберіть збережену чернетку замовлення клієнта для створення запиту на виробництво з БпАК.
+Draft,Чернетка,BpAK Status
+Packing,Пакується,BpAK Status
+Packed,Запаковано,BpAK Status
+Shipped,Відвантажено,BpAK Status
+Cancelled,Скасовано,BpAK Status

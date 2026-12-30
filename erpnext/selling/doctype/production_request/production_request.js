@@ -208,15 +208,7 @@
 			const editable =
 				frm.has_perm(frm.is_new() ? "create" : "write") &&
 				(frm.is_new() || frm.doc.__onload?.can_edit_request);
-			for (const field of [
-				"qty",
-				"item_requirements",
-				"component_requirements",
-				"technical_requirements",
-				"production_notes",
-			]) {
-				frm.set_df_property(field, "read_only", editable ? 0 : 1);
-			}
+			frm.set_df_property("description", "read_only", editable ? 0 : 1);
 			render_attributes(frm, editable);
 			if (!frm.is_new() && frm.has_perm("write")) {
 				for (const action of frm.doc.__onload?.request_actions || []) {

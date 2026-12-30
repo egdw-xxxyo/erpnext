@@ -1,8 +1,10 @@
 (() => {
+	if (erpnext.selling.mount_bpak_variant_picker) return;
 	const { api, request_api, template_filters, value_control, display_value, read_component_snapshot } =
 		erpnext.sales_item_variants;
 	const pickers = new WeakMap();
 	const component_codes = new WeakMap();
+	const bpak_api = "erpnext.stock.doctype.bpak.bpak_plan";
 
 	function button(parent, label, action) {
 		return $('<button type="button" class="btn btn-default btn-sm">')
@@ -17,30 +19,32 @@
 	}
 
 	class VariantPicker {
-		constructor(frm, wrapper, selected_wrapper, update_dialog) {
+		constructor(frm, wrapper, selected_wrapper, update_dialog, packing) {
 			this.frm = frm;
 			this.doc = frm.doc;
 			this.update_dialog = update_dialog;
-			this.selection = saved_selection(this.doc);
+			this.packing = packing;
+			this.dialog_selections = update_dialog
+				? (this.doc.selected_variants || []).map((row) => ({ ...row }))
+				: null;
+			this.selection = packing ? {} : saved_selection(this.doc);
 			this.attributes = [];
 			this.item_buttons = new Map();
 			this.selected_prices = new Map();
 			this.assembly_materials = {};
 			this.component_panels = new Map();
 			this.adding = new Set();
-			this.editable = !Number(this.doc.docstatus) && frm.has_perm(frm.is_new() ? "create" : "write");
+			this.editable =
+				packing?.editable ??
+				(!Number(this.doc.docstatus) && frm.has_perm(frm.is_new() ? "create" : "write"));
 			this.search_number = 0;
 			this.root = $('<section class="sales-order-variant-picker">').appendTo(wrapper.empty());
-			if (update_dialog) {
-				this.render_picker();
-				return;
-			}
-			if (this.editable) this.render_picker();
+			if (this.editable || update_dialog) this.render_picker();
 			this.selected = $(
 				'<section class="sales-item-variant-results sales-order-variant-matches sales-order-selected-variants">'
 			).appendTo(selected_wrapper.empty());
 			this.render_selected();
-			if (!frm.is_new()) {
+			if (!packing && !update_dialog && !frm.is_new()) {
 				this.load_requests();
 				if (this.doc.selected_variants?.some((row) => row.component_snapshot))
 					this.load_assembly_materials();
@@ -80,10 +84,11 @@
 			);
 			this.viewport = $('<div class="sales-order-variant-scroll" tabindex="0">')
 				.attr("aria-label", __("Item Selection Results"))
+				.hide()
 				.appendTo(this.results);
 			this.cards = $('<div class="sales-order-variant-cards">').appendTo(this.viewport);
 			const footer = $('<footer class="sales-order-variant-heading">').appendTo(this.results);
-			this.more = button(footer, __("Load more"), () => this.search({ append: true }));
+			this.more = button(footer, __("Load more"), () => this.search({ append: true })).hide();
 			if (!this.update_dialog && frappe.model.can_create("Production Request")) {
 				button(footer, __("Create Production Request"), () =>
 					this.create_request(this.selection.values || {})
@@ -96,7 +101,7 @@
 				}
 			});
 			link.set_value(this.selection.template || "");
-			this.search({ render_filters: true });
+			if (!this.update_dialog) this.search({ render_filters: true });
 		}
 
 		async select_template(template) {
@@ -118,7 +123,7 @@
 		}
 
 		save_selection() {
-			if (this.update_dialog) return;
+			if (this.packing || this.update_dialog) return;
 			return this.frm.set_value("variant_selection", JSON.stringify(this.selection));
 		}
 
@@ -187,15 +192,19 @@
 			this.more.prop("disabled", true);
 			try {
 				const data = await frappe.xcall(
-					`${api}.find_variants`,
+					this.packing ? `${bpak_api}.find_packing_variants` : `${api}.find_variants`,
 					{
 						template: template || null,
 						values,
 						extra_attributes,
 						start,
-						sales_order: this.frm.is_new() ? null : this.doc.name,
-						price_list: this.doc.selling_price_list,
-						transaction_date: this.doc.transaction_date,
+						...(this.packing
+							? { bpak: this.packing.name }
+							: {
+									sales_order: this.frm.is_new() ? null : this.doc.name,
+									price_list: this.doc.selling_price_list,
+									transaction_date: this.doc.transaction_date,
+							  }),
 					},
 					"POST",
 					{ silent: true }
@@ -295,19 +304,7 @@
 						.appendTo(entry);
 				}
 				const actions = $('<div class="sales-order-variant-card-actions">').appendTo(head);
-				const price = $('<div class="sales-order-variant-price">').appendTo(actions);
-				if (item.price) {
-					$("<small>").text(__("Variant Price List Rate")).appendTo(price);
-					$("<strong>")
-						.text(format_currency(item.price.amount, item.price.currency, 2))
-						.appendTo(price);
-					if (item.stock_uom)
-						$("<small>")
-							.text(`/ ${__(item.stock_uom)}`)
-							.appendTo(price);
-				} else {
-					$("<small>").text(__("Price not set")).appendTo(price);
-				}
+				if (!this.packing) this.render_search_price(actions, item);
 				this.item_buttons.set(
 					item.name,
 					button(actions, __("Select Variant"), () => this.add_item(item)).addClass(
@@ -317,6 +314,22 @@
 			}
 			this.update_item_buttons();
 			this.viewport.show();
+		}
+
+		render_search_price(actions, item) {
+			const price = $('<div class="sales-order-variant-price">').appendTo(actions);
+			if (item.price) {
+				$("<small>").text(__("Variant Price List Rate")).appendTo(price);
+				$("<strong>")
+					.text(format_currency(item.price.amount, item.price.currency, 2))
+					.appendTo(price);
+				if (item.stock_uom)
+					$("<small>")
+						.text(`/ ${__(item.stock_uom)}`)
+						.appendTo(price);
+			} else {
+				$("<small>").text(__("Price not set")).appendTo(price);
+			}
 		}
 
 		update_item_buttons() {
@@ -332,12 +345,18 @@
 		}
 
 		item_rows() {
-			return (
-				this.update_dialog?.get_rows() || [
-					...(this.doc.items || []),
-					...(this.doc.selected_variants || []),
-				]
-			);
+			if (this.packing) return this.packing.selections();
+			return [...this.order_rows(), ...this.selections()];
+		}
+
+		order_rows() {
+			return this.update_dialog?.get_rows() || this.doc.items || [];
+		}
+
+		selections() {
+			if (!this.update_dialog) return this.doc.selected_variants || [];
+			const linked = new Set(this.order_rows().map((row) => row.selected_variant));
+			return this.dialog_selections.filter((variant) => linked.has(variant.item_code));
 		}
 
 		async add_item(item) {
@@ -349,53 +368,74 @@
 				return;
 			this.adding.add(item.name);
 			this.update_item_buttons();
-			frappe.dom.freeze(__("Adding selected variant"));
-			let row;
-			let original_values;
-			try {
-				if (this.update_dialog) {
-					await this.update_dialog.add_item(item.name);
-					return;
+			if (this.packing) {
+				try {
+					const selection = await frappe.xcall(
+						`${bpak_api}.prepare_packing_variant`,
+						{ item_code: item.name, bpak: this.packing.name },
+						"POST"
+					);
+					if (this.current) await this.packing.add_variant(selection, item.stock_uom);
+				} finally {
+					this.adding.delete(item.name);
+					this.refresh_selected();
 				}
+				return;
+			}
+			frappe.dom.freeze(__("Adding selected variant"));
+			const new_rows = [];
+			const starter = this.doc.items?.find((row) => row.__islocal && !row.item_code);
+			const original = starter && { ...starter };
+			try {
 				const selection = await frappe.xcall(`${api}.prepare_selected_variant`, {
 					item_code: item.name,
 					sales_order: this.frm.is_new() ? null : this.doc.name,
 				});
 				if (!this.current) return;
-				row = this.doc.items?.find((entry) => entry.__islocal && !entry.item_code);
-				if (row) {
-					original_values = { ...row };
-				} else {
-					row = this.frm.add_child("items");
+				const parts = read_component_snapshot(selection.component_snapshot);
+				const item_codes = parts.length ? parts.map((part) => part.item_code) : [item.name];
+				if (this.update_dialog) {
+					if (await this.update_dialog.add_item(selection.item_code, item_codes)) {
+						this.dialog_selections = this.dialog_selections.filter(
+							(variant) => variant.item_code !== selection.item_code
+						);
+						this.dialog_selections.push(selection);
+					}
+					return;
 				}
-				await frappe.model.set_value(row.doctype, row.name, "item_code", item.name);
-				if (row.item_code !== item.name) frappe.throw(__("Could not add selected variant."));
-				await frappe.model.set_value(row.doctype, row.name, { qty: 1, selected_variant: item.name });
-				component_codes.set(row, item.name);
+
+				for (const [index, item_code] of item_codes.entries()) {
+					const row = index === 0 && starter ? starter : this.frm.add_child("items");
+					if (row !== starter) new_rows.push(row);
+					await frappe.model.set_value(row.doctype, row.name, "item_code", item_code);
+					if (row.item_code !== item_code) frappe.throw(__("Could not add selected variant."));
+					component_codes.set(row, item_code);
+					await frappe.model.set_value(row.doctype, row.name, {
+						qty: 1,
+						selected_variant: item.name,
+					});
+				}
 				this.frm.add_child("selected_variants", selection);
 				this.frm.dirty();
 				frappe.show_alert({ message: __("Variant added to the selection"), indicator: "green" });
 			} catch (error) {
-				if (original_values) {
-					for (const field of Object.keys(row)) {
-						if (!(field in original_values)) delete row[field];
+				if (!this.update_dialog && starter) {
+					for (const field of Object.keys(starter)) {
+						if (!(field in original)) delete starter[field];
 					}
-					Object.assign(row, original_values);
-				} else if (row) {
+					Object.assign(starter, original);
+				}
+				for (const row of new_rows) {
 					frappe.model.clear_doc(row.doctype, row.name);
 				}
-				if (this.current && row) await this.frm.cscript.calculate_taxes_and_totals();
+				if (this.current && !this.update_dialog) await this.frm.cscript.calculate_taxes_and_totals();
 				throw error;
 			} finally {
 				frappe.dom.unfreeze();
 				this.adding.delete(item.name);
 				if (this.current) {
-					if (this.update_dialog) {
-						this.update_item_buttons();
-					} else {
-						this.frm.refresh_field("items");
-						this.refresh_selected();
-					}
+					if (!this.update_dialog) this.frm.refresh_field("items");
+					this.refresh_selected();
 				}
 			}
 		}
@@ -407,13 +447,17 @@
 		}
 
 		render_selected() {
-			const selections = this.doc.selected_variants || [];
+			if (this.packing) {
+				this.packing.render_selected(this.selected, () => this.refresh_selected());
+				return;
+			}
+			const selections = this.selections();
 			this.selected.empty().toggle(selections.length > 0);
 			this.selected_prices.clear();
 			this.component_panels.clear();
 			if (!selections.length) return;
 			const components_by_variant = new Map();
-			for (const row of this.doc.items || []) {
+			for (const row of this.order_rows()) {
 				if (!row.selected_variant) continue;
 				if (!components_by_variant.has(row.selected_variant))
 					components_by_variant.set(row.selected_variant, []);
@@ -446,13 +490,27 @@
 						.appendTo(details);
 				}
 				const actions = $('<div class="sales-order-variant-card-actions">').appendTo(card);
+				this.render_quantity(actions, variant);
 				const price = $('<div class="sales-order-variant-price">').appendTo(actions);
 				$("<small>")
-					.text(variant.component_snapshot ? __("Amount") : __("Components Total"))
+					.text(
+						this.order_rows().some(
+							(row) =>
+								row.selected_variant === variant.item_code &&
+								row.item_code === variant.item_code
+						)
+							? __("Amount")
+							: __("Components Total")
+					)
 					.appendTo(price);
 				this.selected_prices.set(variant.item_code, $("<strong>").appendTo(price));
-				if (this.editable) {
-					button(actions, __("Remove"), () => this.remove_variant(variant));
+				if (this.editable || this.update_dialog) {
+					const label = __("Remove {0}", [variant.item_name || variant.item_code]);
+					$('<button type="button" class="btn btn-default btn-xs sales-order-variant-remove">')
+						.attr({ title: label, "aria-label": label })
+						.html(frappe.utils.icon("trash-2", "sm"))
+						.on("click", () => this.remove_variant(variant))
+						.appendTo(actions);
 				}
 				if (variant.component_snapshot) {
 					const panel = $('<section class="sales-order-variant-components">').appendTo(card);
@@ -461,6 +519,58 @@
 			}
 			this.update_selected_prices();
 			this.render_components();
+		}
+
+		render_quantity(actions, variant) {
+			const rows = this.order_rows().filter((row) => row.selected_variant === variant.item_code);
+			const qty = int_or_derived_quantity(variant, rows);
+			const control = $('<label class="sales-order-variant-quantity">').appendTo(actions);
+			$("<small>").text(__("Quantity")).appendTo(control);
+			if (!(this.editable || this.update_dialog) || !rows.length) {
+				$("<strong>")
+					.text(qty === "" ? "—" : format_number(qty, null, Number.isInteger(qty) ? 0 : null))
+					.appendTo(control);
+				return;
+			}
+			const input = $('<input class="form-control" type="number" min="1" step="1" required>')
+				.val(qty)
+				.appendTo(control);
+			input.on("change", async () => {
+				const value = Number(input.val());
+				if (!Number.isInteger(value) || value < 1) {
+					input[0].reportValidity();
+					input.val(qty);
+					return;
+				}
+				const difference = value - int_or_derived_quantity(variant, rows);
+				if (!difference) return;
+				const new_quantity = (row) => {
+					const factor = variant.configuration_qty ? flt(row.conversion_factor) || 1 : 1;
+					return flt(flt(row.qty) + difference / factor, 6);
+				};
+				if (this.update_dialog) {
+					for (const row of rows) row.qty = new_quantity(row);
+					if (variant.configuration_qty) variant.configuration_qty = value;
+					this.update_dialog.refresh_rows();
+				} else {
+					frappe.dom.freeze();
+					try {
+						for (const row of rows)
+							await frappe.model.set_value(row.doctype, row.name, "qty", new_quantity(row));
+						if (variant.configuration_qty)
+							await frappe.model.set_value(
+								variant.doctype,
+								variant.name,
+								"configuration_qty",
+								value
+							);
+					} finally {
+						frappe.dom.unfreeze();
+					}
+					this.frm.refresh_field("items");
+				}
+				this.refresh_selected();
+			});
 		}
 
 		async load_assembly_materials() {
@@ -476,20 +586,23 @@
 
 		render_components() {
 			if (!this.component_panels.size) return;
-			const quantities = new Map();
-			for (const row of this.doc.items || []) {
-				if (!row.selected_variant || row.selected_variant !== row.item_code) continue;
-				const qty = flt(row.qty) * (flt(row.conversion_factor) || 1);
-				quantities.set(row.item_code, (quantities.get(row.item_code) || 0) + qty);
-			}
-			for (const variant of this.doc.selected_variants || []) {
+			for (const variant of this.selections()) {
 				const panel = this.component_panels.get(variant.item_code);
 				if (!panel) continue;
 				$("<h6>").text(__("Assembly Components")).appendTo(panel.empty());
+				const quantities = new Map();
+				for (const row of this.order_rows()) {
+					if (row.selected_variant !== variant.item_code) continue;
+					const qty = flt(row.qty) * (flt(row.conversion_factor) || 1);
+					quantities.set(row.item_code, (quantities.get(row.item_code) || 0) + qty);
+				}
 				const parts = new Map(
 					read_component_snapshot(variant.component_snapshot).map((part) => [
 						part.item_code,
-						{ ...part, required_qty: quantities.get(variant.item_code) },
+						{
+							...part,
+							required_qty: quantities.get(part.item_code) ?? quantities.get(variant.item_code),
+						},
 					])
 				);
 				for (const part of this.assembly_materials[variant.item_code] || [])
@@ -539,7 +652,7 @@
 			if (!this.current || !this.editable) return;
 			const line_codes = new Set((this.doc.items || []).map((row) => row.selected_variant));
 			for (const row of [...(this.doc.selected_variants || [])]) {
-				if (row.component_snapshot && !line_codes.has(row.item_code)) {
+				if (!line_codes.has(row.item_code)) {
 					frappe.model.clear_doc(row.doctype, row.name);
 				}
 			}
@@ -556,7 +669,7 @@
 
 		update_selected_prices() {
 			const totals = new Map();
-			for (const row of this.doc.items || []) {
+			for (const row of this.order_rows()) {
 				if (!this.selected_prices.has(row.selected_variant)) continue;
 				const amount = flt(row.amount ?? flt(row.qty) * flt(row.rate));
 				totals.set(row.selected_variant, (totals.get(row.selected_variant) || 0) + amount);
@@ -570,6 +683,11 @@
 
 		async remove_variant(variant) {
 			if (!this.current || this.adding.size) return;
+			if (this.update_dialog) {
+				this.update_dialog.remove_variant(variant.item_code);
+				this.refresh_selected();
+				return;
+			}
 			for (const row of (this.doc.items || []).filter(
 				(row) => row.selected_variant === variant.item_code
 			)) {
@@ -583,10 +701,19 @@
 		}
 
 		create_request(values) {
+			let packing_order;
+			if (this.packing) {
+				packing_order = this.doc.sales_order;
+				if (this.frm.doctype === "Sales Order" && !this.frm.is_new()) packing_order = this.doc.name;
+				if (!packing_order) {
+					frappe.msgprint(
+						__("Select a saved draft Sales Order to create a production request from a BpAK.")
+					);
+					return;
+				}
+			}
 			const template = this.selection.template;
-			const fields = [
-				{ fieldname: "qty", fieldtype: "Float", label: __("Quantity"), default: 1, reqd: 1 },
-			];
+			const fields = [];
 			if (!template) {
 				fields.unshift({
 					fieldname: "template",
@@ -597,16 +724,24 @@
 					get_query: () => ({ filters: template_filters }),
 				});
 			}
+			fields.push({
+				fieldname: "description",
+				fieldtype: "Small Text",
+				label: __("Description"),
+				max_height: "78px",
+			});
 			const dialog = new frappe.ui.Dialog({
 				title: __("Create Production Request"),
 				fields,
 				primary_action_label: __("Create Draft"),
-				primary_action: async ({ qty, template: request_template }) => {
+				primary_action: async ({ description, template: request_template }) => {
 					if (!this.current) return;
 					dialog.disable_primary_action();
 					try {
-						const args = { template: template || request_template, values, qty };
-						if (this.frm.is_new() || this.frm.is_dirty()) {
+						const args = { template: template || request_template, values, description };
+						if (packing_order) {
+							args.sales_order = packing_order;
+						} else if (this.frm.is_new() || this.frm.is_dirty()) {
 							frappe.validated = true;
 							await this.frm.script_manager.trigger("validate");
 							await this.frm.script_manager.trigger("before_save");
@@ -617,6 +752,21 @@
 						}
 						const result = await frappe.xcall(`${request_api}.create_request`, args);
 						dialog.hide();
+						if (packing_order) {
+							const link = $("<a>")
+								.attr({
+									href: frappe.utils.get_form_link("Production Request", result.request),
+									target: "_blank",
+									rel: "noopener",
+								})
+								.text(result.request);
+							frappe.msgprint({
+								title: __("Production Request Created"),
+								message: link.prop("outerHTML"),
+								indicator: "green",
+							});
+							return;
+						}
 						if (this.frm.is_new()) frappe.ui.form.remove_old_form_route();
 						this.doc.__unsaved = 0;
 						await frappe.set_route("Form", "Production Request", result.request);
@@ -650,22 +800,41 @@
 		}
 	}
 
+	function int_or_derived_quantity(variant, rows) {
+		return variant.configuration_qty || (rows.length ? Math.min(...rows.map((row) => flt(row.qty))) : "");
+	}
+
+	erpnext.selling.mount_bpak_variant_picker = (frm, wrapper, selected, packing) =>
+		new VariantPicker(frm, wrapper, selected, null, packing);
+	erpnext.selling.refresh_selected_variants = (frm) => pickers.get(frm)?.refresh_selected();
+
 	erpnext.selling.add_update_item_picker = (frm, dialog, add_item) => {
 		const table = dialog.get_field("trans_items");
-		const details = $('<details class="sales-order-update-item-picker">').insertBefore(table.$wrapper);
+		const details = $('<details class="sales-order-update-item-picker">').insertAfter(table.$wrapper);
+		const selected = $('<div class="sales-order-update-variants">').insertBefore(table.$wrapper);
 		$("<summary>").text(__("Search by Template")).appendTo(details);
-		let picker;
-		details.on("toggle", () => {
-			if (details.prop("open") && !picker) {
-				picker = new VariantPicker(frm, $("<div>").appendTo(details), null, {
-					get_rows: () => table.get_value() || [],
-					add_item,
-				});
-			}
-			picker?.update_item_buttons();
+		const wrapper = $("<div>").appendTo(details);
+		const refresh_rows = () => table.grid.refresh();
+		const picker = new VariantPicker(frm, wrapper, selected, {
+			get_rows: () => table.get_value() || [],
+			add_item,
+			refresh_rows,
+			remove_variant(variant) {
+				for (let index = table.df.data.length - 1; index >= 0; index--) {
+					if (table.df.data[index].selected_variant === variant) table.df.data.splice(index, 1);
+				}
+				refresh_rows();
+			},
 		});
-		table.$wrapper.on("click change", () => requestAnimationFrame(() => picker?.update_item_buttons()));
-		dialog.on_hide = () => details.remove();
+		details.on("toggle", () => {
+			if (details.prop("open") && !picker.search_number) picker.search({ render_filters: true });
+			picker.update_item_buttons();
+		});
+		table.$wrapper.on("click change", () => requestAnimationFrame(() => picker.refresh_selected()));
+		dialog.on_hide = () => {
+			details.remove();
+			selected.remove();
+		};
 	};
 
 	frappe.ui.form.on("Sales Order", {

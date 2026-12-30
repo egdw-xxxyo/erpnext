@@ -6,11 +6,17 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.model.naming import make_autoname
 
+from erpnext.stock.doctype.bpak.bpak_plan import get_linked_bpak, validate_packing_variants
+
 
 class BpAK(Document):
 	def validate(self):
+		validate_packing_variants(self)
 		self._inherit_from_template()
 		self._resolve_serial_series()
+
+	def before_update_after_submit(self):
+		validate_packing_variants(self)
 
 	def before_submit(self):
 		if not self.serial_no:
@@ -67,7 +73,7 @@ def create_bpaks_on_so_submit(doc, method=None):
 	for row in doc.bpaks:
 		if not row.bpak:
 			frappe.throw(f"BpAK row #{row.idx}: BpAK link is required.")
-		bpak = frappe.get_doc("BpAK", row.bpak)
+		bpak = get_linked_bpak(row.bpak, doc.name, for_update=True)
 		if not bpak.sales_order:
 			bpak.db_set("sales_order", doc.name, update_modified=False)
 		if not bpak.customer:
@@ -76,33 +82,43 @@ def create_bpaks_on_so_submit(doc, method=None):
 		row.status = bpak.status
 
 
-@frappe.whitelist()
-def create_and_attach(bpak_template, items, sales_order=None, customer=None):
+@frappe.whitelist(methods=["POST"])
+def create_and_attach(
+	bpak_template: str,
+	items: str | list[dict],
+	sales_order: str | None = None,
+	customer: str | None = None,
+	selected_variants: str | list[dict] | None = None,
+):
 	"""Create a new BpAK with planned items and return its name so the caller
 	can attach it to a Sales Order's `bpaks` grid."""
-	items = frappe.parse_json(items) if isinstance(items, str) else (items or [])
+	from erpnext.selling.doctype.sales_order.variant_selection import get_editable_order
+
+	order = get_editable_order(sales_order)
+	items = [item for item in (frappe.parse_json(items) or []) if item.get("item_code")]
 	if not bpak_template:
 		frappe.throw("BpAK Template is required.")
 	if not items:
 		frappe.throw("At least one planned item is required.")
 	bpak = frappe.new_doc("BpAK")
 	bpak.bpak_template = bpak_template
-	if customer:
-		bpak.customer = customer
-	if sales_order:
-		bpak.sales_order = sales_order
+	bpak.customer = order.customer if order else customer
+	bpak.sales_order = sales_order
+	for variant in frappe.parse_json(selected_variants) or []:
+		bpak.append(
+			"selected_variants", {field: variant.get(field) for field in ("item_code", "qty", "packing_mode")}
+		)
 	for it in items:
-		if not it.get("item_code"):
-			continue
 		bpak.append(
 			"planned_items",
 			{
 				"item_code": it.get("item_code"),
 				"qty": it.get("qty") or 1,
 				"uom": it.get("uom"),
+				"selected_variant": it.get("selected_variant"),
 			},
 		)
-	bpak.insert(ignore_permissions=True)
+	bpak.insert()
 	bpak.submit()
 	return {
 		"name": bpak.name,
@@ -113,15 +129,12 @@ def create_and_attach(bpak_template, items, sales_order=None, customer=None):
 
 
 @frappe.whitelist()
-def refresh_bpak_aggregates(sales_order):
-	"""Recompute package_count / item_count for each linked BpAK on the SO,
-	and refresh the qty on SO Items rows from packages' actual contents."""
-	so = frappe.get_doc("Sales Order", sales_order)
+def refresh_bpak_aggregates(sales_order: str):
+	"""Refresh packing counts without changing the commercial order quantities."""
+	so = frappe.get_doc("Sales Order", sales_order, check_permission="write")
 	if not so.get("bpaks"):
 		return {"updated": 0}
 
-	# Aggregate per item_code from Package Item rows under each linked BpAK
-	totals_by_item = {}
 	for row in so.bpaks:
 		if not row.bpak:
 			continue
@@ -130,31 +143,21 @@ def refresh_bpak_aggregates(sales_order):
 			filters={"bpak": row.bpak, "docstatus": ["<", 2]},
 			fields=["name", "status"],
 		)
-		row.package_count = len(pkgs)
 		item_total = 0
 		if pkgs:
 			pkg_names = [p.name for p in pkgs]
 			rows = frappe.get_all(
 				"Package Item",
 				filters={"parent": ["in", pkg_names], "parenttype": "Package"},
-				fields=["parent", "item_code", "qty"],
+				fields=["qty"],
 			)
-			for r in rows:
-				q = int(r.qty or 0)
-				item_total += q
-				totals_by_item[r.item_code] = totals_by_item.get(r.item_code, 0) + q
-		row.item_count = item_total
-
-	# Update SO Items qty from aggregated totals (only items already on the SO)
-	for it in so.items or []:
-		if it.item_code in totals_by_item:
-			it.qty = totals_by_item[it.item_code]
-
-	if hasattr(so, "_aggregate_bpak_serial_nos"):
-		so._aggregate_bpak_serial_nos()
-
-	so.flags.ignore_validate_update_after_submit = True
-	so.save(ignore_permissions=True)
+			item_total = sum(int(item.qty or 0) for item in rows)
+		frappe.db.set_value(
+			row.doctype,
+			row.name,
+			{"package_count": len(pkgs), "item_count": item_total},
+			update_modified=False,
+		)
 	return {"updated": len(so.bpaks)}
 
 

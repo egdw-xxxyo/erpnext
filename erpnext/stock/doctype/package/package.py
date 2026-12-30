@@ -69,7 +69,7 @@ class Package(Document):
 		planned = {
 			r[0]: float(r[1] or 0)
 			for r in frappe.db.sql(
-				"SELECT item_code, qty FROM `tabBpAK Planned Item` WHERE parent=%s",
+				"SELECT item_code, SUM(qty) FROM `tabBpAK Planned Item` WHERE parent=%s GROUP BY item_code",
 				self.bpak,
 			)
 		}

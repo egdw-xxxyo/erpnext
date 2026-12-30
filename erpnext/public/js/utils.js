@@ -789,6 +789,7 @@ erpnext.utils.update_child_items = function (opts) {
 			docname: d.name,
 			name: d.name,
 			item_code: d.item_code,
+			selected_variant: d.selected_variant,
 			item_name: d.item_name,
 			delivery_date: d.delivery_date,
 			schedule_date: d.schedule_date,
@@ -843,7 +844,8 @@ erpnext.utils.update_child_items = function (opts) {
 					filters: filters,
 				};
 			},
-			read_only_depends_on: frm.doctype === "Sales Order" ? "eval:doc.docname" : undefined,
+			read_only_depends_on:
+				frm.doctype === "Sales Order" ? "eval:doc.docname || doc.selected_variant" : undefined,
 			async change() {
 				const item_code = this.value;
 				const table = dialog.fields_dict.trans_items;
@@ -1048,21 +1050,28 @@ erpnext.utils.update_child_items = function (opts) {
 	});
 
 	dialog.show();
-	opts.on_dialog?.(dialog, async (item_code) => {
+	opts.on_dialog?.(dialog, async (variant, item_codes) => {
 		const table = dialog.fields_dict.trans_items;
-		const row = {
-			item_code,
-			qty: 1,
-			delivery_date: frm.doc.delivery_date,
-			from_variant_picker: 1,
-			__islocal: true,
-		};
-		const defaults = await item_defaults(row, item_code);
-		if (!defaults || !dialog.display || table.df.data.some((entry) => entry.item_code === item_code))
-			return;
-		Object.assign(row, defaults, { idx: table.df.data.length + 1 });
-		table.df.data.push(row);
+		const rows = [];
+		for (const item_code of item_codes) {
+			const row = {
+				item_code,
+				selected_variant: variant,
+				qty: 1,
+				delivery_date: frm.doc.delivery_date,
+				__islocal: true,
+			};
+			const defaults = await item_defaults(row, item_code);
+			if (!defaults || !dialog.display) return false;
+			rows.push({ ...row, ...defaults });
+		}
+		if (table.df.data.some((entry) => entry.selected_variant === variant)) return false;
+		for (const row of rows) {
+			row.idx = table.df.data.length + 1;
+			table.df.data.push(row);
+		}
 		table.grid.refresh();
+		return true;
 	});
 };
 

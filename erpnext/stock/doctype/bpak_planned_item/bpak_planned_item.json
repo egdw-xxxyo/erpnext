@@ -8,7 +8,8 @@
   "item_code",
   "item_name",
   "qty",
-  "uom"
+  "uom",
+  "selected_variant"
  ],
  "fields": [
   {
@@ -47,6 +48,13 @@
    "label": "UOM",
    "options": "UOM",
    "read_only": 1
+  },
+  {
+   "fieldname": "selected_variant",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Selected Variant",
+   "options": "Item"
   }
  ],
  "index_web_pages_for_search": 1,

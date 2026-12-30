@@ -1,10 +1,4 @@
 (() => {
-	const notes = [
-		"item_requirements",
-		"component_requirements",
-		"technical_requirements",
-		"production_notes",
-	];
 	const status_colors = {
 		Draft: "gray",
 		"Awaiting Production Reply": "blue",
@@ -47,7 +41,7 @@
 
 	function render_overview(frm, section) {
 		const details = $('<dl class="production-request-overview production-request-generated">');
-		for (const fieldname of ["sales_order", "item_template", "item", "qty"]) {
+		for (const fieldname of ["sales_order", "item_template", "item"]) {
 			const field = display_field(frm, fieldname);
 			if (!field || field.get_status() === "Write") continue;
 			field.$wrapper.addClass(compact_field);
@@ -61,14 +55,13 @@
 	}
 
 	function render_notes(frm, section) {
+		const field = display_field(frm, "description");
+		if (!field || field.get_status() === "Write") return;
+		field.$wrapper.addClass(compact_field);
+		if (!frm.doc.description?.trim()) return;
 		const details = $('<dl class="production-request-notes production-request-generated">');
-		for (const fieldname of notes) {
-			const field = display_field(frm, fieldname);
-			if (!field || field.get_status() === "Write") continue;
-			field.$wrapper.addClass(compact_field);
-			if (frm.doc[fieldname]?.trim()) add_detail(details, __(field.df.label), frm.doc[fieldname]);
-		}
-		if (details.children().length) details.appendTo(section);
+		add_detail(details, __(field.df.label), frm.doc.description);
+		details.appendTo(section);
 	}
 
 	function render_history(frm, section) {

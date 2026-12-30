@@ -2,7 +2,7 @@ import frappe
 from frappe.utils import flt
 
 
-def flatten_attachment(so):
+def flatten_attachment(so, *, include_bpaks=True):
 	"""Walk Pallets -> Packages, BpAKs -> Packages (or planned_items), direct Packages.
 	Return list of dicts ready to insert into Sales Order Item.
 	Dedupes by Package name (Pallet > BpAK > direct order)."""
@@ -18,12 +18,12 @@ def flatten_attachment(so):
 			fields=["name", "bpak"],
 		)
 		for pkg in pkgs:
-			if pkg.name in seen_packages:
+			if pkg.name in seen_packages or (pkg.bpak and not include_bpaks):
 				continue
 			seen_packages.add(pkg.name)
 			_append_package_items(rows, pkg.name, pallet=sop.pallet, bpak=pkg.bpak)
 
-	for sob in so.get("bpaks") or []:
+	for sob in (so.get("bpaks") or []) if include_bpaks else []:
 		if not sob.bpak:
 			continue
 		pkgs = frappe.get_all(
@@ -47,6 +47,8 @@ def flatten_attachment(so):
 			continue
 		seen_packages.add(sopkg.package)
 		pkg = frappe.db.get_value("Package", sopkg.package, ["pallet", "bpak"], as_dict=True)
+		if pkg and pkg.bpak and not include_bpaks:
+			continue
 		_append_package_items(
 			rows,
 			sopkg.package,
@@ -161,18 +163,14 @@ def collect_serials(so):
 
 
 def sync_items_from_attachments(so):
-	"""Remove items with source_type != Direct, re-insert flattened rows.
-	Preserve Direct rows untouched."""
-	has_attachments = bool((so.get("pallets") or []) or (so.get("packages") or []) or (so.get("bpaks") or []))
+	"""Sync loose packages and pallets. BpAK plans are imported explicitly."""
+	has_attachments = bool((so.get("pallets") or []) or (so.get("packages") or []))
 
 	kept = []
 	for it in so.get("items") or []:
 		source = it.get("source_type") or "Direct"
-		if source != "Direct":
-			continue
-		if it.get("bpak_row"):
-			continue
-		kept.append(it)
+		if source in ("Direct", "BpAK") or it.get("source_bpak") or it.get("bpak_row"):
+			kept.append(it)
 
 	if not has_attachments:
 		so.set("items", kept)
@@ -181,7 +179,7 @@ def sync_items_from_attachments(so):
 	from erpnext.stock.doctype.item.item import get_item_defaults
 	from erpnext.stock.get_item_details import get_price_list_rate
 
-	flattened = flatten_attachment(so)
+	flattened = flatten_attachment(so, include_bpaks=False)
 
 	direct_item_codes = {it.item_code for it in kept if it.item_code}
 

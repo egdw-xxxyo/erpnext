@@ -13,6 +13,7 @@
   "request_section",
   "attributes_editor",
   "request_attributes",
+  "description",
   "item_requirements",
   "component_requirements",
   "technical_requirements",
@@ -56,6 +57,7 @@
    "fieldname": "qty",
    "fieldtype": "Float",
    "label": "Quantity",
+   "hidden": 1,
    "default": "1",
    "reqd": 1
   },
@@ -83,24 +85,34 @@
    "hidden": 1
   },
   {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description",
+   "max_height": "78px"
+  },
+  {
    "fieldname": "item_requirements",
    "fieldtype": "Small Text",
-   "label": "Item Requirements"
+   "label": "Item Requirements",
+   "hidden": 1
   },
   {
    "fieldname": "component_requirements",
    "fieldtype": "Small Text",
-   "label": "Component Requirements"
+   "label": "Component Requirements",
+   "hidden": 1
   },
   {
    "fieldname": "technical_requirements",
    "fieldtype": "Small Text",
-   "label": "Technical Requirements"
+   "label": "Technical Requirements",
+   "hidden": 1
   },
   {
    "fieldname": "production_notes",
    "fieldtype": "Small Text",
-   "label": "Production Notes"
+   "label": "Production Notes",
+   "hidden": 1
   },
   {
    "fieldname": "revision_section",

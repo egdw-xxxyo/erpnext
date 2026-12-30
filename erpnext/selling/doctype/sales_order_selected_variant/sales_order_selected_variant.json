@@ -4,7 +4,9 @@
   "item_code",
   "item_name",
   "configuration_summary",
-  "component_snapshot"
+  "component_snapshot",
+  "configuration_qty",
+  "source_bpak"
  ],
  "fields": [
   {
@@ -32,6 +34,19 @@
    "label": "Assembly Components",
    "options": "JSON",
    "read_only": 1
+  },
+  {
+   "fieldname": "configuration_qty",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Quantity"
+  },
+  {
+   "fieldname": "source_bpak",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Source BpAK",
+   "options": "BpAK"
   }
  ],
  "istable": 1,
