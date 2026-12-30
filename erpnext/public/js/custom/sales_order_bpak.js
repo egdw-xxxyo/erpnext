@@ -57,7 +57,7 @@
 	function open_create_dialog(frm, from_order) {
 		const source = from_order ? order_plan(frm) : { items: [], variants: [] };
 		if (from_order && !source.items.length) {
-			frappe.msgprint(__("Add at least one item."));
+			frappe.show_alert({ message: __("Add at least one item."), indicator: "orange" });
 			return;
 		}
 		const doc = frm.doc;
@@ -147,10 +147,12 @@
 				  },
 			primary_action_label: __("Create & Attach"),
 			async primary_action({ bpak_template, items }) {
-				if (frm.doc !== doc || !items?.some((row) => row.item_code)) {
-					frappe.msgprint(__("Add at least one item."));
+				if (frm.doc !== doc) return;
+				if (!items?.some((row) => row.item_code)) {
+					dialog.set_alert(__("Add at least one item."), "warning");
 					return;
 				}
+				dialog.clear_alert();
 				dialog.disable_primary_action();
 				try {
 					const result = await frappe.xcall(
@@ -185,7 +187,7 @@
 			},
 		});
 		const table = dialog.get_field("items");
-		dialog.show();
+		erpnext.utils.show_single_use_dialog(dialog);
 		const picker = erpnext.selling.make_bpak_variant_picker(
 			frm,
 			dialog.get_field("variant_picker").$wrapper,
@@ -202,7 +204,6 @@
 			}
 		);
 		table.$wrapper.on("change click", () => requestAnimationFrame(() => picker.refresh_selected()));
-		dialog.$wrapper.one("hidden.bs.modal", () => dialog.$wrapper.remove());
 	}
 
 	function make_comparison(doc, plan) {
@@ -271,7 +272,10 @@
 		const doc = frm.doc;
 		const bpaks = doc.bpaks?.map((row) => row.bpak).filter(Boolean);
 		if (!bpaks?.length) {
-			frappe.msgprint(__("No BpAK linked to this Sales Order."));
+			frappe.show_alert({
+				message: __("No BpAK linked to this Sales Order."),
+				indicator: "orange",
+			});
 			return;
 		}
 		const data = await frappe.xcall(
@@ -350,7 +354,7 @@
 			}
 			return { group, input };
 		});
-		dialog.show();
+		erpnext.utils.show_single_use_dialog(dialog);
 		if (!choices.some(({ group }) => group.changed && !group.blocked)) dialog.disable_primary_action();
 	}
 

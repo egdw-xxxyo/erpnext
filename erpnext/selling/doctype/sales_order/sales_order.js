@@ -2060,7 +2060,7 @@ erpnext.selling.open_pick_dialog = function (frm, doctype, table_field, link_fie
 			});
 		},
 	});
-	d.show();
+	erpnext.utils.show_single_use_dialog(d);
 };
 
 erpnext.selling.render_attachment_tree = function (frm) {

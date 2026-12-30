@@ -162,7 +162,7 @@
 					await saved;
 				},
 			});
-			dialog.show();
+			erpnext.utils.show_single_use_dialog(dialog);
 		}
 
 		async search({ append = false, render_filters = false } = {}) {
@@ -706,9 +706,12 @@
 				packing_order = this.doc.sales_order;
 				if (this.frm.doctype === "Sales Order" && !this.frm.is_new()) packing_order = this.doc.name;
 				if (!packing_order) {
-					frappe.msgprint(
-						__("Select a saved draft Sales Order to create a production request from a BpAK.")
-					);
+					frappe.show_alert({
+						message: __(
+							"Select a saved draft Sales Order to create a production request from a BpAK."
+						),
+						indicator: "orange",
+					});
 					return;
 				}
 			}
@@ -760,11 +763,14 @@
 									rel: "noopener",
 								})
 								.text(result.request);
-							frappe.msgprint({
+							const message = new frappe.ui.Dialog({
 								title: __("Production Request Created"),
-								message: link.prop("outerHTML"),
 								indicator: "green",
+								primary_action_label: __("Close"),
+								primary_action: () => message.hide(),
 							});
+							message.$body.append(link);
+							erpnext.utils.show_single_use_dialog(message);
 							return;
 						}
 						if (this.frm.is_new()) frappe.ui.form.remove_old_form_route();
@@ -775,7 +781,7 @@
 					}
 				},
 			});
-			dialog.show();
+			erpnext.utils.show_single_use_dialog(dialog);
 		}
 
 		async load_requests() {
@@ -831,10 +837,6 @@
 			picker.update_item_buttons();
 		});
 		table.$wrapper.on("click change", () => requestAnimationFrame(() => picker.refresh_selected()));
-		dialog.on_hide = () => {
-			details.remove();
-			selected.remove();
-		};
 	};
 
 	frappe.ui.form.on("Sales Order", {

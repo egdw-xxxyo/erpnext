@@ -48,7 +48,7 @@
 				}
 			},
 		});
-		dialog.show();
+		erpnext.utils.show_single_use_dialog(dialog);
 	}
 
 	async function open_item_variant(frm) {
@@ -193,7 +193,7 @@
 				await render_attributes(frm, true);
 			},
 		});
-		dialog.show();
+		erpnext.utils.show_single_use_dialog(dialog);
 	}
 
 	frappe.ui.form.on("Production Request", {

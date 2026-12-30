@@ -4,6 +4,21 @@ frappe.provide("erpnext");
 frappe.provide("erpnext.utils");
 frappe.provide("erpnext.stock.utils");
 
+erpnext.utils.show_single_use_dialog = function (dialog) {
+	const opener = document.activeElement;
+	// Restore focus on close without registering a lasting document-level Escape handler.
+	dialog.handle_focus = () => {};
+	// Let Desk close the active dialog once, including when dialogs are nested.
+	dialog.$wrapper.modal({ keyboard: false, show: false });
+	dialog.$wrapper.one("hidden.bs.modal", () => {
+		dialog.$wrapper.remove();
+		if (document.activeElement === document.body && opener?.isConnected && $(opener).is(":visible")) {
+			opener.focus({ preventScroll: true });
+		}
+	});
+	return dialog.show();
+};
+
 $.extend(erpnext, {
 	get_currency: function (company) {
 		if (!company && cur_frm) company = cur_frm.doc.company;
@@ -1001,6 +1016,7 @@ erpnext.utils.update_child_items = function (opts) {
 	let dialog = new frappe.ui.Dialog({
 		title: __("Update Items"),
 		size: "extra-large",
+		auto_make: frm.doctype !== "Sales Order",
 		fields: [
 			{
 				fieldname: "trans_items",
@@ -1049,7 +1065,35 @@ erpnext.utils.update_child_items = function (opts) {
 		primary_action_label: __("Update"),
 	});
 
-	dialog.show();
+	if (frm.doctype === "Sales Order") {
+		// Grid rows register Escape handlers on the document as they are rendered.
+		const grid_escape_handlers = new Set();
+		const escape_handlers = () =>
+			($._data(document, "events")?.escape || []).map(({ handler }) => handler);
+		const track_grid_handlers = (render) => {
+			const existing = new Set(escape_handlers());
+			try {
+				return render();
+			} finally {
+				for (const handler of escape_handlers()) {
+					if (!existing.has(handler)) grid_escape_handlers.add(handler);
+				}
+			}
+		};
+		track_grid_handlers(() => dialog.make());
+		const grid = dialog.get_field("trans_items").grid;
+		const render_rows = grid.render_result_rows.bind(grid);
+		grid.render_result_rows = (...args) => {
+			if (dialog.$wrapper[0].isConnected) return track_grid_handlers(() => render_rows(...args));
+		};
+		dialog.$wrapper.one("hidden.bs.modal", () => {
+			for (const handler of grid_escape_handlers) $(document).off("escape", handler);
+			grid_escape_handlers.clear();
+		});
+		erpnext.utils.show_single_use_dialog(dialog);
+	} else {
+		dialog.show();
+	}
 	opts.on_dialog?.(dialog, async (variant, item_codes) => {
 		const table = dialog.fields_dict.trans_items;
 		const rows = [];

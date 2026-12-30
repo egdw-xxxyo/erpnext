@@ -78,9 +78,10 @@
 				primary_action_label: label,
 				async primary_action({ reason }) {
 					if (!reason.trim()) {
-						frappe.msgprint(__("Enter a comment for the operational review."));
+						dialog.set_alert(__("Enter a comment for the operational review."), "warning");
 						return;
 					}
+					dialog.clear_alert();
 					dialog.disable_primary_action();
 					try {
 						await advance(action, reason.trim());
@@ -90,7 +91,7 @@
 					}
 				},
 			});
-			dialog.show();
+			erpnext.utils.show_single_use_dialog(dialog);
 		}
 	}
 

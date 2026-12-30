@@ -101,7 +101,7 @@
 				await frappe.pages["employee-chat"]?.chat_view?.open_new(thread.name);
 			}
 		} catch {
-			frappe.msgprint(__("Failed to open chat"));
+			frappe.show_alert({ message: __("Failed to open chat"), indicator: "orange" });
 		} finally {
 			button.prop("disabled", false);
 		}
@@ -137,7 +137,7 @@
 				render(frm);
 			},
 		});
-		dialog.show();
+		erpnext.utils.show_single_use_dialog(dialog);
 	}
 
 	function render(frm) {

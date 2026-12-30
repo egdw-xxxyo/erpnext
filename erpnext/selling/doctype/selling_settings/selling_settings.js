@@ -103,7 +103,7 @@ async function edit_update_group(frm, group) {
 			select_by_default: saved.select_by_default,
 		});
 	}
-	dialog.show();
+	erpnext.utils.show_single_use_dialog(dialog);
 }
 
 async function render_update_groups(frm) {
